@@ -1,0 +1,8 @@
+# Datasets and derived arrays (provenance is tracked in manifest.csv)
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

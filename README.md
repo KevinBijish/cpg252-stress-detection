@@ -241,8 +241,10 @@ headline results above are unchanged. Run it with
 | Per-subject balanced accuracy | 0.691 ± 0.238 | 0.783 ± 0.226 |
 | Degenerate subjects | 12 / 35 | 7 / 35 |
 
-- **Paired Wilcoxon test on per-subject balanced accuracy:** p = 0.040. 15 subjects
-  improved, 11 got worse and 9 were unchanged.
+- **Paired Wilcoxon test on per-subject balanced accuracy:** p = 0.040, uncorrected. 15
+  subjects improved, 11 got worse and 9 were unchanged; the unchanged subjects are
+  dropped, so the effective n is 26. See [Statistical caution](#statistical-caution)
+  below.
 - **Rescue:** of the 11 degenerate subjects from the full-window analysis, **8 are
   rescued** (S02, S05, S11, S18, S19, S28, S29, S34) and 3 remain degenerate (S14,
   S15, S25).
@@ -285,10 +287,11 @@ Confusion matrices (rows = true, cols = predicted):
 
 **Interpretation**
 
-1. **Binary: normalisation helps, and the gain is significant.** Balanced accuracy rises
-   by 0.08 and 8 of the 11 degenerate subjects are rescued. This supports the
-   explanation that between-person level differences caused the collapses. The effect
-   is modest at the individual level, though: 11 of 35 subjects get worse.
+1. **Binary: normalisation helps, but the evidence is suggestive rather than
+   conclusive.** Balanced accuracy rises by 0.08 and 8 of the 11 degenerate subjects are
+   rescued. This supports the explanation that between-person level differences caused
+   the collapses. However, p = 0.040 does not survive correction (see below), and the
+   effect is modest at the individual level: 11 of 35 subjects get worse.
 2. **Three-class: no reliable improvement.** This is reported as a negative result under
    rule 5. The loss of "high" recall is consistent with "high" being a trait (bad
    counter) rather than a state. A trait shows up in a person's overall feature levels,
@@ -300,6 +303,31 @@ Confusion matrices (rows = true, cols = predicted):
    (macro-F1 0.815). That is 0.045 above the valid 0.779, and the whole difference
    comes from circularity. It is not a valid result and appears only to justify
    holding out the calibration windows.
+
+#### Statistical caution
+
+The binary p = 0.040 is **uncorrected** and should be read as **suggestive, not
+conclusive**, at this sample size:
+
+- **It does not survive correction.** Two formal tests have been run on EEGMAT: the
+  binary and three-class Wilcoxon tests. With Bonferroni or Holm correction across those
+  two, the threshold is 0.025, and 0.040 fails it.
+- **The hypothesis was not pre-specified.** Baseline normalisation was chosen *after*
+  inspecting the degenerate-subject results on the same 36 subjects. The test therefore
+  checks a hypothesis generated from the data it is tested on.
+- **The analysis branched several times before the test.** The branches were: degenerate
+  subjects included or excluded, circular versus held-out normalisation, per-subject
+  accuracy versus balanced accuracy, 60 s calibration, and mean-only normalisation. None
+  of these was tuned against the result; each was chosen once. Even so, each is a
+  degree of freedom the formal count does not capture.
+- **The sample is small.** With 9 tied subjects dropped, the test runs on 26
+  participants. The 0.08 gain in pooled balanced accuracy sits alongside 11 subjects who
+  got worse.
+
+**Confirmation needs an independent dataset.** The normalisation protocol is now fixed:
+first 60 s of rest, mean subtraction, calibration windows held out. It should be applied
+unchanged to SAM 40 and to our own recordings as a pre-specified test, with no further
+adjustment.
 
 ---
 

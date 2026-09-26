@@ -1,49 +1,35 @@
 """EEGMAT, Fp1 only -> data/processed/eegmat_fp1_windows.npz.
 
 Simulates the NeuroSky MindWave (Fp1, ear reference) using the public EEGMAT dataset.
-Also writes manifest.csv: SHA-256 of every EDF, checked against PhysioNet's SHA256SUMS.txt.
+Also hashes every EDF into manifest.csv (via src/manifest.py), checked against
+PhysioNet's SHA256SUMS.txt.
 
 Run from the repo root:  python src/load_eegmat.py
 """
-import glob, hashlib, os, re
+import glob, os, re
 import numpy as np
 import pandas as pd
 import mne
+
+import manifest
 
 mne.set_log_level("ERROR")
 
 ROOT      = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR  = os.path.join(ROOT, "data", "raw", "eeg-during-mental-arithmetic-tasks-1.0.0")
 OUT_PATH  = os.path.join(ROOT, "data", "processed", "eegmat_fp1_windows.npz")
-MANIFEST  = os.path.join(ROOT, "manifest.csv")
 TARGET_FS = 200           # matches the existing REVE pipeline
 WIN_S     = 30            # window length, seconds
 STEP_S    = 15            # 15 s step = 50% overlap
 
 
 # --- 1. Manifest: hash every file (report §2.1.5 commitment) ---------------
-def sha256(path, chunk=1 << 20):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(chunk), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 def write_manifest(files):
-    manifest = pd.DataFrame({"file": [os.path.basename(f) for f in files],
-                             "sha256": [sha256(f) for f in files]})
     # Cross-check against the checksums PhysioNet ships with the release
     sums_path = os.path.join(DATA_DIR, "SHA256SUMS.txt")
-    if os.path.exists(sums_path):
-        expected = dict(reversed(line.split()) for line in open(sums_path) if line.strip())
-        manifest["matches_physionet"] = [expected.get(f) == h
-                                         for f, h in zip(manifest["file"], manifest["sha256"])]
-        assert manifest["matches_physionet"].all(), \
-            f"Checksum mismatch: {manifest.loc[~manifest['matches_physionet'], 'file'].tolist()}"
-    manifest.to_csv(MANIFEST, index=False)
-    print(f"{len(files)} EDF files hashed -> manifest.csv"
-          + (" (all match PhysioNet SHA256SUMS.txt)" if os.path.exists(sums_path) else ""))
+    upstream = (dict(reversed(line.split()) for line in open(sums_path) if line.strip())
+                if os.path.exists(sums_path) else None)
+    manifest.update("eegmat", files, upstream)
 
 
 # --- 2. Subject info: Count quality 1 = good counter (G), 0 = bad counter (B)

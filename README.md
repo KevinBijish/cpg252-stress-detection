@@ -19,6 +19,7 @@ python -m venv .venv
 # Own recordings (NeuroSky GDF): hash into the manifest, then quality-check
 .\.venv\Scripts\python.exe src\manifest.py own data\raw\own\test01.gdf
 .\.venv\Scripts\python.exe src\inspect_gdf.py data\raw\own\test01.gdf [--wall-seconds N]
+.\.venv\Scripts\python.exe src\alpha_test.py data\raw\own\test01.gdf --split 60 --out reports\alpha_test.png
 ```
 
 `notebooks/eegmat_fp1_pipeline.py` is the original single-file reference script the
@@ -331,15 +332,91 @@ adjustment.
 
 ---
 
-## Own data: pilot recording `test01.gdf`
+## Own data: pilot recordings
 
-Checked with `src/inspect_gdf.py`. The figures are
-[reports/test01_raw.png](reports/test01_raw.png) and
-[reports/test01_psd.png](reports/test01_psd.png).
+> **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on
+> 2026-09-27. The first recording (v1 below) no longer exists on disk, and its findings
+> can no longer be reproduced; its SHA-256 survives only in git history. **New
+> recordings should always get new filenames.**
 
-![test01 raw Fp1 signal](reports/test01_raw.png)
+### `test01.gdf` v2: eyes-open / eyes-closed alpha test (current file)
 
-![test01 Welch power spectrum, 1-45 Hz](reports/test01_psd.png)
+SHA-256 `86cab57b…542e` (see [manifest.csv](manifest.csv)). The intended protocol was
+60 s eyes open, then 60 s eyes closed, as one continuous session. Analysed with
+`src/alpha_test.py`, split at 60 s. The general check is from `src/inspect_gdf.py`.
+
+![test01 v2 eyes-open vs eyes-closed Welch spectra](reports/alpha_test.png)
+
+[reports/alpha_test.png](reports/alpha_test.png) ·
+[reports/test01_raw.png](reports/test01_raw.png) ·
+[reports/test01_psd.png](reports/test01_psd.png)
+
+**Segment integrity**
+
+| Segment | Span | Clipped at −2048 | Clipped at +2047 | Held samples | Effective rate |
+|---|---|---:|---:|---:|---:|
+| Eyes open | 0–60 s | 19 | 0 | 3.4% | ~494 Hz |
+| Eyes closed | 60–135.9 s | 4 | 0 | **71.4%** | **~147 Hz** |
+
+A held sample is one identical to the previous sample. Real 512 Hz EEG almost never
+repeats a value exactly, so held samples mark readings the device did not deliver,
+filled by the acquisition software repeating the last value. The held fraction is 2–6%
+in every 10 s block before 60 s. It jumps to 34% in the 60–70 s block and rises steadily
+to **93% by 120–140 s**, where fewer than 1 in 10 samples is real. The 19 clipped
+samples in the open segment all fall in the first 5 s.
+
+**Band power, closed / open** (Welch, 2 s segments; "relative" = band mean ÷ 1–45 Hz
+mean)
+
+| Band | Mean-averaged Welch: absolute | Relative | Median-averaged Welch: absolute | Relative |
+|---|---:|---:|---:|---:|
+| Delta 1–4 Hz | 1.10 | 1.19 | 3.57 | 1.87 |
+| Theta 4–8 Hz | 0.50 | 0.55 | 1.23 | 0.64 |
+| **Alpha 8–13 Hz** | **0.46** | **0.50** | **1.24** | **0.65** |
+| Beta 13–30 Hz | 1.24 | 1.35 | 0.99 | 0.52 |
+| Total 1–45 Hz | 0.92 | 1.00 | 1.91 | 1.00 |
+
+**Findings**
+1. **Alpha did not rise specifically.** Relative alpha, meaning alpha's share of total
+   power, *falls* on eye closure under both averaging methods (×0.50 and ×0.65). A
+   genuine eyes-closed alpha response (the Berger effect) would raise it clearly above
+   1. The plot shows no alpha peak in either segment.
+2. **The absolute alpha change depends on the method.** Absolute alpha falls to ×0.46
+   with mean-averaged Welch but rises to ×1.24 with median-averaged Welch. The
+   mean-averaged figure is dominated by large artefacts: the clipping burst in the first
+   5 s and the 60–68 s movement around eye closure. A result that flips sign with the
+   averaging method is not a result.
+3. **Whatever shift there is, it is broadband and concentrated in delta,** which is the
+   pattern held samples produce. Repeating values turn the signal into steps, which adds
+   low-frequency power and removes high-frequency detail. The eyes-closed segment is
+   71% held samples, so its spectrum mostly reflects how the samples were filled in, not
+   brain activity.
+4. **This recording cannot answer the alpha question.** The eyes-closed half is too
+   degraded. Held samples begin almost exactly at the 60 s transition, but one
+   recording cannot say whether that is coincidence or something about the eye-closure
+   period (posture, headset shift, or wireless link). The recording is also 135.9 s, not
+   120 s. The extra ~16 s is not located, so the 60 s split assumes eyes-open began at
+   t = 0.
+5. **Held-sample fraction is the answer to the earlier drift question.** Lost device
+   samples do not show up as a shortfall in the sample count, because the software pads
+   the gaps. They show up as repeated values. `src/inspect_gdf.py` now reports this.
+   Overall, 41.4% of this file's samples are held, an effective rate of ~300 Hz.
+
+**Before re-recording:**
+- **Log the actual wall-clock time of each transition.**
+- **Keep the headset and posture still** across the eyes-closed switch.
+- **Accept a recording only if** its held-sample fraction stays near the 2–6% baseline
+  throughout.
+
+### `test01.gdf` v1: first pilot recording (overwritten)
+
+SHA-256 `e52ed6a6…7144` (no longer on disk; see manifest.csv in commit `80d8305`).
+Figures: [reports/test01_v1_raw.png](reports/test01_v1_raw.png) and
+[reports/test01_v1_psd.png](reports/test01_v1_psd.png).
+
+![test01 v1 raw Fp1 signal](reports/test01_v1_raw.png)
+
+![test01 v1 Welch power spectrum, 1-45 Hz](reports/test01_v1_psd.png)
 
 | | |
 |---|---|

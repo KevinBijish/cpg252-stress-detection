@@ -71,4 +71,4 @@ eegmat,data/raw/eeg-during-mental-arithmetic-tasks-1.0.0/Subject34_1.edf,3848636
 eegmat,data/raw/eeg-during-mental-arithmetic-tasks-1.0.0/Subject34_2.edf,1314956,57594e49709a0df6aeef2207d21933a5dcca9272a39040243d7beca4af846ec0,True
 eegmat,data/raw/eeg-during-mental-arithmetic-tasks-1.0.0/Subject35_1.edf,3848636,1ffc283a017da6597c68cb19245c2138bdab0aa4d0355e323c27ed710d099a29,True
 eegmat,data/raw/eeg-during-mental-arithmetic-tasks-1.0.0/Subject35_2.edf,1314956,c18fdaaf9ef0faeb49389326a0a383d428e49efe662b1ca4713c61aee8153dcb,True
-own,data/raw/own/test01.gdf,573408,e52ed6a6e8895324ec9a0e8a57e09bfb856fb9629b453f4dd9d109c429bc7144,
+own,data/raw/own/test01.gdf,561634,86cab57b0fc2159006bb01d6959ab0bda0cc8f488a263acb8cda0b2e903e542e,

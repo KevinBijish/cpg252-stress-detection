@@ -104,6 +104,15 @@ def main():
     print("\nIntegrity checks")
     print(f"  NaN / inf samples   : {int(np.sum(~np.isfinite(x)))}")
     print(f"  Exact zeros         : {int(np.sum(x == 0))}")
+    # Held samples: value identical to the previous one. Real EEG at this rate almost
+    # never repeats exactly; a high fraction means readings the device did not deliver,
+    # filled by repeating the last value. This is the in-signal measure of lost samples.
+    held = np.diff(x) == 0
+    blk = int(fs * 10)
+    per_blk = [held[i:i + blk].mean() for i in range(0, len(held), blk)]
+    worst = int(np.argmax(per_blk))
+    print(f"  Held samples        : {held.mean():.1%} overall -> ~{(1 - held.mean()) * fs:.0f} Hz"
+          f" effective; worst 10 s block {worst * 10}-{worst * 10 + 10} s at {per_blk[worst]:.1%}")
     print(f"  Near-flat holds     : {len(flat)} totalling {sum(b - a for a, b, _ in flat):.2f} s"
           + ("  <- signal hold / lost contact" if flat else ""))
     for a, b, lvl in flat:

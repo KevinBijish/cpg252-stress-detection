@@ -13,6 +13,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe src\load_eegmat.py        # -> manifest.csv, data/processed/eegmat_fp1_windows.npz
 .\.venv\Scripts\python.exe src\baseline_bandpower.py # -> LOSO results below
 .\.venv\Scripts\python.exe src\plot_per_subject.py   # -> reports/per_subject_accuracy.{png,csv}
+.\.venv\Scripts\python.exe src\degenerate_subjects.py # -> reports/degenerate_subjects.csv
 
 # Own recordings (NeuroSky GDF): hash into the manifest, then quality-check
 .\.venv\Scripts\python.exe src\manifest.py own data\raw\own\test01.gdf
@@ -113,6 +114,10 @@ channels. This baseline uses one channel and six features.
 ### Per-subject analysis
 
 `src/plot_per_subject.py` plots per-subject LOSO accuracy, sorted, one panel per task.
+The chart is [reports/per_subject_accuracy.png](reports/per_subject_accuracy.png) and
+the table is [reports/per_subject_accuracy.csv](reports/per_subject_accuracy.csv).
+
+![Per-subject LOSO accuracy, binary and three-class](reports/per_subject_accuracy.png)
 
 In the binary task, **11 of 36 subjects receive the same predicted class for all 14 of
 their windows**:
@@ -141,12 +146,82 @@ features against their own recording would use test-fold data. That needs to be 
 as per-participant calibration, and weighed against rule 2 in CLAUDE.md, before it is
 tried.
 
+#### Quantifying the degenerate predictions (Chapter 5 finding)
+
+A subject is **degenerate** when every one of their LOSO predictions is the same class.
+The numbers below come from `src/degenerate_subjects.py`; the per-subject flags are in
+[reports/degenerate_subjects.csv](reports/degenerate_subjects.csv).
+
+**Which class they collapse to**
+
+| Task | Degenerate | Collapsed class | Subjects |
+|---|---:|---|---|
+| Binary | **11 / 36** | all "rest": 6 | S15, S18, S19, S28, S29, S34 |
+| | | all "task": 5 | S02, S05, S11, S14, S25 |
+| Three-class | **5 / 36** | all "low": 4 | S15, S18, S19, S28 |
+| | | all "moderate": 1 | S02 |
+| | | all "high": 0 | none |
+
+All five three-class degenerates are also degenerate in the binary task. S15, S18, S19
+and S28 are all "rest" in binary and all "low" in three-class. S02 is all "task" in
+binary and all "moderate" in three-class.
+
+**Per-subject accuracy** (mean ± std across participants)
+
+| Task | Degenerate | Non-degenerate | All |
+|---|---|---|---|
+| Binary | 0.526 ± 0.285 (n = 11) | 0.779 ± 0.234 (n = 25) | 0.702 ± 0.276 (n = 36) |
+| Three-class | 0.671 ± 0.229 (n = 5) | 0.574 ± 0.306 (n = 31) | 0.588 ± 0.299 (n = 36) |
+
+**Pooled metrics with and without degenerate subjects**
+
+| Task | Subset | Subjects | Windows | Balanced acc | Macro-F1 |
+|---|---|---:|---:|---:|---:|
+| Binary | All (reported result) | 36 | 496 | 0.694 | 0.644 |
+| | Non-degenerate only | 25 | 342 | 0.780 | 0.730 |
+| | Degenerate only | 11 | 154 | 0.500 | 0.468 |
+| Three-class | All (reported result) | 36 | 496 | 0.590 | 0.468 |
+| | Non-degenerate only | 31 | 426 | 0.620 | 0.476 |
+| | Degenerate only | 5 | 70 | 0.350 | 0.341 |
+
+**Interpretation**
+
+1. **The degenerate binary subjects contribute exactly chance.** Their pooled balanced
+   accuracy is 0.500, and that holds by construction, not by coincidence. Each all-rest
+   subject gets every rest window right and every task window wrong, and each all-task
+   subject does the reverse. So rest recall is 6/11 and task recall is 5/11, which always
+   average to 0.5. Nearly a third of the binary cohort (11/36) gets no rest-versus-task
+   information from the model at all.
+2. **Excluding them raises binary balanced accuracy from 0.694 to 0.780**, which is above
+   REVE's ~0.725 on all channels. This is **not** a valid performance estimate. The
+   subjects were removed after seeing their test predictions, so the exclusion selects on
+   the outcome. The honest headline remains **0.694 / 0.644**. The 0.780 figure shows
+   what the model achieves on the subjects it actually engages with, and how much the
+   degenerate subjects cost.
+3. **Per-subject accuracy rewards collapsing to the majority class.** In the three-class
+   task, degenerate subjects score *higher* per-subject accuracy (0.671) than
+   non-degenerate ones (0.574). An all-"low" prediction gets the 11 rest windows right,
+   11/14 = 0.786, without any discrimination. That is why balanced accuracy and macro-F1,
+   not accuracy, are the headline metrics.
+4. **The three-class task is affected much less** (5/36 degenerate; balanced accuracy
+   0.590 → 0.620 when they are excluded). Its errors are mostly rest windows put in the
+   wrong class rather than whole subjects collapsing (see S11 and S16 above).
+5. **Probable mechanism, not yet tested.** The model seems to make a per-subject decision
+   driven by between-person differences in feature level, not within-person changes. See
+   the Implication paragraph above. The test is whether per-participant baseline
+   normalisation reduces the degenerate count, with the rule-2 caveat stated there.
+
 ---
 
 ## Own data: pilot recording `test01.gdf`
 
-Checked with `src/inspect_gdf.py`. The figures are `reports/test01_raw.png` and
-`reports/test01_psd.png`.
+Checked with `src/inspect_gdf.py`. The figures are
+[reports/test01_raw.png](reports/test01_raw.png) and
+[reports/test01_psd.png](reports/test01_psd.png).
+
+![test01 raw Fp1 signal](reports/test01_raw.png)
+
+![test01 Welch power spectrum, 1-45 Hz](reports/test01_psd.png)
 
 | | |
 |---|---|

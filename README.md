@@ -12,6 +12,7 @@ python -m venv .venv
 # Extract the PhysioNet EEGMAT zip into data/raw/ (gives data/raw/eeg-during-mental-arithmetic-tasks-1.0.0/)
 .\.venv\Scripts\python.exe src\load_eegmat.py        # -> manifest.csv, data/processed/eegmat_fp1_windows.npz
 .\.venv\Scripts\python.exe src\baseline_bandpower.py # -> LOSO results below
+.\.venv\Scripts\python.exe src\baseline_bandpower.py --baseline-norm  # + side-by-side normalisation
 .\.venv\Scripts\python.exe src\plot_per_subject.py   # -> reports/per_subject_accuracy.{png,csv}
 .\.venv\Scripts\python.exe src\degenerate_subjects.py # -> reports/degenerate_subjects.csv
 
@@ -141,10 +142,8 @@ level. What decides it appears to be where that person's overall feature levels 
 relative to the training subjects, not rest versus task. The pooled balanced accuracy
 (0.694) includes these subjects. The likely cause is that no feature is normalised to
 the participant's own baseline; `log_total_power` in particular varies a lot between
-people. This is a hypothesis and has not been tested yet. Normalising the test subject's
-features against their own recording would use test-fold data. That needs to be framed
-as per-participant calibration, and weighed against rule 2 in CLAUDE.md, before it is
-tried.
+people. This has now been tested; see
+[Per-participant baseline normalisation](#per-participant-baseline-normalisation) below.
 
 #### Quantifying the degenerate predictions (Chapter 5 finding)
 
@@ -206,10 +205,101 @@ binary and all "moderate" in three-class.
 4. **The three-class task is affected much less** (5/36 degenerate; balanced accuracy
    0.590 → 0.620 when they are excluded). Its errors are mostly rest windows put in the
    wrong class rather than whole subjects collapsing (see S11 and S16 above).
-5. **Probable mechanism, not yet tested.** The model seems to make a per-subject decision
-   driven by between-person differences in feature level, not within-person changes. See
-   the Implication paragraph above. The test is whether per-participant baseline
-   normalisation reduces the degenerate count, with the rule-2 caveat stated there.
+5. **Mechanism.** The model seems to make a per-subject decision driven by
+   between-person differences in feature level, not within-person changes. Baseline
+   normalisation tests this directly: it rescues 8 of the 11 binary degenerate subjects,
+   which supports the explanation. See the next section.
+
+### Per-participant baseline normalisation
+
+This is an **option** alongside the un-normalised baseline, not a replacement. The
+headline results above are unchanged. Run it with
+`python src/baseline_bandpower.py --baseline-norm`; the full output is in
+[reports/baseline_norm_comparison.txt](reports/baseline_norm_comparison.txt).
+
+**Protocol** (rule 2 exception, see CLAUDE.md):
+- **Calibration** is each subject's first 60 s of rest, i.e. the windows starting at 0,
+  15 and 30 s. They are chosen by position in the recording, not by label. This mirrors
+  deployment, where a new user records a resting baseline before any prediction is made.
+- **Normalisation** subtracts the subject's mean calibration features from every one of
+  their windows. It is mean-only, because three overlapping windows cannot give a stable
+  standard deviation. The in-fold StandardScaler is applied afterwards, as before.
+- **Calibration windows are removed from training and evaluation in both conditions.**
+  Both columns below are therefore scored on the same 352 windows (244 rest, 108 task),
+  and the un-normalised numbers differ slightly from the 496-window headline.
+- Task windows and labels are never used for normalisation.
+- **Missing subject:** S31's rest recording is short, so after calibration it has no
+  rest windows left. S31 is excluded from the degenerate and per-subject
+  balanced-accuracy counts (n = 35), but its task windows are still scored.
+
+**Binary: rest vs task**
+
+| | Un-normalised | Baseline-normalised |
+|---|---:|---:|
+| Balanced accuracy (pooled) | 0.696 | **0.779** |
+| Macro-F1 (pooled) | 0.672 | **0.774** |
+| Per-subject balanced accuracy | 0.691 ± 0.238 | 0.783 ± 0.226 |
+| Degenerate subjects | 12 / 35 | 7 / 35 |
+
+- **Paired Wilcoxon test on per-subject balanced accuracy:** p = 0.040. 15 subjects
+  improved, 11 got worse and 9 were unchanged.
+- **Rescue:** of the 11 degenerate subjects from the full-window analysis, **8 are
+  rescued** (S02, S05, S11, S18, S19, S28, S29, S34) and 3 remain degenerate (S14,
+  S15, S25).
+- **New collapses:** 4 subjects become degenerate after normalisation (S07, S10, S21,
+  S23). The net change is 12 → 7.
+- **Why the gain happens:** most of it comes from rest windows. Rest recall rises from
+  170/244 to 206/244, while task recall barely moves (75 → 77 of 108).
+
+Confusion matrices (rows = true, cols = predicted):
+
+| Un-normalised | rest | task | | Baseline-normalised | rest | task |
+|---|---:|---:|---|---|---:|---:|
+| **rest** | 170 | 74 | | **rest** | 206 | 38 |
+| **task** | 33 | 75 | | **task** | 31 | 77 |
+
+**Three-class proxy: low / moderate / high**
+
+| | Un-normalised | Baseline-normalised |
+|---|---:|---:|
+| Balanced accuracy (pooled) | **0.600** | 0.581 |
+| Macro-F1 (pooled) | 0.512 | **0.559** |
+| Per-subject balanced accuracy | 0.579 ± 0.258 | 0.639 ± 0.257 |
+| Degenerate subjects | 7 / 35 | 5 / 35 |
+
+- **Paired Wilcoxon test:** p = 0.237, not significant. 14 subjects improved, 12 got
+  worse and 9 were unchanged.
+- **Rescue:** of the 5 original degenerate subjects, 4 are rescued (S02, S18, S19, S28)
+  and 1 remains (S15). 4 become newly degenerate (S07, S14, S21, S25).
+- **The pooled metrics move in opposite directions.** "Low" recall rises (148 → 201 of
+  244), but "high" recall falls from 20/30 to 13/30. So balanced accuracy drops slightly
+  while macro-F1 rises.
+
+Confusion matrices (rows = true, cols = predicted):
+
+| Un-normalised | low | moderate | high | | Baseline-normalised | low | moderate | high |
+|---|---:|---:|---:|---|---|---:|---:|---:|
+| **low** | 148 | 41 | 55 | | **low** | 201 | 29 | 14 |
+| **moderate** | 16 | 41 | 21 | | **moderate** | 17 | 38 | 23 |
+| **high** | 8 | 2 | 20 | | **high** | 11 | 6 | 13 |
+
+**Interpretation**
+
+1. **Binary: normalisation helps, and the gain is significant.** Balanced accuracy rises
+   by 0.08 and 8 of the 11 degenerate subjects are rescued. This supports the
+   explanation that between-person level differences caused the collapses. The effect
+   is modest at the individual level, though: 11 of 35 subjects get worse.
+2. **Three-class: no reliable improvement.** This is reported as a negative result under
+   rule 5. The loss of "high" recall is consistent with "high" being a trait (bad
+   counter) rather than a state. A trait shows up in a person's overall feature levels,
+   which is exactly what baseline subtraction removes.
+3. **Normalisation does not remove degeneracy; it partly moves it.** It rescues 8
+   subjects but creates 4 new degenerate ones, so the net drop is from 12 to 7.
+4. **The leak check shows why the protocol matters.** Normalising with *all* rest
+   windows, and then scoring those same windows, gives binary balanced accuracy 0.824
+   (macro-F1 0.815). That is 0.045 above the valid 0.779, and the whole difference
+   comes from circularity. It is not a valid result and appears only to justify
+   holding out the calibration windows.
 
 ---
 

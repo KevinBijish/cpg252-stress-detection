@@ -3,11 +3,18 @@
 Reads the frozen interface data/processed/eegmat_fp1_windows.npz (build it with
 src/load_eegmat.py first).
 
-Run from the repo root:  python src/baseline_bandpower.py
+Run from the repo root:  python src/baseline_bandpower.py [--baseline-norm]
+
+--baseline-norm adds a side-by-side comparison with per-participant baseline
+normalisation: each subject's features minus the mean of that subject's calibration
+windows (the first CALIB_S seconds of their rest recording). Calibration windows are
+selected by recording protocol, not by label, and are excluded from both training and
+evaluation in BOTH conditions, so the comparison is on identical windows.
 """
-import os
+import argparse, os, warnings
 import numpy as np
 from scipy.signal import welch
+from scipy.stats import wilcoxon
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
@@ -32,6 +39,35 @@ def band_features(X, fs):
     feats = [np.trapezoid(P[:, (f >= lo) & (f < hi)], f[(f >= lo) & (f < hi)], axis=-1) / total
              for lo, hi in BANDS.values()]
     return np.column_stack(feats + [np.log(total)])
+
+
+# --- 5b. Optional per-participant baseline normalisation -----------------------
+# Deployment analogue: a new user records a resting baseline before any prediction.
+# Using ALL of a subject's rest windows would be circular (those windows are also
+# scored, and choosing them is choosing by label), so calibration is a fixed initial
+# stretch of the rest recording that is then removed from evaluation.
+CALIB_S = 60              # first 60 s of rest -> windows starting at 0, 15, 30 s
+
+
+def calibration_split(phase, t_start, win_s, calib_s=CALIB_S):
+    """calib: windows lying wholly inside the first calib_s of the rest recording.
+    usable: every window that does not overlap that calibration stretch."""
+    rest = phase == 1
+    calib = rest & (t_start + win_s <= calib_s)
+    usable = ~(rest & (t_start < calib_s))
+    return calib, usable
+
+
+def baseline_normalise(F, subj, calib):
+    """Subtract each subject's own calibration-window feature mean. Uses no labels
+    and no other subject's data, so it is identical whether done inside or outside
+    a fold. Mean-only: three overlapping windows cannot give a stable std."""
+    out = F.copy()
+    for s in np.unique(subj):
+        m, c = subj == s, calib & (subj == s)
+        assert c.any(), f"Subject {s} has no calibration windows"
+        out[m] -= F[c].mean(axis=0)
+    return out
 
 
 # --- 6. LOSO evaluation ------------------------------------------------------
@@ -75,7 +111,97 @@ def report(name, F, y, groups, class_names):
     return pred
 
 
+def degenerate(pred, y, groups):
+    """Subjects whose predictions are all one class. Only subjects with more than one
+    true class in the evaluated windows can be judged; the rest return None."""
+    out = {}
+    for s in np.unique(groups):
+        m = groups == s
+        out[s] = None if len(np.unique(y[m])) < 2 else len(np.unique(pred[m])) == 1
+    return out
+
+
+def summarise(y, pred, per_subj, groups):
+    acc = np.array(list(per_subj.values()))
+    deg = degenerate(pred, y, groups)
+    return {"bal": balanced_accuracy_score(y, pred), "mf1": f1_score(y, pred, average="macro"),
+            "acc_mean": acc.mean(), "acc_std": acc.std(),
+            "deg": {s for s, v in deg.items() if v}, "degmap": deg,
+            "judged": sum(v is not None for v in deg.values()), "cm": confusion_matrix(y, pred)}
+
+
+def compare_baseline_norm(F, d, name, ycol, class_names):
+    subj, phase, t0 = d["subject"], d["phase"], d["t_start"]
+    y = d[ycol]
+    win_s = d["X"].shape[1] / int(d["fs"])
+    calib, usable = calibration_split(phase, t0, win_s)
+    Fn = baseline_normalise(F, subj, calib)
+
+    # Degenerate set from the original full-window analysis (the README's "11")
+    pred_full, _ = loso(F, y, subj, SEEDS[0])
+    deg_full = {s for s, v in degenerate(pred_full, y, subj).items() if v}
+
+    u = usable
+    runs = {"Un-normalised": loso(F[u], y[u], subj[u], SEEDS[0]),
+            "Baseline-normalised": loso(Fn[u], y[u], subj[u], SEEDS[0])}
+    res = {k: summarise(y[u], p, ps, subj[u]) for k, (p, ps) in runs.items()}
+
+    # Leaky variant, for comparison only: mean of ALL rest windows, all windows scored
+    Fl = baseline_normalise(F, subj, phase == 1)
+    leak = summarise(y, *loso(Fl, y, subj, SEEDS[0]), subj)
+
+    print(f"\n{name}  (chance balanced acc = {1 / len(class_names):.3f})")
+    print(f"  Evaluated: {u.sum()} windows ({(~u).sum()} calibration windows excluded), "
+          f"{len(np.unique(subj[u]))} subjects")
+    print(f"  {'':<27}{'Un-normalised':>16}{'Baseline-norm':>16}")
+    a, b = res["Un-normalised"], res["Baseline-normalised"]
+    print(f"  {'Balanced accuracy':<27}{a['bal']:>16.3f}{b['bal']:>16.3f}")
+    print(f"  {'Macro-F1':<27}{a['mf1']:>16.3f}{b['mf1']:>16.3f}")
+    print(f"  {'Per-subject acc (mean±std)':<27}{a['acc_mean']:>10.3f}±{a['acc_std']:.3f}"
+          f"{b['acc_mean']:>10.3f}±{b['acc_std']:.3f}")
+    print(f"  {'Degenerate subjects':<27}{len(a['deg']):>11}/{a['judged']:<4}"
+          f"{len(b['deg']):>11}/{b['judged']:<4}")
+    rescued = sorted(s for s in deg_full if b["degmap"].get(s) is False)
+    still = sorted(s for s in deg_full if b["degmap"].get(s))
+    unjudged = sorted(s for s in deg_full if b["degmap"].get(s) is None)
+    new = sorted(b["deg"] - deg_full)
+    fmt = lambda ss: ", ".join(f"S{s:02d}" for s in ss) or "none"
+    print(f"  Of the {len(deg_full)} degenerate in the full-window analysis: "
+          f"{len(rescued)} rescued ({fmt(rescued)}), {len(still)} still degenerate ({fmt(still)})"
+          + (f", {len(unjudged)} not judgeable ({fmt(unjudged)})" if unjudged else ""))
+    print(f"  Newly degenerate after normalisation: {len(new)} ({fmt(new)})")
+
+    # Paired test across participants on per-subject balanced accuracy (subjects with
+    # both classes present only; plain accuracy rewards collapsing to one class)
+    su = subj[u]
+    judged = [s for s, v in a["degmap"].items() if v is not None]
+    with warnings.catch_warnings():   # a subject's preds may include a class absent from its y
+        warnings.simplefilter("ignore", UserWarning)
+        ba = {k: np.array([balanced_accuracy_score(y[u][su == s], p[su == s]) for s in judged])
+              for k, (p, _) in runs.items()}
+    diff = ba["Baseline-normalised"] - ba["Un-normalised"]
+    stat = wilcoxon(ba["Baseline-normalised"], ba["Un-normalised"])
+    print(f"  Per-subject balanced acc: {ba['Un-normalised'].mean():.3f}±{ba['Un-normalised'].std():.3f}"
+          f" -> {ba['Baseline-normalised'].mean():.3f}±{ba['Baseline-normalised'].std():.3f}"
+          f"  (n = {len(judged)}; improved {np.sum(diff > 0)}, worse {np.sum(diff < 0)}, "
+          f"same {np.sum(diff == 0)}; Wilcoxon signed-rank p = {stat.pvalue:.4f})")
+    for k, r in res.items():
+        print(f"  Confusion matrix, {k} (rows = true, cols = predicted):")
+        w = max(len(c) for c in class_names) + 2
+        print("  " + " " * w + "".join(f"{c:>{w}}" for c in class_names))
+        for c, row in zip(class_names, r["cm"]):
+            print("  " + f"{c:>{w}}" + "".join(f"{v:>{w}}" for v in row))
+    print(f"  [Leaky comparison only: normalised by ALL rest windows, all windows scored] "
+          f"balanced acc {leak['bal']:.3f}, macro-F1 {leak['mf1']:.3f}, "
+          f"degenerate {len(leak['deg'])}/{leak['judged']}")
+
+
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--baseline-norm", action="store_true",
+                    help="also report per-participant baseline normalisation side by side")
+    args = ap.parse_args()
+
     d = np.load(NPZ_PATH)
     fs, subj = int(d["fs"]), d["subject"]
     F = band_features(d["X"], fs)
@@ -83,6 +209,13 @@ def main():
     report("BINARY  rest vs task", F, d["y_binary"], subj, ["rest", "task"])
     report("THREE-CLASS proxy  low / moderate / high", F, d["y_three"], subj,
            ["low", "moderate", "high"])
+
+    if args.baseline_norm:
+        print(f"\n===== Per-participant baseline normalisation (calibration = first "
+              f"{CALIB_S} s of rest) =====")
+        compare_baseline_norm(F, d, "BINARY  rest vs task", "y_binary", ["rest", "task"])
+        compare_baseline_norm(F, d, "THREE-CLASS proxy  low / moderate / high", "y_three",
+                              ["low", "moderate", "high"])
 
 
 if __name__ == "__main__":

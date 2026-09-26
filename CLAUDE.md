@@ -19,6 +19,13 @@ remediated. Do not reintroduce synthetic data anywhere in the pipeline.
    split. No subject may appear in both train and test.
 2. **Fit everything inside the fold.** Scalers, class weights, feature selection,
    any teacher model. Nothing touches test-fold data before prediction.
+   - **Exception: per-participant baseline normalisation.** Normalising using the test
+     subject's own rest data is permitted because it matches deployment, where a new
+     user provides a calibration baseline before prediction. Task windows and labels
+     remain strictly off-limits. The calibration stretch must be fixed by protocol
+     (e.g. the first 60 s of the rest recording), not picked by label, and its windows
+     must be excluded from evaluation. Normalising with the same windows that are then
+     scored is circular and is not permitted.
 3. **No synthetic or augmented data in reported results.** If a figure uses
    synthetic data for illustration, its caption must say so.
 4. **Macro-F1 and balanced accuracy are the headline metrics**, not accuracy.

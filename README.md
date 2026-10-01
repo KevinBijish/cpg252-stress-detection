@@ -677,6 +677,65 @@ under the 30 s window rule (option 1).** The loader keeps the strict gap rule. C
 the measurement rests on only two clean stretches, because that is all the dataset
 contains.
 
+---
+
+## Dataset: SAM 40 (Ghosh et al. 2022)
+
+Ghosh et al., *Data in Brief* 40:107772 (2022), doi:10.1016/j.dib.2021.107772. Stored
+in `data/raw/sam40/`; all 965 files are hashed in [manifest.csv](manifest.csv). There
+are 40 subjects × 4 tasks (Relax, Arithmetic, Mirror_image, Stroop) × 3 trials, each a
+`.mat` file `{Task}_sub_{1–40}_trial{1–3}.mat` holding one 32 × 3200 `float64` array
+(channels × time). It has been inspected only; the loader is not written yet.
+
+### What the files contain
+
+- **Sampling rate: 128 Hz, derived from the files.** 3,200 samples ÷ 25 s per trial. As
+  a check, power drops ~100× between 40–45 and 45–50 Hz, the expected position of a
+  ~43–45 Hz low-pass at 128 Hz. At 256 Hz the same edge would appear near 22 Hz. If the
+  authors applied that low-pass themselves at an assumed rate, this check is circular.
+- **Fp1 is row index 2** (0-based). `Coordinates.locs` lists Fp1 third and Fp2 last
+  (row 31). The data agree:
+  - Rows 31 and 2 carry the largest blink-band amplitude.
+  - Fp1 and Fp2 correlate at 0.94.
+  - All 10 left/right neighbour-pair checks match the labelled sides.
+  - Correlation with Fp1 falls from front to back (Fz 0.91, Pz 0.35, Oz 0.32).
+- **`raw_data` is not device-raw.** It is already low-passed near 45 Hz, its DC offset
+  has been removed (median |channel mean| ≈ 20), and its values are continuous floats:
+  every value in a file is distinct, with no steps from the device's analogue-to-digital
+  converter.
+  - **Integrity checks are therefore not meaningful on it.** No held samples, clipping or
+    impossible values were found, but processing would have reshaped any dropouts or
+    rail hits, so a clean result proves nothing. It is used because it is the
+    least-processed version available.
+- **`filtered_data` is rejected as too heavily altered.** Its Fp1 correlates only 0.22
+  with `raw_data`, with about one-seventh of the standard deviation (7.7 vs 51). It
+  appears to be the authors' Savitzky-Golay detrending plus wavelet thresholding
+  (`artifact_removal/correct_EEG.m`).
+
+### Labels
+
+`scales.xls` gives a 1–10 self-rated stress score for each subject × trial × task
+(Maths = Arithmetic, Symmetry = Mirror_image, Stroop). All 360 ratings are present.
+**Relax has no rating.**
+
+- **Ratings cluster in the middle.** The counts for 1…10 are 19, 25, 58, 54, 77, 57, 32,
+  24, 10 and 4. 61% fall in 4–7, so any three-way split has narrow bins: the middle class
+  below is just the two values 4 and 5.
+- **Primary binning: tertiles of the observed ratings.** The ratings are integers with
+  heavy ties, so the 1/3 and 2/3 quantiles land on tied values (4 and 6). Standard
+  quantile binning (`pandas.qcut`) then gives 156 / 134 / 70, a thin top class again.
+  The rule used instead is: **the integer cut points whose class sizes are closest to
+  equal thirds.** These are **low ≤ 3, moderate 4–5, high ≥ 6, giving 102 / 131 / 127
+  ratings.** The rule was fixed before any model was run.
+- **Sensitivity check: thirds of the scale** (1–3 / 4–6 / 7–10), giving 102 / 188 / 70.
+  It will be run and reported alongside the primary binning.
+- **Relax is class 0 by protocol.** It has no rating, so all 120 Relax trials are
+  assigned to "low".
+  - **Class 0 is therefore mixed:** it combines protocol-defined rest with task trials
+    the subject rated low. Per trial, class 0 holds 222 (primary) or 222 (sensitivity)
+    trials, of which 120 are Relax. A model can score well on class 0 just by detecting
+    "not doing a task", which says nothing about low *stress*.
+
 ## Own data: pilot recordings
 
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on

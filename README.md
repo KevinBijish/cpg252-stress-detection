@@ -535,6 +535,44 @@ windows to score.
    have now been run across the two datasets. With Holm correction the smallest p (0.031)
    would need to be below 0.0125, so none survives.
 
+---
+
+## Dataset: Hamzah, Hasan & Khondakar 2025 (Mendeley gy4sbnn389, NeuroSky)
+
+Mendeley Data, doi:10.17632/gy4sbnn389.1. A single CSV,
+`data/raw/merged_eeg_datas_50_subjects.csv`: 8,249 rows × 23 columns, NeuroSky
+single-channel, three tasks. It has been inspected only; **no loader exists and nothing
+has been run on it.**
+
+### Caveats (read before any result from this dataset)
+
+1. **Task order is fixed, the same load-order confound as Nirabi.** In every subject,
+   task 1 (workload 0.0) starts first, then task 2 (0.5), then task 3 (1.0). This holds
+   for 50 subjects; 3 of them have same-minute ties that still sort 1 → 2 → 3, and the
+   51st subject has task 1 only. A whole session lasts ~3–5 minutes. "Hard" is therefore
+   always "last", and load cannot be separated from time-on-task.
+2. **`workload_score` is the task label, not a measurement.** It is exactly 0.0 for task
+   1, 0.5 for task 2 and 1.0 for task 3, with no exceptions. Like Nirabi, the labels are
+   task difficulty, not self-reported stress.
+3. **`is_correct` is one value per subject per task, copied onto every row.** It is
+   constant within all 151 subject-task cells. It is always 1 for task 1, which has no
+   question to answer, and missing (NaN) for 1,478 rows of tasks 2–3. It cannot label
+   individual seconds.
+4. **The contents don't match the published description.** The description gives 50
+   subjects × 3 tasks × 60 rows = 9,000 rows. The file has 8,249 rows from **51**
+   student IDs, and the rows per subject-task cell range from 0 to 294.
+   - Subjects 1911017 and 1911018 are stored replicated. Each row appears 3× (1911017)
+     or 2× (1911018), and within each row every sample is repeated 3× or 2× (rows of
+     1,536 and 1,024 values). Removing the repeats leaves 7,675 rows.
+   - After that, 48 cells hold 61 rows, but 11 subjects have only 11 task-1 rows, and
+     some cells have 8 or 0 rows.
+5. **Three subjects are mostly lost contact.** For 2104041, 2211010 and 2311026, 29–48%
+   of samples sit on the ±2048 rail and 50–55 rows are flagged `poor_signal = 200` (no
+   contact).
+6. **Only raw EEG is in scope.** The `neuro_relative_*` columns are not computed from
+   raw EEG. They are each band's share of the device's own band-power outputs
+   (`neuro_delta` … `neuro_midGamma`), reproduced to within rounding.
+
 ## Own data: pilot recordings
 
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on

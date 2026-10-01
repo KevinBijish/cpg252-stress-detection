@@ -16,6 +16,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe src\plot_per_subject.py   # -> reports/per_subject_accuracy.{png,csv}
 .\.venv\Scripts\python.exe src\degenerate_subjects.py # -> reports/degenerate_subjects.csv
 
+# Nirabi 2025 (place files in data/raw/nirabi2025/{Arithmetic_Data,Stroop_Data}/)
+.\.venv\Scripts\python.exe src\manifest.py nirabi2025 data\raw\nirabi2025\Arithmetic_Data\*.txt data\raw\nirabi2025\Stroop_Data\*.txt
+.\.venv\Scripts\python.exe src\load_nirabi.py        # -> data/processed/nirabi2025_windows.npz
+
 # Own recordings (NeuroSky GDF): hash into the manifest, then quality-check
 .\.venv\Scripts\python.exe src\manifest.py own data\raw\own\test01.gdf
 .\.venv\Scripts\python.exe src\inspect_gdf.py data\raw\own\test01.gdf [--wall-seconds N]
@@ -331,6 +335,116 @@ unchanged to SAM 40 and to our own recordings as a pre-specified test, with no f
 adjustment.
 
 ---
+
+## Dataset: Nirabi et al. 2025 (cognitive load, OpenBCI Cyton)
+
+Nirabi et al., *Data in Brief* (2025), doi:10.1016/j.dib.2025.111477. OpenBCI Cyton,
+8 channels, 250 Hz, 15 subjects. There is an Arithmetic task and a Stroop task, each at
+three difficulty levels, plus a resting baseline. Stored in `data/raw/nirabi2025/`; all
+120 files are hashed in [manifest.csv](manifest.csv). Loaded by `src/load_nirabi.py`
+into `data/processed/nirabi2025_windows.npz`.
+
+### Caveats (read before any result from this dataset)
+
+1. **The labels are task difficulty, not stress.** Classes come from which task file a
+   window belongs to: `natural` → 0, `lowlevel`/`midlevel` → 1, `highlevel` → 2. The
+   dataset folder has no self-reported stress, workload rating or subject-info file. A
+   model trained on these labels learns to detect *task condition*. Calling class 2
+   "high stress" is an assumption this dataset cannot check. This differs from SAM 40
+   and from our own collection, which both use self-ratings.
+2. **Load level is confounded with order and time.** Every subject ran the conditions in
+   the same fixed order in one sitting: baseline, then Arithmetic low → mid → high, then
+   Stroop low → mid → high (confirmed from the file timestamps). Order was never
+   counterbalanced. "High load" is therefore always also "later in the session": more
+   time wearing the headset, more fatigue, more electrode drift. Any difference between
+   levels may come from time-on-task rather than load, and this dataset cannot separate
+   the two.
+3. **Electrode identity is inferred, not labelled.** The files contain no channel
+   names. Column 1 is taken as Fp1 because the documented order (Fp1, Fp2, F7, F3, Fz,
+   F4, F8, C4) matches the blink amplitude ranking and the neighbour correlations
+   between channels. That column 1 is a frontopolar channel is well supported. That it
+   is the *left* one (Fp1, not Fp2) rests on the correlation pattern in one file.
+4. **The baseline is shared by both tasks.** `Arithmetic_Data/natural-N.txt` and
+   `Stroop_Data/natural-N.txt` are byte-identical for all 15 subjects. Only one copy is
+   used.
+5. **Subject 15's Stroop high-level recording is missing.**
+   `Stroop_Data/highlevel-15.txt` is a byte-identical copy of `highlevel-14.txt`. It is
+   excluded, and that condition is treated as missing for subject 15.
+
+### Data-quality policy
+
+- **Recordings missing more than 10% of samples are dropped.** Loss is measured as
+  1 − (samples received ÷ (250 Hz × wall-clock duration)), using the file's timestamps.
+- **Gaps are never filled or interpolated.** The pilot headset recordings showed that
+  filled-in samples look like real data and corrupt the spectrum.
+- **Any 30 s window containing a gap is dropped.** Gaps are found from the Cyton sample
+  counter (column 0, which wraps at 256): any step other than +1 is a gap. Window
+  positions use the counter-reconstructed sample timeline, so `t_start` stays true
+  recording time across dropped samples.
+- **Known blind spot.** A gap of an exact multiple of 256 samples leaves the counter
+  stepping by +1 and is invisible within a window. The wall-clock check catches such
+  losses at the recording level only.
+- **Counter steps are not all losses.** A forward step of +2 to +128 means step − 1
+  samples were lost. A step of 0, or a backward step (shown as 252–254 mod 256), means
+  packets arrived repeated or out of order, sometimes in scrambled runs such as
+  `19, 20, 21, 22, 31, 38, 25, 29`. Disorder advances the timeline by one sample but
+  still disqualifies the window. Treating backward steps as ~250 lost samples inflated
+  the timeline up to 10× in the first loader run; that was fixed before any results.
+
+### What the policy leaves
+
+Per-recording detail is in
+[reports/nirabi2025_recordings.csv](reports/nirabi2025_recordings.csv).
+
+**Recordings dropped for more than 10% sample loss (10 of 104 unique):**
+
+| Subject | Recording | Loss |
+|---|---|---:|
+| S1 | baseline | 26.3% |
+| S3 | baseline | 13.0% |
+| S3 | Arithmetic low / high | 22.7% / 28.1% |
+| S3 | Stroop mid / high | 17.8% / 20.3% |
+| S4 | baseline | 15.2% |
+| S7 | Arithmetic low / mid / high | 53.4% / 51.3% / 40.2% |
+
+**Windows dropped for gaps.** Of the 94 kept recordings, the 15 s grid gives 449
+candidate 30 s windows. **257 (57%) contain a gap and are dropped**, leaving **192**.
+44 of the 94 kept recordings yield no window at all. In 40 of them, no 30 s stretch is
+free of gaps anywhere in the recording, so the strict no-fill rule, not window placement,
+is what limits the data. (Placing windows inside each gap-free stretch instead of on the
+fixed grid would give 213 windows, a small gain; the fixed grid is kept to match EEGMAT.)
+
+**Usable data:** 192 windows from **11 of 15 subjects**. Class counts are 47 natural, 72
+low+mid and 73 high.
+
+| Subject | Natural | Low + mid | High |
+|---|---:|---:|---:|
+| S1 | 0 | 4 | 6 |
+| S2 | 10 | 8 | 12 |
+| S5 | 5 | 14 | 10 |
+| S6 | 1 | 0 | 0 |
+| S8 | 2 | 12 | 14 |
+| S9 | 10 | 3 | 9 |
+| S10 | 5 | 9 | 4 |
+| S11 | 4 | 0 | 2 |
+| S13 | 3 | 13 | 11 |
+| S14 | 3 | 0 | 0 |
+| S15 | 4 | 9 | 5 |
+
+- **S3, S4, S7 and S12 have no usable windows.**
+- **Only 7 subjects have all three classes:** S2, S5, S8, S9, S10, S13 and S15.
+- **S6 and S14 have baseline windows only,** so they add nothing to a LOSO comparison.
+  **S1 has no baseline,** so per-participant baseline normalisation is impossible for
+  S1.
+- **This is too little for a stand-alone three-class result.** It is enough for a
+  secondary check alongside EEGMAT, provided it is reported as 7–11 subjects with these
+  gaps, not as the published 15.
+
+**Preprocessing differences from EEGMAT.** Each window has its mean removed before
+resampling, because Cyton raw data carries DC offsets of tens of millivolts. No
+high-pass filter is applied. EEGMAT's EDFs were already filtered by the dataset authors,
+so slow drift will inflate delta power in Nirabi relative to EEGMAT. Relative band
+powers are affected less than absolute ones.
 
 ## Own data: pilot recordings
 

@@ -16,7 +16,7 @@ binary,13,1.0000,False,
 binary,14,0.2143,True,task
 binary,15,0.7857,True,rest
 binary,16,0.1429,False,
-binary,17,0.7857,False,
+binary,17,0.8571,False,
 binary,18,0.7857,True,rest
 binary,19,0.7857,True,rest
 binary,20,1.0000,False,
@@ -44,10 +44,10 @@ three,5,0.2143,False,
 three,6,1.0000,False,
 three,7,0.3571,False,
 three,8,0.8571,False,
-three,9,0.4286,False,
-three,10,0.2857,False,
+three,9,0.5000,False,
+three,10,0.2143,False,
 three,11,0.2143,False,
-three,12,0.1429,False,
+three,12,0.0714,False,
 three,13,0.6429,False,
 three,14,0.2143,False,
 three,15,0.7857,True,low
@@ -64,7 +64,7 @@ three,25,0.1429,False,
 three,26,0.1429,False,
 three,27,0.4286,False,
 three,28,0.7857,True,low
-three,29,0.7143,False,
+three,29,0.6429,False,
 three,30,1.0000,False,
 three,31,0.4286,False,
 three,32,1.0000,False,

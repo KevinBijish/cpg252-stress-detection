@@ -50,6 +50,14 @@ second format.
   mental arithmetic. Closest public match to our hardware.
 - **SAM 40** (Figshare, 40 subj) — extract Fp1 only from the 32-channel data.
   Has 1-10 self-rated stress per task; bin into thirds.
+- **Nirabi et al. 2025** (Data in Brief, doi:10.1016/j.dib.2025.111477; OpenBCI Cyton,
+  8 ch, 250 Hz, 15 subj) — **secondary only, never a headline result.** Column 1 = Fp1
+  (inferred, no channel names in files). Labels are task difficulty
+  (natural 0, low/mid 1, high 2), **not self-reported stress**. **Load level is
+  confounded with order**: every subject ran baseline -> Arithmetic low/mid/high ->
+  Stroop low/mid/high in one fixed sequence, so "high" is also always "later". After
+  the no-fill gap policy, only 7 subjects have all three classes (S2, S5, S8, S9,
+  S10, S13, S15); report results restricted to them and say so.
 - Our own collection: 30 participants, 0-10 rating every 75 s.
 
 ## Blood pressure representation

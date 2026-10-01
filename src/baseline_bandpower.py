@@ -1,9 +1,11 @@
 """Band-power logistic-regression baseline, LOSO, binary and three-class.
 
-Reads the frozen interface data/processed/eegmat_fp1_windows.npz (build it with
-src/load_eegmat.py first).
+Reads a frozen-interface windows file; default data/processed/eegmat_fp1_windows.npz
+(build it with src/load_eegmat.py first).
 
 Run from the repo root:  python src/baseline_bandpower.py [--baseline-norm]
+  Other datasets:  --npz data/processed/nirabi2025_windows.npz --subjects 2 5 8 9 10 13 15
+                   --three-names natural low+mid high
 
 --baseline-norm adds a side-by-side comparison with per-participant baseline
 normalisation: each subject's features minus the mean of that subject's calibration
@@ -180,11 +182,15 @@ def compare_baseline_norm(F, d, name, ycol, class_names):
         ba = {k: np.array([balanced_accuracy_score(y[u][su == s], p[su == s]) for s in judged])
               for k, (p, _) in runs.items()}
     diff = ba["Baseline-normalised"] - ba["Un-normalised"]
-    stat = wilcoxon(ba["Baseline-normalised"], ba["Un-normalised"])
+    if np.count_nonzero(diff) >= 2:
+        pval = ("Wilcoxon signed-rank p = "
+                f"{wilcoxon(ba['Baseline-normalised'], ba['Un-normalised']).pvalue:.4f}")
+    else:
+        pval = "too few non-tied subjects for a Wilcoxon test"
     print(f"  Per-subject balanced acc: {ba['Un-normalised'].mean():.3f}±{ba['Un-normalised'].std():.3f}"
           f" -> {ba['Baseline-normalised'].mean():.3f}±{ba['Baseline-normalised'].std():.3f}"
-          f"  (n = {len(judged)}; improved {np.sum(diff > 0)}, worse {np.sum(diff < 0)}, "
-          f"same {np.sum(diff == 0)}; Wilcoxon signed-rank p = {stat.pvalue:.4f})")
+          f"  (n = {len(judged)} judged: {fmt(judged)}; improved {np.sum(diff > 0)}, "
+          f"worse {np.sum(diff < 0)}, same {np.sum(diff == 0)}; {pval})")
     for k, r in res.items():
         print(f"  Confusion matrix, {k} (rows = true, cols = predicted):")
         w = max(len(c) for c in class_names) + 2
@@ -200,22 +206,35 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--baseline-norm", action="store_true",
                     help="also report per-participant baseline normalisation side by side")
+    ap.add_argument("--npz", default=NPZ_PATH, help="frozen-interface windows file")
+    ap.add_argument("--subjects", type=int, nargs="+",
+                    help="restrict every analysis to these subject IDs")
+    ap.add_argument("--three-names", nargs=3, default=["low", "moderate", "high"],
+                    metavar=("C0", "C1", "C2"), help="names for y_three classes 0, 1, 2")
     args = ap.parse_args()
 
-    d = np.load(NPZ_PATH)
+    d = dict(np.load(args.npz))
+    if args.subjects:
+        keep = np.isin(d["subject"], args.subjects)
+        missing = sorted(set(args.subjects) - set(np.unique(d["subject"][keep]).tolist()))
+        assert not missing, f"Requested subjects not in file: {missing}"
+        d = {k: (v[keep] if np.ndim(v) and len(v) == len(keep) else v) for k, v in d.items()}
     fs, subj = int(d["fs"]), d["subject"]
+    print(f"Data: {os.path.relpath(args.npz, ROOT)} | {len(subj)} windows, "
+          f"{len(np.unique(subj))} subjects"
+          + (f" (restricted to {', '.join(f'S{s:02d}' for s in args.subjects)})"
+             if args.subjects else ""))
     F = band_features(d["X"], fs)
     print(f"Features: {F.shape} {FEATURE_NAMES}")
+    three = " / ".join(args.three_names)
     report("BINARY  rest vs task", F, d["y_binary"], subj, ["rest", "task"])
-    report("THREE-CLASS proxy  low / moderate / high", F, d["y_three"], subj,
-           ["low", "moderate", "high"])
+    report(f"THREE-CLASS  {three}", F, d["y_three"], subj, args.three_names)
 
     if args.baseline_norm:
         print(f"\n===== Per-participant baseline normalisation (calibration = first "
               f"{CALIB_S} s of rest) =====")
         compare_baseline_norm(F, d, "BINARY  rest vs task", "y_binary", ["rest", "task"])
-        compare_baseline_norm(F, d, "THREE-CLASS proxy  low / moderate / high", "y_three",
-                              ["low", "moderate", "high"])
+        compare_baseline_norm(F, d, f"THREE-CLASS  {three}", "y_three", args.three_names)
 
 
 if __name__ == "__main__":

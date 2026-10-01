@@ -47,6 +47,19 @@ python -m venv .venv
 
 ### Method
 
+- **Filtering:** a 0.5 Hz zero-phase high-pass (4th-order Butterworth,
+  `src/preprocess.py`) applied at the native rate before resampling. Every loader uses
+  this same function, so all datasets are treated identically.
+  - **EEGMAT arrived pre-filtered.** The dataset authors had already filtered the EDFs,
+    so for EEGMAT this extra filter is nearly a no-op. Every EEGMAT metric moved by 0.01
+    or less when it was added, and the degenerate-subject sets did not change. The
+    numbers below are from the filtered pipeline.
+  - **Delta comparisons across datasets stay unreliable regardless.** The authors'
+    filtering is applied on top of ours and differs from it. Raw Cyton (Nirabi) and
+    NeuroSky data only ever get our 0.5 Hz filter. Their low-frequency content,
+    especially delta (1–4 Hz), has therefore been shaped differently from EEGMAT's, and
+    a matching high-pass does not undo that. Absolute delta power and `log_total_power`
+    should not be compared across datasets. Relative band powers are affected less.
 - **Windowing:** 30 s windows with a 15 s step (50% overlap), giving arrays of shape
   (n, 6000) at 200 Hz. Total: 496 windows (388 rest, 108 task).
 - **Labels:**
@@ -68,32 +81,32 @@ python -m venv .venv
 
 | Metric | Value |
 |---|---|
-| Balanced accuracy (pooled) | **0.694** |
-| Macro-F1 (pooled) | **0.644** |
-| Per-subject accuracy | 0.702 ± 0.276 (n = 36) |
+| Balanced accuracy (pooled) | **0.695** |
+| Macro-F1 (pooled) | **0.646** |
+| Per-subject accuracy | 0.704 ± 0.277 (n = 36) |
 
 Confusion matrix (rows = true, cols = predicted):
 
 | | rest | task |
 |---|---:|---:|
-| **rest** | 276 | 112 |
+| **rest** | 277 | 111 |
 | **task** | 35 | 73 |
 
 ### Three-class proxy: low / moderate / high (chance = 0.333)
 
 | Metric | Value |
 |---|---|
-| Balanced accuracy (pooled) | **0.590** |
-| Macro-F1 (pooled) | **0.468** |
-| Per-subject accuracy | 0.588 ± 0.299 (n = 36) |
+| Balanced accuracy (pooled) | **0.595** |
+| Macro-F1 (pooled) | **0.467** |
+| Per-subject accuracy | 0.584 ± 0.303 (n = 36) |
 
 Confusion matrix (rows = true, cols = predicted):
 
 | | low | moderate | high |
 |---|---:|---:|---:|
-| **low** | 232 | 65 | 91 |
-| **moderate** | 16 | 42 | 20 |
-| **high** | 8 | 3 | 19 |
+| **low** | 230 | 66 | 92 |
+| **moderate** | 16 | 41 | 21 |
+| **high** | 8 | 2 | 20 |
 
 For context: REVE reports roughly 0.725 balanced accuracy on binary EEGMAT using all
 channels. This baseline uses one channel and six features.
@@ -109,7 +122,7 @@ channels. This baseline uses one channel and six features.
 3. **The ± 0.000 across seeds is not a real error bar.** Logistic regression gives
    identical results for every seed. The meaningful spread is across participants
    (±0.28 binary, ±0.30 three-class), and it is large.
-4. **Many subjects get a single label for every window.** 112 of 388 rest windows (29%)
+4. **Many subjects get a single label for every window.** 111 of 388 rest windows (29%)
    are classed as task overall, but the errors cluster by subject rather than spreading
    evenly. In the binary task, 11 of 36 subjects receive one class for all 14 windows.
    See [Per-subject analysis](#per-subject-analysis) below.
@@ -145,7 +158,7 @@ S11 and S16 get all three task windows right as "moderate" but call every rest w
 **Implication.** For roughly a third of subjects, the prediction is fixed at the subject
 level. What decides it appears to be where that person's overall feature levels sit
 relative to the training subjects, not rest versus task. The pooled balanced accuracy
-(0.694) includes these subjects. The likely cause is that no feature is normalised to
+(0.695) includes these subjects. The likely cause is that no feature is normalised to
 the participant's own baseline; `log_total_power` in particular varies a lot between
 people. This has now been tested; see
 [Per-participant baseline normalisation](#per-participant-baseline-normalisation) below.
@@ -174,18 +187,18 @@ binary and all "moderate" in three-class.
 
 | Task | Degenerate | Non-degenerate | All |
 |---|---|---|---|
-| Binary | 0.526 ± 0.285 (n = 11) | 0.779 ± 0.234 (n = 25) | 0.702 ± 0.276 (n = 36) |
-| Three-class | 0.671 ± 0.229 (n = 5) | 0.574 ± 0.306 (n = 31) | 0.588 ± 0.299 (n = 36) |
+| Binary | 0.526 ± 0.285 (n = 11) | 0.782 ± 0.234 (n = 25) | 0.704 ± 0.277 (n = 36) |
+| Three-class | 0.671 ± 0.229 (n = 5) | 0.570 ± 0.311 (n = 31) | 0.584 ± 0.303 (n = 36) |
 
 **Pooled metrics with and without degenerate subjects**
 
 | Task | Subset | Subjects | Windows | Balanced acc | Macro-F1 |
 |---|---|---:|---:|---:|---:|
-| Binary | All (reported result) | 36 | 496 | 0.694 | 0.644 |
-| | Non-degenerate only | 25 | 342 | 0.780 | 0.730 |
+| Binary | All (reported result) | 36 | 496 | 0.695 | 0.646 |
+| | Non-degenerate only | 25 | 342 | 0.782 | 0.733 |
 | | Degenerate only | 11 | 154 | 0.500 | 0.468 |
-| Three-class | All (reported result) | 36 | 496 | 0.590 | 0.468 |
-| | Non-degenerate only | 31 | 426 | 0.620 | 0.476 |
+| Three-class | All (reported result) | 36 | 496 | 0.595 | 0.467 |
+| | Non-degenerate only | 31 | 426 | 0.625 | 0.474 |
 | | Degenerate only | 5 | 70 | 0.350 | 0.341 |
 
 **Interpretation**
@@ -196,19 +209,19 @@ binary and all "moderate" in three-class.
    subject does the reverse. So rest recall is 6/11 and task recall is 5/11, which always
    average to 0.5. Nearly a third of the binary cohort (11/36) gets no rest-versus-task
    information from the model at all.
-2. **Excluding them raises binary balanced accuracy from 0.694 to 0.780**, which is above
+2. **Excluding them raises binary balanced accuracy from 0.695 to 0.782**, which is above
    REVE's ~0.725 on all channels. This is **not** a valid performance estimate. The
    subjects were removed after seeing their test predictions, so the exclusion selects on
-   the outcome. The honest headline remains **0.694 / 0.644**. The 0.780 figure shows
+   the outcome. The honest headline remains **0.695 / 0.646**. The 0.782 figure shows
    what the model achieves on the subjects it actually engages with, and how much the
    degenerate subjects cost.
 3. **Per-subject accuracy rewards collapsing to the majority class.** In the three-class
    task, degenerate subjects score *higher* per-subject accuracy (0.671) than
-   non-degenerate ones (0.574). An all-"low" prediction gets the 11 rest windows right,
+   non-degenerate ones (0.570). An all-"low" prediction gets the 11 rest windows right,
    11/14 = 0.786, without any discrimination. That is why balanced accuracy and macro-F1,
    not accuracy, are the headline metrics.
 4. **The three-class task is affected much less** (5/36 degenerate; balanced accuracy
-   0.590 → 0.620 when they are excluded). Its errors are mostly rest windows put in the
+   0.595 → 0.625 when they are excluded). Its errors are mostly rest windows put in the
    wrong class rather than whole subjects collapsing (see S11 and S16 above).
 5. **Mechanism.** The model seems to make a per-subject decision driven by
    between-person differences in feature level, not within-person changes. Baseline
@@ -241,14 +254,14 @@ headline results above are unchanged. Run it with
 
 | | Un-normalised | Baseline-normalised |
 |---|---:|---:|
-| Balanced accuracy (pooled) | 0.696 | **0.779** |
-| Macro-F1 (pooled) | 0.672 | **0.774** |
-| Per-subject balanced accuracy | 0.691 ± 0.238 | 0.783 ± 0.226 |
+| Balanced accuracy (pooled) | 0.691 | **0.781** |
+| Macro-F1 (pooled) | 0.669 | **0.776** |
+| Per-subject balanced accuracy | 0.686 ± 0.242 | 0.785 ± 0.226 |
 | Degenerate subjects | 12 / 35 | 7 / 35 |
 
-- **Paired Wilcoxon test on per-subject balanced accuracy:** p = 0.040, uncorrected. 15
-  subjects improved, 11 got worse and 9 were unchanged; the unchanged subjects are
-  dropped, so the effective n is 26. See [Statistical caution](#statistical-caution)
+- **Paired Wilcoxon test on per-subject balanced accuracy:** p = 0.044, uncorrected. 16
+  subjects improved, 11 got worse and 8 were unchanged; the unchanged subjects are
+  dropped, so the effective n is 27. See [Statistical caution](#statistical-caution)
   below.
 - **Rescue:** of the 11 degenerate subjects from the full-window analysis, **8 are
   rescued** (S02, S05, S11, S18, S19, S28, S29, S34) and 3 remain degenerate (S14,
@@ -256,29 +269,29 @@ headline results above are unchanged. Run it with
 - **New collapses:** 4 subjects become degenerate after normalisation (S07, S10, S21,
   S23). The net change is 12 → 7.
 - **Why the gain happens:** most of it comes from rest windows. Rest recall rises from
-  170/244 to 206/244, while task recall barely moves (75 → 77 of 108).
+  170/244 to 207/244, while task recall barely moves (74 → 77 of 108).
 
 Confusion matrices (rows = true, cols = predicted):
 
 | Un-normalised | rest | task | | Baseline-normalised | rest | task |
 |---|---:|---:|---|---|---:|---:|
-| **rest** | 170 | 74 | | **rest** | 206 | 38 |
-| **task** | 33 | 75 | | **task** | 31 | 77 |
+| **rest** | 170 | 74 | | **rest** | 207 | 37 |
+| **task** | 34 | 74 | | **task** | 31 | 77 |
 
 **Three-class proxy: low / moderate / high**
 
 | | Un-normalised | Baseline-normalised |
 |---|---:|---:|
-| Balanced accuracy (pooled) | **0.600** | 0.581 |
-| Macro-F1 (pooled) | 0.512 | **0.559** |
-| Per-subject balanced accuracy | 0.579 ± 0.258 | 0.639 ± 0.257 |
+| Balanced accuracy (pooled) | **0.601** | 0.576 |
+| Macro-F1 (pooled) | 0.514 | **0.553** |
+| Per-subject balanced accuracy | 0.581 ± 0.263 | 0.632 ± 0.252 |
 | Degenerate subjects | 7 / 35 | 5 / 35 |
 
-- **Paired Wilcoxon test:** p = 0.237, not significant. 14 subjects improved, 12 got
+- **Paired Wilcoxon test:** p = 0.248, not significant. 14 subjects improved, 12 got
   worse and 9 were unchanged.
 - **Rescue:** of the 5 original degenerate subjects, 4 are rescued (S02, S18, S19, S28)
   and 1 remains (S15). 4 become newly degenerate (S07, S14, S21, S25).
-- **The pooled metrics move in opposite directions.** "Low" recall rises (148 → 201 of
+- **The pooled metrics move in opposite directions.** "Low" recall rises (149 → 200 of
   244), but "high" recall falls from 20/30 to 13/30. So balanced accuracy drops slightly
   while macro-F1 rises.
 
@@ -286,16 +299,16 @@ Confusion matrices (rows = true, cols = predicted):
 
 | Un-normalised | low | moderate | high | | Baseline-normalised | low | moderate | high |
 |---|---:|---:|---:|---|---|---:|---:|---:|
-| **low** | 148 | 41 | 55 | | **low** | 201 | 29 | 14 |
-| **moderate** | 16 | 41 | 21 | | **moderate** | 17 | 38 | 23 |
+| **low** | 149 | 41 | 54 | | **low** | 200 | 30 | 14 |
+| **moderate** | 16 | 41 | 21 | | **moderate** | 17 | 37 | 24 |
 | **high** | 8 | 2 | 20 | | **high** | 11 | 6 | 13 |
 
 **Interpretation**
 
 1. **Binary: normalisation helps, but the evidence is suggestive rather than
-   conclusive.** Balanced accuracy rises by 0.08 and 8 of the 11 degenerate subjects are
+   conclusive.** Balanced accuracy rises by 0.09 and 8 of the 11 degenerate subjects are
    rescued. This supports the explanation that between-person level differences caused
-   the collapses. However, p = 0.040 does not survive correction (see below), and the
+   the collapses. However, p = 0.044 does not survive correction (see below), and the
    effect is modest at the individual level: 11 of 35 subjects get worse.
 2. **Three-class: no reliable improvement.** This is reported as a negative result under
    rule 5. The loss of "high" recall is consistent with "high" being a trait (bad
@@ -304,19 +317,19 @@ Confusion matrices (rows = true, cols = predicted):
 3. **Normalisation does not remove degeneracy; it partly moves it.** It rescues 8
    subjects but creates 4 new degenerate ones, so the net drop is from 12 to 7.
 4. **The leak check shows why the protocol matters.** Normalising with *all* rest
-   windows, and then scoring those same windows, gives binary balanced accuracy 0.824
-   (macro-F1 0.815). That is 0.045 above the valid 0.779, and the whole difference
+   windows, and then scoring those same windows, gives binary balanced accuracy 0.823
+   (macro-F1 0.813). That is 0.042 above the valid 0.781, and the whole difference
    comes from circularity. It is not a valid result and appears only to justify
    holding out the calibration windows.
 
 #### Statistical caution
 
-The binary p = 0.040 is **uncorrected** and should be read as **suggestive, not
+The binary p = 0.044 is **uncorrected** and should be read as **suggestive, not
 conclusive**, at this sample size:
 
 - **It does not survive correction.** Two formal tests have been run on EEGMAT: the
   binary and three-class Wilcoxon tests. With Bonferroni or Holm correction across those
-  two, the threshold is 0.025, and 0.040 fails it.
+  two, the threshold is 0.025, and 0.044 fails it.
 - **The hypothesis was not pre-specified.** Baseline normalisation was chosen *after*
   inspecting the degenerate-subject results on the same 36 subjects. The test therefore
   checks a hypothesis generated from the data it is tested on.
@@ -325,14 +338,19 @@ conclusive**, at this sample size:
   accuracy versus balanced accuracy, 60 s calibration, and mean-only normalisation. None
   of these was tuned against the result; each was chosen once. Even so, each is a
   degree of freedom the formal count does not capture.
-- **The sample is small.** With 9 tied subjects dropped, the test runs on 26
-  participants. The 0.08 gain in pooled balanced accuracy sits alongside 11 subjects who
+- **The sample is small.** With 8 tied subjects dropped, the test runs on 27
+  participants. The 0.09 gain in pooled balanced accuracy sits alongside 11 subjects who
   got worse.
 
 **Confirmation needs an independent dataset.** The normalisation protocol is now fixed:
 first 60 s of rest, mean subtraction, calibration windows held out. It should be applied
 unchanged to SAM 40 and to our own recordings as a pre-specified test, with no further
 adjustment.
+
+**Update: Nirabi 2025.** Applied unchanged to Nirabi 2025, normalisation **lowered**
+performance: binary 0.748 → 0.632 and three-class 0.557 → 0.387, on 7 subjects. That
+test is weak, with only 19 rest windows scored and 4 judgeable subjects in binary, but
+it does not support the EEGMAT result. See the Nirabi results section.
 
 ---
 
@@ -440,11 +458,82 @@ low+mid and 73 high.
   secondary check alongside EEGMAT, provided it is reported as 7–11 subjects with these
   gaps, not as the published 15.
 
-**Preprocessing differences from EEGMAT.** Each window has its mean removed before
-resampling, because Cyton raw data carries DC offsets of tens of millivolts. No
-high-pass filter is applied. EEGMAT's EDFs were already filtered by the dataset authors,
-so slow drift will inflate delta power in Nirabi relative to EEGMAT. Relative band
-powers are affected less than absolute ones.
+**Preprocessing.** The shared 0.5 Hz high-pass (see the EEGMAT Method section) is
+applied at 250 Hz to each gap-free run separately, never across a gap. Each window then
+has any residual mean removed before resampling to 200 Hz; Cyton raw data carries DC
+offsets of tens of millivolts. See the EEGMAT Method section for why delta comparisons
+across datasets remain unreliable.
+
+### Results: band-power baseline, 7 complete subjects only
+
+**Every number in this section is restricted to the 7 subjects with windows in all
+three classes:** S2, S5, S8, S9, S10, S13 and S15. That is 172 windows (39 rest, 133
+task). It is **not** the published 15-subject cohort, and it is a **secondary** result
+(see CLAUDE.md). The pipeline, features, model and LOSO protocol are identical to
+EEGMAT. Command:
+`python src/baseline_bandpower.py --baseline-norm --npz data/processed/nirabi2025_windows.npz --subjects 2 5 8 9 10 13 15 --three-names natural low+mid high`.
+Full output:
+[reports/nirabi2025_baseline_norm_comparison.txt](reports/nirabi2025_baseline_norm_comparison.txt).
+
+**Un-normalised, all 172 windows**
+
+| Task | Balanced acc | Macro-F1 | Per-subject acc (n = 7) | Chance |
+|---|---:|---:|---|---:|
+| Binary: rest vs task | 0.846 | 0.792 | 0.838 ± 0.087 | 0.500 |
+| Three-class: natural / low+mid / high | 0.618 | 0.597 | 0.587 ± 0.117 | 0.333 |
+
+Three-class confusion matrix (rows = true, cols = predicted):
+
+| | natural | low+mid | high |
+|---|---:|---:|---:|
+| **natural** | 33 | 4 | 2 |
+| **low+mid** | 10 | 32 | 26 |
+| **high** | 7 | 23 | 35 |
+
+**Baseline normalisation, same protocol as EEGMAT.** Calibration is the first 60 s of the
+baseline recording. Calibration windows are excluded from both columns, leaving 152
+windows to score.
+
+| | Un-normalised | Baseline-normalised |
+|---|---:|---:|
+| Binary balanced acc / macro-F1 | 0.748 / 0.732 | 0.632 / 0.565 |
+| Binary per-subject balanced acc | 0.757 ± 0.172 (n = 4) | 0.647 ± 0.176 (n = 4) |
+| Three-class balanced acc / macro-F1 | 0.557 / 0.551 | 0.387 / 0.356 |
+| Three-class per-subject balanced acc | 0.569 ± 0.161 (n = 7) | 0.426 ± 0.097 (n = 7) |
+| Degenerate subjects (binary / three-class) | 0/4, 0/7 | 0/4, 0/7 |
+
+- **Three-class Wilcoxon:** p = 0.031, uncorrected. 6 subjects got worse and 1 was
+  unchanged.
+- **Binary Wilcoxon:** p = 0.25. Only 4 subjects can be judged, because S8, S13 and S15
+  have no rest windows left after calibration.
+
+**Interpretation**
+
+1. **The binary score looks high, but it can't be compared with EEGMAT.** Binary 0.846
+   is above EEGMAT's 0.695, but it comes from 7 hand-filtered subjects and only 39 rest
+   windows. It is also exposed to the order confound in a way EEGMAT is not: the
+   baseline is always recorded first, and every task recording comes minutes to an hour
+   later. Electrode drift over the session can separate "baseline" from "task" without
+   any cognitive signal. Dropping the 20 calibration windows alone lowers it to 0.748,
+   which shows how much the score depends on a handful of rest windows.
+2. **Most of the three-class signal is rest versus task.** The baseline is recognised
+   well (33/39). Low+mid and high are mostly confused with each other (32 vs 26, and 23
+   vs 35), so the model barely separates the load levels. Even that small separation is
+   confounded with order: high always comes last within each task.
+3. **Baseline normalisation did not replicate on Nirabi; it made things worse.** Binary
+   balanced accuracy fell from 0.748 to 0.632 and three-class from 0.557 to 0.387. This
+   is reported as a negative result under rule 5. The EEGMAT gain came from rescuing
+   degenerate subjects, and here the un-normalised model has **none** (0/4 and 0/7), so
+   there is nothing for normalisation to fix. The likely reason it actively hurts is
+   that the calibration estimate is poor. S2 and S5 have only one calibration window
+   each, because gaps removed the rest. The baseline was also recorded long before the
+   task files, so subtracting it does not remove the drift that separates them. This is
+   a hypothesis, not tested.
+4. **As a replication test this is weak in both directions.** Only 19 rest windows are
+   scored and only 4 subjects can be judged in binary. Nirabi cannot confirm the EEGMAT
+   normalisation result; it can only fail to support it, and it does. Four Wilcoxon tests
+   have now been run across the two datasets. With Holm correction the smallest p (0.031)
+   would need to be below 0.0125, so none survives.
 
 ## Own data: pilot recordings
 

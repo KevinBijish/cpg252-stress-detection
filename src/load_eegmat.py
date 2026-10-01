@@ -1,6 +1,7 @@
 """EEGMAT, Fp1 only -> data/processed/eegmat_fp1_windows.npz.
 
 Simulates the NeuroSky MindWave (Fp1, ear reference) using the public EEGMAT dataset.
+A 0.5 Hz high-pass (src/preprocess.py) is applied at 500 Hz before resampling to 200 Hz.
 Also hashes every EDF into manifest.csv (via src/manifest.py), checked against
 PhysioNet's SHA256SUMS.txt.
 
@@ -12,6 +13,7 @@ import pandas as pd
 import mne
 
 import manifest
+from preprocess import highpass
 
 mne.set_log_level("ERROR")
 
@@ -49,7 +51,10 @@ def load_fp1(path):
     raw = mne.io.read_raw_edf(path, preload=True)
     fp1 = [ch for ch in raw.ch_names if re.search(r"\bfp1\b", ch, re.I)]
     assert len(fp1) == 1, f"{path}: expected one Fp1 channel, got {raw.ch_names}"
-    raw.pick([fp1[0]]).resample(TARGET_FS)
+    raw.pick([fp1[0]])
+    # Shared 0.5 Hz high-pass at the native rate, before resampling (same as every loader)
+    raw.apply_function(lambda x: highpass(x, raw.info["sfreq"]))
+    raw.resample(TARGET_FS)
     return raw.get_data()[0] * 1e6            # volts -> microvolts
 
 

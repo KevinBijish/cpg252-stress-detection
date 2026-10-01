@@ -3,7 +3,8 @@
 File layout (BrainFlow export, no header, 25 columns): col 0 = Cyton sample counter
 (wraps at 256), cols 1-8 = EEG in uV (col 1 = Fp1 per the documented order), col 22 =
 unix timestamp (stamped per ~0.5 s batch, not per sample). Row 0 is an all-zero
-placeholder and is dropped.
+placeholder and is dropped. A 0.5 Hz high-pass (src/preprocess.py) is applied to each
+gap-free run at 250 Hz before windowing and resampling.
 
 Exclusions (see README, Nirabi section):
   - Stroop_Data/natural-N duplicates Arithmetic_Data/natural-N -> one baseline per subject
@@ -22,6 +23,7 @@ import pandas as pd
 from scipy.signal import resample_poly
 
 import manifest
+from preprocess import highpass
 
 ROOT      = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR  = os.path.join(ROOT, "data", "raw", "nirabi2025")
@@ -82,6 +84,14 @@ def windows(counter, x):
     true_idx = np.concatenate(([0], np.cumsum(advance)))
     bad_before = np.concatenate(([0], np.cumsum(bad)))  # bad steps among rows [0, i)
     w, s = WIN_S * NATIVE_FS, STEP_S * NATIVE_FS
+
+    # Shared 0.5 Hz high-pass, applied separately to each gap-free run so no filter ever
+    # spans a gap. Runs shorter than a window cannot yield a window and are left as is.
+    x = x.astype(float).copy()
+    edges = np.concatenate(([0], np.flatnonzero(bad) + 1, [len(x)]))
+    for a, b in zip(edges[:-1], edges[1:]):
+        if b - a >= w:
+            x[a:b] = highpass(x[a:b], NATIVE_FS)
     W, t0, dropped = [], [], 0
     for start in range(0, true_idx[-1] + 1 - w + 1, s):
         lo, hi = np.searchsorted(true_idx, [start, start + w])
@@ -93,14 +103,15 @@ def windows(counter, x):
 
 
 def to_target_fs(win):
-    """Remove the window's DC offset (Cyton raw is unfiltered, ~tens of mV), then
-    resample 250 -> 200 Hz. padtype='line' avoids edge transients from residual drift."""
+    """Remove any residual DC offset (Cyton raw carries tens of mV before the high-pass),
+    then resample 250 -> 200 Hz. padtype='line' avoids edge transients."""
     win = win - win.mean()
     return resample_poly(win, TARGET_FS // 50, NATIVE_FS // 50, padtype="line")
 
 
 def main():
     X, y_bin, y_three, subj, t_start, task_arr, level_arr, log = [], [], [], [], [], [], [], []
+    phase = []                                          # 1 = baseline recording, 2 = task (as EEGMAT)
     for task, level, sid, p in recordings():
         counter, x, ts = load(p)
         duration = ts[-1] - ts[0]
@@ -122,6 +133,7 @@ def main():
         y_bin += [int(level != "natural")] * n
         y_three += [THREE[level]] * n
         task_arr += [TASKS[task]] * n
+        phase += [1 if level == "natural" else 2] * n
         level_arr += [LEVELS.index(level)] * n
 
     log = pd.DataFrame(log)
@@ -133,7 +145,7 @@ def main():
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     np.savez_compressed(OUT_PATH, X=X, y_binary=y_bin, y_three=y_three, subject=subj,
                         t_start=np.array(t_start), fs=TARGET_FS,
-                        task=np.array(task_arr), level=np.array(level_arr))
+                        task=np.array(task_arr), level=np.array(level_arr), phase=np.array(phase))
 
     kept = log[log.status == "kept"]
     print(f"Unique recordings: {len(log)} (15 baselines + 89 task; S15 Stroop high missing)")

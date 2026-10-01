@@ -540,9 +540,17 @@ windows to score.
 ## Dataset: Hamzah, Hasan & Khondakar 2025 (Mendeley gy4sbnn389, NeuroSky)
 
 Mendeley Data, doi:10.17632/gy4sbnn389.1. A single CSV,
-`data/raw/merged_eeg_datas_50_subjects.csv`: 8,249 rows × 23 columns, NeuroSky
-single-channel, three tasks. It has been inspected only; **no loader exists and nothing
-has been run on it.**
+`data/raw/mendeley_neurosky/merged_eeg_datas_50_subjects.csv` (hashed in manifest.csv):
+8,249 rows × 23 columns, NeuroSky single-channel, three tasks (task 1 relax → task 2
+medium → task 3 hard). Loaded by `src/load_mendeley.py` into
+`data/processed/mendeley_neurosky_windows.npz`. Classes: workload 0 / 0.5 / 1 → 0 / 1 / 2;
+binary rest = task 1.
+
+**Load-order confound and session length.** Every subject did relax → medium → hard in
+that fixed order, in one session of only about **3–5 minutes**. "Hard" is always the
+last minute or two of a short session. Any difference between classes may come from
+time-on-task, settling or electrode drift rather than workload, and this dataset cannot
+separate the two. (Details in caveat 1 below.)
 
 ### Caveats (read before any result from this dataset)
 
@@ -572,6 +580,57 @@ has been run on it.**
 6. **Only raw EEG is in scope.** The `neuro_relative_*` columns are not computed from
    raw EEG. They are each band's share of the device's own band-power outputs
    (`neuro_delta` … `neuro_midGamma`), reproduced to within rounding.
+
+### Exclusions and gap policy
+
+- **Excluded subjects (6 of 51), leaving 45:**
+  - 1911017 and 1911018: stored wholesale duplicated, so unreliable.
+  - 2104041, 2211010 and 2311026: lost contact.
+  - 1911019: has task 1 only.
+- **Repeats are removed first.** Within each row, values repeated in pairs or triples
+  are reduced back to one sample. Within each subject-task, a row that exactly repeats
+  the row before it is dropped (28 in the kept subjects, all adjacent). It is unknown
+  whether such a copy was a resend or stood in for a lost second, so the position of a
+  dropped copy is treated as a gap.
+- **What counts as a gap row.** Each row is taken as 1 s, in file order (each
+  subject-task is one contiguous block with `created_at` never going backwards). After
+  removing repeats, a row is good only if it has exactly 512 samples, all within the
+  12-bit range −2048…2047, and `neuro_poor_signal_strength` ≠ 200. Any other row is a
+  gap.
+- **Windows.** No window ever spans a gap, and gaps are never filled. Windows are 30 s
+  with a 15 s step on each subject-task's row timeline, matching the other datasets
+  (about 3 windows per full task). Any window containing a gap row is dropped.
+- **Filtering.** The shared 0.5 Hz high-pass is applied at 512 Hz to each gap-free run.
+  Each window then has its mean removed and is resampled from 512 to 200 Hz.
+- **Blind spot.** Seconds missing entirely (cells with fewer than ~61 rows) cannot be
+  located, because `created_at` has only minute resolution. Consecutive good rows are
+  assumed to be consecutive seconds.
+
+### What the policy leaves: effectively nothing
+
+Per-cell detail is in [reports/mendeley_neurosky_cells.csv](reports/mendeley_neurosky_cells.csv).
+
+**45 subjects kept** (51 in the file, 6 excluded). They contribute 6,837 rows and 1,733
+gap rows (25%), including 28 dropped repeat rows. Of the 285 grid windows, **283 contain
+a gap and are dropped**, leaving **2 windows**: one relax and one hard, from 2 different
+subjects. No subject has all three classes.
+
+**Why.** Short rows are not occasional dropouts but a regular pattern. The median spacing
+between gap rows is **3 s** (75th percentile 4 s). A typical short row is missing only
+about 6 of its 512 samples (~12 ms), which is consistent with the logging app routinely
+losing a packet. The longest gap-free run in a subject-task has a median of **9 s**. Only
+2 of 135 subject-tasks contain a single gap-free 30 s stretch.
+
+**Consequence: no model can be evaluated on this dataset under the current policy.** With
+2 windows from 2 subjects, each subject has a single class, so every LOSO training fold
+holds one window of one class and logistic regression cannot be fit. The band-power
+baseline, with or without baseline normalisation, was therefore **not run**. This is
+recorded as a finding: under a no-fill, no-joining gap policy with 30 s windows, this
+dataset yields no usable data.
+
+**The 12 rows longer than 512 samples** in the kept subjects (~984–1,521 values) are not
+repeated samples. Their values form smooth, non-repeating waveforms. They look like two
+seconds merged into one row. They are treated as gaps.
 
 ## Own data: pilot recordings
 

@@ -32,6 +32,20 @@ remediated. Do not reintroduce synthetic data anywhere in the pipeline.
    Classes are imbalanced.
 5. **Report negative results as findings.** If blood pressure does not improve
    over EEG alone, that is the answer. Do not tune until it does.
+6. **Gaps: never fill missing samples; joining across gaps of ≤10 samples is
+   permitted where measured spectral distortion is negligible.** No interpolation, no
+   repeated or held values: our pilot headset recordings showed that filled samples
+   look like real data and corrupt the spectrum. Joining (concatenating real samples
+   across a short gap, without inventing any) is allowed only after measuring the
+   distortion on that dataset's own clean data with `src/measure_join_distortion.py`,
+   against a threshold fixed *before* running it, and recording the result in the
+   README. The current threshold is a 95th-percentile change under 3% in each of the
+   five relative band powers, joined window vs the same clean window. Do not move the
+   threshold after seeing a result. Windows built with joins must carry an `n_joins`
+   count.
+   - **Mendeley NeuroSky (gy4sbnn389): tested and FAILED.** Relative alpha distortion
+     was 3.15% at the 95th percentile, so joining is not permitted there and the
+     dataset is unusable under the 30 s window rule.
 
 ## Data interface contract
 All models read `data/processed/*_windows.npz` with these arrays:

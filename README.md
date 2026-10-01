@@ -632,6 +632,51 @@ dataset yields no usable data.
 repeated samples. Their values form smooth, non-repeating waveforms. They look like two
 seconds merged into one row. They are treated as gaps.
 
+### Joining across short gaps: measured, rejected
+
+Most gaps here are tiny: a row missing a few samples, about every 3 s. So joining real
+samples across gaps of ≤10 samples, with nothing filled in, was evaluated as an
+exception to the gap rule (CLAUDE.md rule 6). The distortion was measured first, with
+`src/measure_join_distortion.py`; per-pair results are in
+[reports/join_distortion.csv](reports/join_distortion.csv).
+
+**Design**
+- **Clean source:** the only 2 gap-free stretches of at least 30 s (1910016 task 3, 31 s;
+  2302087 task 1, 35 s).
+- **Gap patterns:** the 60 real 30 s windows in the kept subjects whose only gaps are
+  short rows missing 1–10 samples. They have a median of 5 joins and 22 removed samples
+  per window, and at most 12 joins and 61 samples.
+- **Pairs:** each pattern was applied to each clean stretch, giving 120 matched pairs.
+  - The *joined* window deletes those samples at the end of each short second, joins
+    what remains, high-passes it, and takes 30 s.
+  - The *clean* window is the same stretch untouched.
+  - A *control* shifts the clean window by the same number of samples, with no splice
+    points, to separate the content shift from the join itself.
+  - All three go through the loader's pipeline and the baseline's features.
+- **This is a diagnostic manipulation of real data, not data used in any result.**
+- **Decision rule, fixed before running:** proceed only if the 95th-percentile
+  |joined − clean| is under 3% for each of the five relative band powers.
+
+**Result**
+
+| Feature | Joined vs clean: median | 95th pct | Max | Control (shift only): 95th pct |
+|---|---:|---:|---:|---:|
+| rel_delta | 0.22% | 1.37% | 4.36% | 0.94% |
+| rel_theta | 0.35% | 1.19% | 3.07% | 1.72% |
+| rel_alpha | 0.43% | **3.15%** | 6.45% | 1.26% |
+| rel_beta | 0.73% | 2.50% | 5.32% | 2.07% |
+| rel_gamma | 1.18% | 3.00% | 4.85% | 1.46% |
+| log_total_power | 0.03% | 0.21% | 0.34% | 0.20% |
+
+**FAIL.** Relative alpha exceeds 3% at the 95th percentile, and relative gamma sits
+exactly at the limit. Typical distortion is small (medians 0.2–1.2%). The tail, though,
+comes from the joins themselves: alpha's 95th percentile is 3.15% joined against 1.26%
+for the shift-only control. The threshold was not moved after seeing the result.
+**Joining is therefore not permitted for this dataset, and it is recorded as unusable
+under the 30 s window rule (option 1).** The loader keeps the strict gap rule. Caveat:
+the measurement rests on only two clean stretches, because that is all the dataset
+contains.
+
 ## Own data: pilot recordings
 
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on

@@ -4,14 +4,16 @@ Reads a frozen-interface windows file; default data/processed/eegmat_fp1_windows
 (build it with src/load_eegmat.py first).
 
 Run from the repo root:  python src/baseline_bandpower.py [--baseline-norm]
-  Other datasets:  --npz data/processed/nirabi2025_windows.npz --subjects 2 5 8 9 10 13 15
+  Other datasets:  --npz data/processed/nirabi2025_windows.npz --subjects 2 5 8 9 10 11 13 15
                    --three-names natural low+mid high
 
 --baseline-norm adds a side-by-side comparison with per-participant baseline
 normalisation: each subject's features minus the mean of that subject's calibration
-windows (the first CALIB_S seconds of their rest recording). Calibration windows are
-selected by recording protocol, not by label, and are excluded from both training and
-evaluation in BOTH conditions, so the comparison is on identical windows.
+windows (the first CALIB_S seconds of their first rest recording; for SAM 40, Relax
+trial 1). Calibration windows are selected by recording protocol, not by label, and are
+excluded from both training and evaluation in BOTH conditions, so the comparison is on
+identical windows. Subjects without a calibration window are left out of the
+comparison entirely and listed.
 """
 import argparse, os, warnings
 import numpy as np
@@ -48,22 +50,27 @@ def band_features(X, fs):
 # Using ALL of a subject's rest windows would be circular (those windows are also
 # scored, and choosing them is choosing by label), so calibration is a fixed initial
 # stretch of the rest recording that is then removed from evaluation.
-CALIB_S = 60              # first 60 s of rest -> windows starting at 0, 15, 30 s
+CALIB_S = 25              # first 25 s of the first rest recording -> the window at t = 0
 
 
-def calibration_split(phase, t_start, win_s, calib_s=CALIB_S):
-    """calib: windows lying wholly inside the first calib_s of the rest recording.
+def calibration_split(phase, t_start, win_s, subj, trial=None, calib_s=CALIB_S):
+    """calib: windows lying wholly inside the first calib_s of each subject's FIRST rest
+    recording (lowest trial number among their rest windows, when a trial array exists).
     usable: every window that does not overlap that calibration stretch."""
-    rest = phase == 1
-    calib = rest & (t_start + win_s <= calib_s)
-    usable = ~(rest & (t_start < calib_s))
+    first = phase == 1
+    if trial is not None:
+        first_trial = {s: trial[(subj == s) & (phase == 1)].min()
+                       for s in np.unique(subj[phase == 1])}
+        first = first & (trial == np.array([first_trial.get(s, -1) for s in subj]))
+    calib = first & (t_start + win_s <= calib_s + 1e-9)
+    usable = ~(first & (t_start < calib_s))
     return calib, usable
 
 
 def baseline_normalise(F, subj, calib):
     """Subtract each subject's own calibration-window feature mean. Uses no labels
     and no other subject's data, so it is identical whether done inside or outside
-    a fold. Mean-only: three overlapping windows cannot give a stable std."""
+    a fold. Mean-only: one or a few windows cannot give a stable std."""
     out = F.copy()
     for s in np.unique(subj):
         m, c = subj == s, calib & (subj == s)
@@ -136,25 +143,32 @@ def compare_baseline_norm(F, d, name, ycol, class_names):
     subj, phase, t0 = d["subject"], d["phase"], d["t_start"]
     y = d[ycol]
     win_s = d["X"].shape[1] / int(d["fs"])
-    calib, usable = calibration_split(phase, t0, win_s)
-    Fn = baseline_normalise(F, subj, calib)
+    calib, usable = calibration_split(phase, t0, win_s, subj, d.get("trial"))
+    has_calib = np.isin(subj, np.unique(subj[calib]))
+    no_calib = sorted(set(np.unique(subj)) - set(np.unique(subj[calib])))
+    Fn = F.copy()
+    Fn[has_calib] = baseline_normalise(F[has_calib], subj[has_calib], calib[has_calib])
 
-    # Degenerate set from the original full-window analysis (the README's "11")
+    # Degenerate set from the full-window analysis
     pred_full, _ = loso(F, y, subj, SEEDS[0])
     deg_full = {s for s, v in degenerate(pred_full, y, subj).items() if v}
 
-    u = usable
+    u = usable & has_calib
     runs = {"Un-normalised": loso(F[u], y[u], subj[u], SEEDS[0]),
             "Baseline-normalised": loso(Fn[u], y[u], subj[u], SEEDS[0])}
     res = {k: summarise(y[u], p, ps, subj[u]) for k, (p, ps) in runs.items()}
 
     # Leaky variant, for comparison only: mean of ALL rest windows, all windows scored
-    Fl = baseline_normalise(F, subj, phase == 1)
-    leak = summarise(y, *loso(Fl, y, subj, SEEDS[0]), subj)
+    hr = np.isin(subj, np.unique(subj[phase == 1]))
+    Fl = baseline_normalise(F[hr], subj[hr], (phase == 1)[hr])
+    leak = summarise(y[hr], *loso(Fl, y[hr], subj[hr], SEEDS[0]), subj[hr])
 
     print(f"\n{name}  (chance balanced acc = {1 / len(class_names):.3f})")
-    print(f"  Evaluated: {u.sum()} windows ({(~u).sum()} calibration windows excluded), "
-          f"{len(np.unique(subj[u]))} subjects")
+    print(f"  Evaluated: {u.sum()} windows ({int((~usable).sum())} calibration-stretch windows "
+          f"excluded), {len(np.unique(subj[u]))} subjects")
+    if no_calib:
+        print(f"  Left out (no calibration window): {len(no_calib)} subjects "
+              f"({', '.join(f'S{s:02d}' for s in no_calib)})")
     print(f"  {'':<27}{'Un-normalised':>16}{'Baseline-norm':>16}")
     a, b = res["Un-normalised"], res["Baseline-normalised"]
     print(f"  {'Balanced accuracy':<27}{a['bal']:>16.3f}{b['bal']:>16.3f}")

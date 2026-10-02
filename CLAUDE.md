@@ -22,9 +22,9 @@ remediated. Do not reintroduce synthetic data anywhere in the pipeline.
    - **Exception: per-participant baseline normalisation.** Normalising using the test
      subject's own rest data is permitted because it matches deployment, where a new
      user provides a calibration baseline before prediction. Task windows and labels
-     remain strictly off-limits. The calibration stretch must be fixed by protocol
-     (e.g. the first 60 s of the rest recording), not picked by label, and its windows
-     must be excluded from evaluation. Normalising with the same windows that are then
+     remain strictly off-limits. The calibration stretch is fixed by protocol as **the
+     first 25 s of each participant's first rest recording** (SAM 40: Relax trial 1),
+     never picked by label, and its windows must be excluded from evaluation. Normalising with the same windows that are then
      scored is circular and is not permitted.
 3. **No synthetic or augmented data in reported results.** If a figure uses
    synthetic data for illustration, its caption must say so.
@@ -45,11 +45,15 @@ remediated. Do not reintroduce synthetic data anywhere in the pipeline.
    count.
    - **Mendeley NeuroSky (gy4sbnn389): tested and FAILED.** Relative alpha distortion
      was 3.15% at the 95th percentile, so joining is not permitted there and the
-     dataset is unusable under the 30 s window rule.
+     dataset is unusable (2 usable windows at both 30 s and 25 s). The measurement
+     was done at 30 s and not repeated.
 
 ## Data interface contract
 All models read `data/processed/*_windows.npz` with these arrays:
-- `X` float32 (n_windows, 6000) — Fp1 at 200 Hz, 30 s windows, 15 s step
+- `X` float32 (n_windows, 5000) — Fp1 at 200 Hz, 25 s windows, 12.5 s step.
+  (Changed from 30 s / 15 s: SAM 40 trials are 25 s long and cannot hold a 30 s
+  window, and 25 s divides our own 75 s rating interval into three. Window geometry
+  lives in `src/preprocess.py`.)
 - `y_binary` int — 0 rest, 1 stress
 - `y_three` int — 0 low, 1 moderate, 2 high
 - `subject` int — LOSO grouping key
@@ -70,8 +74,8 @@ second format.
   (natural 0, low/mid 1, high 2), **not self-reported stress**. **Load level is
   confounded with order**: every subject ran baseline -> Arithmetic low/mid/high ->
   Stroop low/mid/high in one fixed sequence, so "high" is also always "later". After
-  the no-fill gap policy, only 7 subjects have all three classes (S2, S5, S8, S9,
-  S10, S13, S15); report results restricted to them and say so.
+  the no-fill gap policy and 25 s windows, only 8 subjects have all three classes
+  (S2, S5, S8, S9, S10, S11, S13, S15); report results restricted to them and say so.
 - Our own collection: 30 participants, 0-10 rating every 75 s.
 
 ## Blood pressure representation

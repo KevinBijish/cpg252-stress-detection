@@ -13,7 +13,7 @@ import pandas as pd
 import mne
 
 import manifest
-from preprocess import highpass
+from preprocess import highpass, win_samples
 
 mne.set_log_level("ERROR")
 
@@ -21,8 +21,6 @@ ROOT      = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR  = os.path.join(ROOT, "data", "raw", "eeg-during-mental-arithmetic-tasks-1.0.0")
 OUT_PATH  = os.path.join(ROOT, "data", "processed", "eegmat_fp1_windows.npz")
 TARGET_FS = 200           # matches the existing REVE pipeline
-WIN_S     = 30            # window length, seconds
-STEP_S    = 15            # 15 s step = 50% overlap
 
 
 # --- 1. Manifest: hash every file (report §2.1.5 commitment) ---------------
@@ -58,8 +56,8 @@ def load_fp1(path):
     return raw.get_data()[0] * 1e6            # volts -> microvolts
 
 
-def windows(sig, fs=TARGET_FS, win_s=WIN_S, step_s=STEP_S):
-    w, s = win_s * fs, step_s * fs
+def windows(sig, fs=TARGET_FS):
+    w, s = win_samples(fs)
     starts = range(0, len(sig) - w + 1, s)
     return np.stack([sig[i:i + w] for i in starts]), np.array(list(starts)) / fs
 

@@ -10,7 +10,7 @@ Exclusions (see README, Nirabi section):
   - Stroop_Data/natural-N duplicates Arithmetic_Data/natural-N -> one baseline per subject
   - Stroop_Data/highlevel-15 is a copy of highlevel-14 -> excluded, condition missing
   - recordings missing > MAX_LOSS of samples (wall-clock check) -> dropped
-  - 30 s windows containing any counter gap -> dropped (gaps are never filled)
+  - windows containing any counter gap -> dropped (gaps are never filled)
 
 Also writes reports/nirabi2025_recordings.csv: one row per recording with loss and
 window counts.
@@ -23,7 +23,7 @@ import pandas as pd
 from scipy.signal import resample_poly
 
 import manifest
-from preprocess import highpass
+from preprocess import highpass, win_samples
 
 ROOT      = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR  = os.path.join(ROOT, "data", "raw", "nirabi2025")
@@ -31,8 +31,6 @@ OUT_PATH  = os.path.join(ROOT, "data", "processed", "nirabi2025_windows.npz")
 LOG_PATH  = os.path.join(ROOT, "reports", "nirabi2025_recordings.csv")
 NATIVE_FS = 250
 TARGET_FS = 200
-WIN_S     = 30
-STEP_S    = 15
 MAX_LOSS  = 0.10
 FP1_COL, COUNTER_COL, TS_COL = 1, 0, 22
 
@@ -75,7 +73,7 @@ def windows(counter, x):
     Anything else (0 = repeated packet, 129..255 = counter went backwards) is packet
     disorder, not loss: it advances the timeline by one sample so later windows keep
     true time, but it still marks the data as bad. A window is kept only if it holds
-    exactly WIN_S * NATIVE_FS rows and every step inside it is +1.
+    exactly one window's worth of rows and every step inside it is +1.
     Returns windows at 250 Hz, their true start times, grid windows dropped, and the
     number of non-+1 steps in the recording."""
     step = np.diff(counter) % 256
@@ -83,7 +81,7 @@ def windows(counter, x):
     advance = np.where((step >= 2) & (step <= 128), step, 1)
     true_idx = np.concatenate(([0], np.cumsum(advance)))
     bad_before = np.concatenate(([0], np.cumsum(bad)))  # bad steps among rows [0, i)
-    w, s = WIN_S * NATIVE_FS, STEP_S * NATIVE_FS
+    w, s = win_samples(NATIVE_FS)
 
     # Shared 0.5 Hz high-pass, applied separately to each gap-free run so no filter ever
     # spans a gap. Runs shorter than a window cannot yield a window and are left as is.

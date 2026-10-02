@@ -19,6 +19,10 @@ percentile |joined - clean| is below THRESHOLD_PCT for all five relative band po
 
 Writes reports/join_distortion.csv (one row per pair) and prints the summary.
 
+Pinned to the 30 s / 15 s window geometry under which the recorded decision (README,
+Mendeley section) was made, so rerunning reproduces it. The project later moved to 25 s
+windows; this measurement was not repeated.
+
 Run from the repo root:  python src/measure_join_distortion.py
 """
 import os
@@ -31,7 +35,8 @@ from preprocess import highpass
 
 MAX_JOIN      = 10
 THRESHOLD_PCT = 3.0
-W = L.WIN_S * L.NATIVE_FS                       # 15360 samples
+WIN_S, STEP_S = 30, 15                          # geometry of the recorded measurement
+W = WIN_S * L.NATIVE_FS                         # 15360 samples
 
 
 def cells():
@@ -58,13 +63,13 @@ def main():
             j = i
             while j < n and good[j]:
                 j += 1
-            if j - i >= L.WIN_S:
+            if j - i >= WIN_S:
                 clean_runs.append((key, np.concatenate(samples[i:j])))
             i = j
         # real gap patterns: grid windows whose gaps are all short rows missing 1..MAX_JOIN
         missing = np.where(lengths > 0, L.NATIVE_FS - lengths, 10**6)
-        for start in range(0, n - L.WIN_S + 1, L.STEP_S):
-            m = missing[start:start + L.WIN_S]
+        for start in range(0, n - WIN_S + 1, STEP_S):
+            m = missing[start:start + WIN_S]
             if (m >= 0).all() and (m <= MAX_JOIN).all() and (m > 0).any():
                 patterns.append(m.copy())
     print(f"Clean 30 s+ runs: {len(clean_runs)} "

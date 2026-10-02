@@ -12,8 +12,9 @@ Order of operations (see README, Mendeley section):
      previous row in the same subject-task (the dropped position becomes a gap)
   3. a row is good only if it has 512 samples, all in -2048..2047, and
      poor_signal != 200; anything else is a gap row
-  4. 0.5 Hz high-pass on each gap-free run, then 30 s / 15 s windows on the row
-     timeline; any window touching a gap is dropped; resample 512 -> 200 Hz
+  4. 0.5 Hz high-pass on each gap-free run, then 25 s / 12.5 s windows on the sample
+     timeline (1 row = 512 samples = 1 s); any window touching a gap row is dropped;
+     resample 512 -> 200 Hz
 
 Also writes reports/mendeley_neurosky_cells.csv: one row per subject-task with counts.
 
@@ -24,7 +25,7 @@ import numpy as np
 import pandas as pd
 from scipy.signal import resample_poly
 
-from preprocess import highpass
+from preprocess import highpass, win_samples
 
 ROOT      = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH  = os.path.join(ROOT, "data", "raw", "mendeley_neurosky", "merged_eeg_datas_50_subjects.csv")
@@ -32,8 +33,6 @@ OUT_PATH  = os.path.join(ROOT, "data", "processed", "mendeley_neurosky_windows.n
 LOG_PATH  = os.path.join(ROOT, "reports", "mendeley_neurosky_cells.csv")
 NATIVE_FS = 512
 TARGET_FS = 200
-WIN_S     = 30
-STEP_S    = 15
 RAIL_LO, RAIL_HI = -2048, 2047
 POOR_SIGNAL_NO_CONTACT = 200
 
@@ -71,9 +70,11 @@ def cell_rows(cell):
 
 
 def windows(samples, good):
-    """30 s / 15 s grid on the row timeline (1 row = 1 s). A window is kept only if all
-    of its rows are good. Each gap-free run is high-passed as one continuous signal."""
+    """Window grid on the sample timeline (row r covers samples r*512 .. r*512+511). The
+    12.5 s step can start a window mid-row. A window is kept only if every row it touches
+    is good. Each gap-free run is high-passed as one continuous signal."""
     n = len(good)
+    w, s = win_samples(NATIVE_FS)
     filtered = [None] * n
     i = 0
     while i < n:                                       # filter each run of good rows
@@ -82,15 +83,18 @@ def windows(samples, good):
         j = i
         while j < n and good[j]:
             j += 1
-        if j - i >= WIN_S:
+        if (j - i) * NATIVE_FS >= w:
             run = highpass(np.concatenate(samples[i:j]), NATIVE_FS)
             for r in range(i, j):
                 filtered[r] = run[(r - i) * NATIVE_FS:(r - i + 1) * NATIVE_FS]
         i = j
     W, t0, dropped = [], [], 0
-    for start in range(0, n - WIN_S + 1, STEP_S):
-        if good[start:start + WIN_S].all():
-            W.append(np.concatenate(filtered[start:start + WIN_S])); t0.append(float(start))
+    for start in range(0, n * NATIVE_FS - w + 1, s):
+        r0, r1 = start // NATIVE_FS, (start + w - 1) // NATIVE_FS
+        if good[r0:r1 + 1].all():
+            seg = np.concatenate(filtered[r0:r1 + 1])
+            off = start - r0 * NATIVE_FS
+            W.append(seg[off:off + w]); t0.append(start / NATIVE_FS)
         else:
             dropped += 1
     return W, t0, dropped

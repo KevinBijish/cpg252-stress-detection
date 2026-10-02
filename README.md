@@ -33,6 +33,16 @@ python -m venv .venv
 
 ## Results: EEGMAT, Fp1-only band-power baseline
 
+> **Window length changed from 30 s to 25 s (2026-10-02).** Every dataset now uses
+> 25 s windows with a 12.5 s step (5,000 samples at 200 Hz). SAM 40's trials are exactly
+> 25 s long, so they cannot hold a 30 s window. The alternatives (padding, stretching,
+> joining separate trials, or a SAM 40-only format) each break a project rule. 25 s
+> also divides our own 75 s rating interval into three windows. At the same time,
+> baseline-normalisation calibration changed from the first 60 s of rest to the first
+> 25 s of the first rest recording. All numbers below are from the 25 s pipeline. The
+> 30 s results are in git history (commit `71fb0c9` and earlier) and are compared under
+> [Robustness: 30 s vs 25 s windows](#robustness-30-s-vs-25-s-windows).
+
 ### Dataset
 
 | | |
@@ -52,20 +62,21 @@ python -m venv .venv
   this same function, so all datasets are treated identically.
   - **EEGMAT arrived pre-filtered.** The dataset authors had already filtered the EDFs,
     so for EEGMAT this extra filter is nearly a no-op. Every EEGMAT metric moved by 0.01
-    or less when it was added, and the degenerate-subject sets did not change. The
-    numbers below are from the filtered pipeline.
+    or less when it was added, and the degenerate-subject sets did not change.
   - **Delta comparisons across datasets stay unreliable regardless.** The authors'
     filtering is applied on top of ours and differs from it. Raw Cyton (Nirabi) and
     NeuroSky data only ever get our 0.5 Hz filter. Their low-frequency content,
     especially delta (1–4 Hz), has therefore been shaped differently from EEGMAT's, and
     a matching high-pass does not undo that. Absolute delta power and `log_total_power`
     should not be compared across datasets. Relative band powers are affected less.
-- **Windowing:** 30 s windows with a 15 s step (50% overlap), giving arrays of shape
-  (n, 6000) at 200 Hz. Total: 496 windows (388 rest, 108 task).
+- **Windowing:** 25 s windows with a 12.5 s step (50% overlap), giving arrays of shape
+  (n, 5000) at 200 Hz; the geometry is set once in `src/preprocess.py`. Total: 568
+  windows (460 rest, 108 task). A standard subject has 13 rest and 3 task windows.
 - **Labels:**
   - Binary: 0 = rest, 1 = task.
-  - Three-class proxy: 0 low = rest, 1 moderate = task by a good counter, 2 high = task by a bad counter.
-  - Three-class counts: 388 / 78 / 30.
+  - Three-class proxy: 0 low = rest, 1 moderate = task by a good counter, 2 high = task
+    by a bad counter.
+  - Three-class counts: 460 / 78 / 30.
 - **Features (6 per window):** relative band power (δ 1–4, θ 4–8, α 8–13, β 13–30,
   γ 30–45 Hz) plus log total power over 1–45 Hz. Computed with Welch's method: 2 s
   segments, 0.5 Hz resolution.
@@ -81,32 +92,32 @@ python -m venv .venv
 
 | Metric | Value |
 |---|---|
-| Balanced accuracy (pooled) | **0.695** |
-| Macro-F1 (pooled) | **0.646** |
-| Per-subject accuracy | 0.704 ± 0.277 (n = 36) |
+| Balanced accuracy (pooled) | **0.692** |
+| Macro-F1 (pooled) | **0.624** |
+| Per-subject accuracy | 0.693 ± 0.297 (n = 36) |
 
 Confusion matrix (rows = true, cols = predicted):
 
 | | rest | task |
 |---|---:|---:|
-| **rest** | 277 | 111 |
-| **task** | 35 | 73 |
+| **rest** | 321 | 139 |
+| **task** | 34 | 74 |
 
 ### Three-class proxy: low / moderate / high (chance = 0.333)
 
 | Metric | Value |
 |---|---|
-| Balanced accuracy (pooled) | **0.595** |
-| Macro-F1 (pooled) | **0.467** |
-| Per-subject accuracy | 0.584 ± 0.303 (n = 36) |
+| Balanced accuracy (pooled) | **0.574** |
+| Macro-F1 (pooled) | **0.443** |
+| Per-subject accuracy | 0.584 ± 0.291 (n = 36) |
 
 Confusion matrix (rows = true, cols = predicted):
 
 | | low | moderate | high |
 |---|---:|---:|---:|
-| **low** | 230 | 66 | 92 |
-| **moderate** | 16 | 41 | 21 |
-| **high** | 8 | 2 | 20 |
+| **low** | 276 | 72 | 112 |
+| **moderate** | 18 | 38 | 22 |
+| **high** | 8 | 3 | 19 |
 
 For context: REVE reports roughly 0.725 balanced accuracy on binary EEGMAT using all
 channels. This baseline uses one channel and six features.
@@ -114,17 +125,17 @@ channels. This baseline uses one channel and six features.
 ### Caveats
 
 1. **The "high" class is small.** Only 10 subjects are bad counters, so "high" has just
-   30 windows out of 496. The three-class macro-F1 rests on very few examples. (The
+   30 windows out of 568. The three-class macro-F1 rests on very few examples. (The
    reference script's comment said 12 subjects; the data shows 10.)
-2. **Two rest recordings are short.** Subject31_1 gives 4 windows instead of 11, and
-   Subject04_1 gives 10. Subject10_1 is a larger file but still gives 11 windows. These
-   recordings were kept as they are.
+2. **Three rest recordings are non-standard.** Subject31_1 is short and gives 5 rest
+   windows instead of 13, and Subject04_1 gives 12. Subject10_1 is longer and gives 14.
+   These recordings were kept as they are.
 3. **The ± 0.000 across seeds is not a real error bar.** Logistic regression gives
    identical results for every seed. The meaningful spread is across participants
-   (±0.28 binary, ±0.30 three-class), and it is large.
-4. **Many subjects get a single label for every window.** 111 of 388 rest windows (29%)
+   (±0.30 binary, ±0.29 three-class), and it is large.
+4. **Many subjects get a single label for every window.** 139 of 460 rest windows (30%)
    are classed as task overall, but the errors cluster by subject rather than spreading
-   evenly. In the binary task, 11 of 36 subjects receive one class for all 14 windows.
+   evenly. In the binary task, 11 of 36 subjects receive one class for all their windows.
    See [Per-subject analysis](#per-subject-analysis) below.
 5. **The three-class proxy is confounded by a trait.** "High" means being a bad counter,
    which is a property of the person rather than a momentary stress state. LOSO stops the
@@ -138,29 +149,31 @@ the table is [reports/per_subject_accuracy.csv](reports/per_subject_accuracy.csv
 
 ![Per-subject LOSO accuracy, binary and three-class](reports/per_subject_accuracy.png)
 
-In the binary task, **11 of 36 subjects receive the same predicted class for all 14 of
+In the binary task, **11 of 36 subjects receive the same predicted class for all 16 of
 their windows**:
 
-- **All "task": S02, S05, S11, S14, S25.** Each scores 3/14 = 0.214, which is exactly
+- **All "task": S02, S05, S11, S14, S25.** Each scores 3/16 = 0.188, which is exactly
   their three task windows. These subjects are not "hard" cases. The model called every
   window "task" for them.
-- **All "rest": S15, S18, S19, S28, S29, S34.** Each scores 11/14 = 0.786. That looks
+- **All "rest": S15, S18, S19, S28, S29, S34.** Each scores 13/16 = 0.813. That looks
   above average on the chart, but there is no rest-vs-task discrimination behind it.
-- **S16 (0.143) is the only low scorer that is not stuck on one class.** Its predictions
-  vary, but mostly in the wrong direction: 2 of its 3 task windows are called rest.
+- **S16 (0.125) is the only low scorer that is not stuck on one class.** Its predictions
+  vary, but mostly in the wrong direction: only 1 of 13 rest windows and 1 of 3 task
+  windows are right.
 
-In the three-class task, 5 of 36 subjects receive a single class throughout: S15, S18,
-S19 and S28 are all "low", and S02 is all "moderate". Several other low scorers do
-separate rest from task within the subject but put rest in the wrong class. For example,
-S11 and S16 get all three task windows right as "moderate" but call every rest window
-"high".
+In the three-class task, 4 of 36 subjects receive a single class throughout: S15 and
+S18 are all "low", S02 is all "moderate", and S10 is all "high". Several other low
+scorers do separate rest from task within the subject but put rest in the wrong class.
+For example, S11 gets all three task windows right as "moderate" but calls 12 of its 13
+rest windows "high". S10 gets its three "high" task windows right and calls all 14 rest
+windows "high".
 
 **Implication.** For roughly a third of subjects, the prediction is fixed at the subject
 level. What decides it appears to be where that person's overall feature levels sit
 relative to the training subjects, not rest versus task. The pooled balanced accuracy
-(0.695) includes these subjects. The likely cause is that no feature is normalised to
+(0.692) includes these subjects. The likely cause is that no feature is normalised to
 the participant's own baseline; `log_total_power` in particular varies a lot between
-people. This has now been tested; see
+people. This has been tested; see
 [Per-participant baseline normalisation](#per-participant-baseline-normalisation) below.
 
 #### Quantifying the degenerate predictions (Chapter 5 finding)
@@ -175,31 +188,31 @@ The numbers below come from `src/degenerate_subjects.py`; the per-subject flags 
 |---|---:|---|---|
 | Binary | **11 / 36** | all "rest": 6 | S15, S18, S19, S28, S29, S34 |
 | | | all "task": 5 | S02, S05, S11, S14, S25 |
-| Three-class | **5 / 36** | all "low": 4 | S15, S18, S19, S28 |
+| Three-class | **4 / 36** | all "low": 2 | S15, S18 |
 | | | all "moderate": 1 | S02 |
-| | | all "high": 0 | none |
+| | | all "high": 1 | S10 |
 
-All five three-class degenerates are also degenerate in the binary task. S15, S18, S19
-and S28 are all "rest" in binary and all "low" in three-class. S02 is all "task" in
-binary and all "moderate" in three-class.
+Three of the four three-class degenerates are also degenerate in binary. S15 and S18 are
+all "rest" in binary and all "low" in three-class, and S02 is all "task" and all
+"moderate". S10 collapses only in the three-class task.
 
 **Per-subject accuracy** (mean ± std across participants)
 
 | Task | Degenerate | Non-degenerate | All |
 |---|---|---|---|
-| Binary | 0.526 ± 0.285 (n = 11) | 0.782 ± 0.234 (n = 25) | 0.704 ± 0.277 (n = 36) |
-| Three-class | 0.671 ± 0.229 (n = 5) | 0.570 ± 0.311 (n = 31) | 0.584 ± 0.303 (n = 36) |
+| Binary | 0.528 ± 0.311 (n = 11) | 0.765 ± 0.260 (n = 25) | 0.693 ± 0.297 (n = 36) |
+| Three-class | 0.497 ± 0.315 (n = 4) | 0.595 ± 0.285 (n = 32) | 0.584 ± 0.291 (n = 36) |
 
 **Pooled metrics with and without degenerate subjects**
 
 | Task | Subset | Subjects | Windows | Balanced acc | Macro-F1 |
 |---|---|---:|---:|---:|---:|
-| Binary | All (reported result) | 36 | 496 | 0.695 | 0.646 |
-| | Non-degenerate only | 25 | 342 | 0.782 | 0.733 |
-| | Degenerate only | 11 | 154 | 0.500 | 0.468 |
-| Three-class | All (reported result) | 36 | 496 | 0.595 | 0.467 |
-| | Non-degenerate only | 31 | 426 | 0.625 | 0.474 |
-| | Degenerate only | 5 | 70 | 0.350 | 0.341 |
+| Binary | All (reported result) | 36 | 568 | 0.692 | 0.624 |
+| | Non-degenerate only | 25 | 392 | 0.777 | 0.706 |
+| | Degenerate only | 11 | 176 | 0.500 | 0.459 |
+| Three-class | All (reported result) | 36 | 568 | 0.574 | 0.443 |
+| | Non-degenerate only | 32 | 503 | 0.571 | 0.452 |
+| | Degenerate only | 4 | 65 | 0.608 | 0.384 |
 
 **Interpretation**
 
@@ -209,20 +222,20 @@ binary and all "moderate" in three-class.
    subject does the reverse. So rest recall is 6/11 and task recall is 5/11, which always
    average to 0.5. Nearly a third of the binary cohort (11/36) gets no rest-versus-task
    information from the model at all.
-2. **Excluding them raises binary balanced accuracy from 0.695 to 0.782**, which is above
+2. **Excluding them raises binary balanced accuracy from 0.692 to 0.777**, which is above
    REVE's ~0.725 on all channels. This is **not** a valid performance estimate. The
    subjects were removed after seeing their test predictions, so the exclusion selects on
-   the outcome. The honest headline remains **0.695 / 0.646**. The 0.782 figure shows
+   the outcome. The honest headline remains **0.692 / 0.624**. The 0.777 figure shows
    what the model achieves on the subjects it actually engages with, and how much the
    degenerate subjects cost.
-3. **Per-subject accuracy rewards collapsing to the majority class.** In the three-class
-   task, degenerate subjects score *higher* per-subject accuracy (0.671) than
-   non-degenerate ones (0.570). An all-"low" prediction gets the 11 rest windows right,
-   11/14 = 0.786, without any discrimination. That is why balanced accuracy and macro-F1,
-   not accuracy, are the headline metrics.
-4. **The three-class task is affected much less** (5/36 degenerate; balanced accuracy
-   0.595 → 0.625 when they are excluded). Its errors are mostly rest windows put in the
-   wrong class rather than whole subjects collapsing (see S11 and S16 above).
+3. **Per-subject accuracy rewards collapsing to the majority class.** An all-"rest"
+   binary prediction scores 13/16 = 0.813 without any discrimination, above the
+   non-degenerate mean of 0.765. That is why balanced accuracy and macro-F1, not
+   accuracy, are the headline metrics.
+4. **The three-class task is barely affected by its degenerate subjects** (4/36).
+   Excluding them leaves balanced accuracy essentially unchanged (0.574 → 0.571). Its
+   errors are mostly rest windows put in the wrong class rather than whole subjects
+   collapsing (see S10 and S11 above).
 5. **Mechanism.** The model seems to make a per-subject decision driven by
    between-person differences in feature level, not within-person changes. Baseline
    normalisation tests this directly: it rescues 8 of the 11 binary degenerate subjects,
@@ -236,121 +249,155 @@ headline results above are unchanged. Run it with
 [reports/baseline_norm_comparison.txt](reports/baseline_norm_comparison.txt).
 
 **Protocol** (rule 2 exception, see CLAUDE.md):
-- **Calibration** is each subject's first 60 s of rest, i.e. the windows starting at 0,
-  15 and 30 s. They are chosen by position in the recording, not by label. This mirrors
-  deployment, where a new user records a resting baseline before any prediction is made.
-- **Normalisation** subtracts the subject's mean calibration features from every one of
-  their windows. It is mean-only, because three overlapping windows cannot give a stable
-  standard deviation. The in-fold StandardScaler is applied afterwards, as before.
-- **Calibration windows are removed from training and evaluation in both conditions.**
-  Both columns below are therefore scored on the same 352 windows (244 rest, 108 task),
-  and the un-normalised numbers differ slightly from the 496-window headline.
+- **Calibration** is the first 25 s of each subject's first rest recording, i.e. the
+  single window starting at 0 s. It is chosen by position in the recording, not by
+  label. This mirrors deployment, where a new user records a resting baseline before
+  any prediction is made.
+- **Normalisation** subtracts the subject's calibration features from every one of their
+  windows. It is mean-only, because one window cannot give a stable standard deviation.
+  The in-fold StandardScaler is applied afterwards, as before.
+- **Windows overlapping the calibration stretch are removed from training and evaluation
+  in both conditions.** These are the windows at 0 and 12.5 s, 72 in total. Both columns
+  below are therefore scored on the same 496 windows (388 rest, 108 task), and the
+  un-normalised numbers differ slightly from the 568-window headline.
 - Task windows and labels are never used for normalisation.
-- **Missing subject:** S31's rest recording is short, so after calibration it has no
-  rest windows left. S31 is excluded from the degenerate and per-subject
-  balanced-accuracy counts (n = 35), but its task windows are still scored.
+- All 36 subjects keep rest windows after calibration, including S31 (3 left), so all 36
+  are judged per subject.
 
 **Binary: rest vs task**
 
 | | Un-normalised | Baseline-normalised |
 |---|---:|---:|
-| Balanced accuracy (pooled) | 0.691 | **0.781** |
-| Macro-F1 (pooled) | 0.669 | **0.776** |
-| Per-subject balanced accuracy | 0.686 ± 0.242 | 0.785 ± 0.226 |
-| Degenerate subjects | 12 / 35 | 7 / 35 |
+| Balanced accuracy (pooled) | 0.693 | **0.762** |
+| Macro-F1 (pooled) | 0.636 | **0.735** |
+| Per-subject balanced accuracy | 0.686 ± 0.239 | 0.753 ± 0.241 |
+| Degenerate subjects | 12 / 36 | 5 / 36 |
 
-- **Paired Wilcoxon test on per-subject balanced accuracy:** p = 0.044, uncorrected. 16
-  subjects improved, 11 got worse and 8 were unchanged; the unchanged subjects are
-  dropped, so the effective n is 27. See [Statistical caution](#statistical-caution)
-  below.
+- **Paired Wilcoxon test on per-subject balanced accuracy:** p = 0.088, uncorrected and
+  **not significant**. 16 subjects improved, 11 got worse and 9 were unchanged; the
+  unchanged subjects are dropped, so the effective n is 27. See
+  [Statistical caution](#statistical-caution) below.
 - **Rescue:** of the 11 degenerate subjects from the full-window analysis, **8 are
-  rescued** (S02, S05, S11, S18, S19, S28, S29, S34) and 3 remain degenerate (S14,
-  S15, S25).
-- **New collapses:** 4 subjects become degenerate after normalisation (S07, S10, S21,
-  S23). The net change is 12 → 7.
-- **Why the gain happens:** most of it comes from rest windows. Rest recall rises from
-  170/244 to 207/244, while task recall barely moves (74 → 77 of 108).
+  rescued** (S02, S05, S11, S15, S18, S19, S28, S34) and 3 remain degenerate (S14,
+  S25, S29).
+- **New collapses:** 2 subjects become degenerate after normalisation (S07, S21). The
+  net change is 12 → 5.
+- **Why the gain happens:** it comes entirely from rest windows. Rest recall rises from
+  268/388 to 322/388, while task recall is unchanged (75 of 108).
 
 Confusion matrices (rows = true, cols = predicted):
 
 | Un-normalised | rest | task | | Baseline-normalised | rest | task |
 |---|---:|---:|---|---|---:|---:|
-| **rest** | 170 | 74 | | **rest** | 207 | 37 |
-| **task** | 34 | 74 | | **task** | 31 | 77 |
+| **rest** | 268 | 120 | | **rest** | 322 | 66 |
+| **task** | 33 | 75 | | **task** | 33 | 75 |
 
 **Three-class proxy: low / moderate / high**
 
 | | Un-normalised | Baseline-normalised |
 |---|---:|---:|
-| Balanced accuracy (pooled) | **0.601** | 0.576 |
-| Macro-F1 (pooled) | 0.514 | **0.553** |
-| Per-subject balanced accuracy | 0.581 ± 0.263 | 0.632 ± 0.252 |
-| Degenerate subjects | 7 / 35 | 5 / 35 |
+| Balanced accuracy (pooled) | **0.573** | 0.561 |
+| Macro-F1 (pooled) | 0.456 | **0.519** |
+| Per-subject balanced accuracy | 0.557 ± 0.236 | 0.614 ± 0.213 |
+| Degenerate subjects | 6 / 36 | 5 / 36 |
 
-- **Paired Wilcoxon test:** p = 0.248, not significant. 14 subjects improved, 12 got
-  worse and 9 were unchanged.
-- **Rescue:** of the 5 original degenerate subjects, 4 are rescued (S02, S18, S19, S28)
-  and 1 remains (S15). 4 become newly degenerate (S07, S14, S21, S25).
-- **The pooled metrics move in opposite directions.** "Low" recall rises (149 → 200 of
-  244), but "high" recall falls from 20/30 to 13/30. So balanced accuracy drops slightly
+- **Paired Wilcoxon test:** p = 0.114, not significant. 19 subjects improved, 13 got
+  worse and 4 were unchanged.
+- **Rescue:** all 4 original degenerate subjects are rescued (S02, S10, S15, S18), but 5
+  become newly degenerate (S07, S14, S25, S29, S31).
+- **The pooled metrics move in opposite directions.** "Low" recall rises (232 → 311 of
+  388), but "high" recall falls from 19/30 to 13/30. So balanced accuracy drops slightly
   while macro-F1 rises.
 
 Confusion matrices (rows = true, cols = predicted):
 
 | Un-normalised | low | moderate | high | | Baseline-normalised | low | moderate | high |
 |---|---:|---:|---:|---|---|---:|---:|---:|
-| **low** | 149 | 41 | 54 | | **low** | 200 | 30 | 14 |
-| **moderate** | 16 | 41 | 21 | | **moderate** | 17 | 37 | 24 |
-| **high** | 8 | 2 | 20 | | **high** | 11 | 6 | 13 |
+| **low** | 232 | 62 | 94 | | **low** | 311 | 64 | 13 |
+| **moderate** | 18 | 38 | 22 | | **moderate** | 18 | 35 | 25 |
+| **high** | 8 | 3 | 19 | | **high** | 9 | 8 | 13 |
 
 **Interpretation**
 
-1. **Binary: normalisation helps, but the evidence is suggestive rather than
-   conclusive.** Balanced accuracy rises by 0.09 and 8 of the 11 degenerate subjects are
-   rescued. This supports the explanation that between-person level differences caused
-   the collapses. However, p = 0.044 does not survive correction (see below), and the
-   effect is modest at the individual level: 11 of 35 subjects get worse.
+1. **Binary: normalisation helps, but not significantly.** Balanced accuracy rises by
+   0.07 and 8 of the 11 degenerate subjects are rescued. This supports the explanation
+   that between-person level differences caused the collapses. However, p = 0.088 is
+   not significant even before correction, and 11 of 36 subjects get worse.
 2. **Three-class: no reliable improvement.** This is reported as a negative result under
    rule 5. The loss of "high" recall is consistent with "high" being a trait (bad
    counter) rather than a state. A trait shows up in a person's overall feature levels,
    which is exactly what baseline subtraction removes.
-3. **Normalisation does not remove degeneracy; it partly moves it.** It rescues 8
-   subjects but creates 4 new degenerate ones, so the net drop is from 12 to 7.
+3. **Normalisation does not remove degeneracy; it partly moves it.** In binary it rescues
+   8 subjects and creates 2 new degenerate ones. In three-class it rescues 4 and creates
+   5.
 4. **The leak check shows why the protocol matters.** Normalising with *all* rest
-   windows, and then scoring those same windows, gives binary balanced accuracy 0.823
-   (macro-F1 0.813). That is 0.042 above the valid 0.781, and the whole difference
-   comes from circularity. It is not a valid result and appears only to justify
-   holding out the calibration windows.
+   windows, and then scoring those same windows, gives binary balanced accuracy 0.821
+   (macro-F1 0.796). That is 0.059 above the valid 0.762, and the whole difference comes
+   from circularity. It is not a valid result and appears only to justify holding out
+   the calibration windows.
+
+#### Robustness: 30 s vs 25 s windows
+
+The switch from 30 s to 25 s windows is the only design change between these runs, apart
+from the calibration rule (60 s and 3 windows, against 25 s and 1 window). It doubles as
+a robustness check.
+
+| EEGMAT | 30 s | 25 s | Change |
+|---|---:|---:|---:|
+| Binary balanced acc / macro-F1 | 0.695 / 0.646 | 0.692 / 0.624 | −0.003 / −0.022 |
+| Three-class balanced acc / macro-F1 | 0.595 / 0.467 | 0.574 / 0.443 | −0.021 / −0.024 |
+| Binary degenerate subjects | 11 | 11 (**identical set**) | — |
+| Three-class degenerate subjects | 5 | 4 | S19, S28 drop out; S10 joins |
+| Normalisation, binary balanced acc | 0.691 → 0.781 (+0.090) | 0.693 → 0.762 (+0.069) | gain −0.021 |
+| Normalisation, binary Wilcoxon p | 0.044 | **0.088** | no longer < 0.05 |
+| Normalisation, binary rescued | 8 of 11 | 8 of 11 (S15 in, S29 out) | — |
+| Normalisation, three-class p | 0.248 | 0.114 | still not significant |
+
+- **The headline is robust.** Binary balanced accuracy moves by 0.003, and the
+  degenerate-subject finding reproduces exactly: the same 11 subjects, split 6 all-rest
+  and 5 all-task.
+- **The macro-F1 drop (~0.02) is mostly class balance.** 25 s windows add rest windows
+  (460 vs 388) but no task windows, so the imbalance grows from 3.6:1 to 4.3:1.
+- **The baseline-normalisation result is not robust.** The binary gain shrinks by about
+  a quarter, and its p-value roughly doubles, from 0.044 to 0.088. That earlier p = 0.044
+  was already flagged as not surviving correction; at 25 s it is not significant even
+  uncorrected. Window length and the calibration rule changed together, so this cannot
+  say which one caused the shift, only that the effect is fragile. The direction (a gain
+  that comes from rest windows, and rescues 8 of 11 degenerate subjects) is the stable
+  part.
 
 #### Statistical caution
 
-The binary p = 0.044 is **uncorrected** and should be read as **suggestive, not
-conclusive**, at this sample size:
+None of the normalisation tests is significant at 25 s, even uncorrected (binary
+p = 0.088, three-class p = 0.114). The 30 s binary result (p = 0.044) was already
+**uncorrected and suggestive, not conclusive**, for these reasons:
 
-- **It does not survive correction.** Two formal tests have been run on EEGMAT: the
-  binary and three-class Wilcoxon tests. With Bonferroni or Holm correction across those
-  two, the threshold is 0.025, and 0.044 fails it.
+- **It did not survive correction.** Two formal tests were run on EEGMAT: the binary and
+  three-class Wilcoxon tests. With Bonferroni or Holm correction across those two, the
+  threshold is 0.025, and 0.044 failed it.
 - **The hypothesis was not pre-specified.** Baseline normalisation was chosen *after*
   inspecting the degenerate-subject results on the same 36 subjects. The test therefore
   checks a hypothesis generated from the data it is tested on.
 - **The analysis branched several times before the test.** The branches were: degenerate
   subjects included or excluded, circular versus held-out normalisation, per-subject
-  accuracy versus balanced accuracy, 60 s calibration, and mean-only normalisation. None
-  of these was tuned against the result; each was chosen once. Even so, each is a
-  degree of freedom the formal count does not capture.
-- **The sample is small.** With 8 tied subjects dropped, the test runs on 27
-  participants. The 0.09 gain in pooled balanced accuracy sits alongside 11 subjects who
-  got worse.
+  accuracy versus balanced accuracy, the calibration length, and mean-only
+  normalisation. None of these was tuned against the result; each was chosen once. Even
+  so, each is a degree of freedom the formal count does not capture.
+- **The sample is small.** With 9 tied subjects dropped, the binary test runs on 27
+  participants, and 11 subjects get worse.
+- **The window-length change did not tune anything.** It was forced by SAM 40's 25 s
+  trials, not chosen to change any result. It still counts as one more analysis variant,
+  and the two variants disagree on significance.
 
 **Confirmation needs an independent dataset.** The normalisation protocol is now fixed:
-first 60 s of rest, mean subtraction, calibration windows held out. It should be applied
-unchanged to SAM 40 and to our own recordings as a pre-specified test, with no further
-adjustment.
+first 25 s of the first rest recording, mean subtraction, calibration windows held out.
+It should be applied unchanged to SAM 40 and to our own recordings as a pre-specified
+test, with no further adjustment.
 
-**Update: Nirabi 2025.** Applied unchanged to Nirabi 2025, normalisation **lowered**
-performance: binary 0.748 → 0.632 and three-class 0.557 → 0.387, on 7 subjects. That
-test is weak, with only 19 rest windows scored and 4 judgeable subjects in binary, but
-it does not support the EEGMAT result. See the Nirabi results section.
+**Nirabi 2025 cannot confirm or refute it.** At 30 s, normalisation lowered Nirabi's
+binary balanced accuracy (0.748 → 0.632, 7 subjects). At 25 s it raised it
+(0.709 → 0.816), but only 4 subjects still have a calibration window. Both are too small
+to count either way; see the Nirabi results section.
 
 ---
 
@@ -395,7 +442,7 @@ into `data/processed/nirabi2025_windows.npz`.
   1 − (samples received ÷ (250 Hz × wall-clock duration)), using the file's timestamps.
 - **Gaps are never filled or interpolated.** The pilot headset recordings showed that
   filled-in samples look like real data and corrupt the spectrum.
-- **Any 30 s window containing a gap is dropped.** Gaps are found from the Cyton sample
+- **Any window containing a gap is dropped.** Gaps are found from the Cyton sample
   counter (column 0, which wraps at 256): any step other than +1 is a gap. Window
   positions use the counter-reconstructed sample timeline, so `t_start` stays true
   recording time across dropped samples.
@@ -425,37 +472,38 @@ Per-recording detail is in
 | S4 | baseline | 15.2% |
 | S7 | Arithmetic low / mid / high | 53.4% / 51.3% / 40.2% |
 
-**Windows dropped for gaps.** Of the 94 kept recordings, the 15 s grid gives 449
-candidate 30 s windows. **257 (57%) contain a gap and are dropped**, leaving **192**.
-44 of the 94 kept recordings yield no window at all. In 40 of them, no 30 s stretch is
-free of gaps anywhere in the recording, so the strict no-fill rule, not window placement,
-is what limits the data. (Placing windows inside each gap-free stretch instead of on the
-fixed grid would give 213 windows, a small gain; the fixed grid is kept to match EEGMAT.)
+**Windows dropped for gaps** (25 s windows, 12.5 s step). Of the 94 kept recordings,
+the grid gives 575 candidate windows. **327 (57%) contain a gap and are dropped**,
+leaving **248**. 41 of the 94 kept recordings yield no window at all. (At 30 s the same
+policy left 192 of 449; shorter windows fit between gaps more often. At 30 s, placing
+windows inside each gap-free stretch instead of on the fixed grid would have added
+only 21 windows, so the fixed grid is kept.)
 
-**Usable data:** 192 windows from **11 of 15 subjects**. Class counts are 47 natural, 72
-low+mid and 73 high.
+**Usable data:** 248 windows from **11 of 15 subjects**. Class counts are 62 natural, 95
+low+mid and 91 high.
 
 | Subject | Natural | Low + mid | High |
 |---|---:|---:|---:|
-| S1 | 0 | 4 | 6 |
-| S2 | 10 | 8 | 12 |
-| S5 | 5 | 14 | 10 |
+| S1 | 0 | 6 | 7 |
+| S2 | 12 | 11 | 13 |
+| S5 | 7 | 17 | 12 |
 | S6 | 1 | 0 | 0 |
-| S8 | 2 | 12 | 14 |
-| S9 | 10 | 3 | 9 |
-| S10 | 5 | 9 | 4 |
-| S11 | 4 | 0 | 2 |
-| S13 | 3 | 13 | 11 |
-| S14 | 3 | 0 | 0 |
-| S15 | 4 | 9 | 5 |
+| S8 | 4 | 14 | 17 |
+| S9 | 13 | 4 | 14 |
+| S10 | 7 | 11 | 5 |
+| S11 | 5 | 1 | 4 |
+| S13 | 4 | 17 | 13 |
+| S14 | 4 | 1 | 0 |
+| S15 | 5 | 13 | 6 |
 
 - **S3, S4, S7 and S12 have no usable windows.**
-- **Only 7 subjects have all three classes:** S2, S5, S8, S9, S10, S13 and S15.
-- **S6 and S14 have baseline windows only,** so they add nothing to a LOSO comparison.
-  **S1 has no baseline,** so per-participant baseline normalisation is impossible for
-  S1.
+- **8 subjects have all three classes:** S2, S5, S8, S9, S10, S11, S13 and S15. S11
+  joined at 25 s; at 30 s it had no low+mid window.
+- **S6 and S14 lack a task class** (S6 has baseline only; S14 has no high), so they add
+  little to a LOSO comparison. **S1 has no baseline,** so per-participant baseline
+  normalisation is impossible for S1.
 - **This is too little for a stand-alone three-class result.** It is enough for a
-  secondary check alongside EEGMAT, provided it is reported as 7–11 subjects with these
+  secondary check alongside EEGMAT, provided it is reported as 8–11 subjects with these
   gaps, not as the published 15.
 
 **Preprocessing.** The shared 0.5 Hz high-pass (see the EEGMAT Method section) is
@@ -464,76 +512,72 @@ has any residual mean removed before resampling to 200 Hz; Cyton raw data carrie
 offsets of tens of millivolts. See the EEGMAT Method section for why delta comparisons
 across datasets remain unreliable.
 
-### Results: band-power baseline, 7 complete subjects only
+### Results: band-power baseline, 8 complete subjects only
 
-**Every number in this section is restricted to the 7 subjects with windows in all
-three classes:** S2, S5, S8, S9, S10, S13 and S15. That is 172 windows (39 rest, 133
+**Every number in this section is restricted to the 8 subjects with windows in all
+three classes:** S2, S5, S8, S9, S10, S11, S13 and S15. That is 229 windows (57 rest, 172
 task). It is **not** the published 15-subject cohort, and it is a **secondary** result
 (see CLAUDE.md). The pipeline, features, model and LOSO protocol are identical to
 EEGMAT. Command:
-`python src/baseline_bandpower.py --baseline-norm --npz data/processed/nirabi2025_windows.npz --subjects 2 5 8 9 10 13 15 --three-names natural low+mid high`.
+`python src/baseline_bandpower.py --baseline-norm --npz data/processed/nirabi2025_windows.npz --subjects 2 5 8 9 10 11 13 15 --three-names natural low+mid high`.
 Full output:
 [reports/nirabi2025_baseline_norm_comparison.txt](reports/nirabi2025_baseline_norm_comparison.txt).
 
-**Un-normalised, all 172 windows**
+**Un-normalised, all 229 windows**
 
-| Task | Balanced acc | Macro-F1 | Per-subject acc (n = 7) | Chance |
+| Task | Balanced acc | Macro-F1 | Per-subject acc (n = 8) | Chance |
 |---|---:|---:|---|---:|
-| Binary: rest vs task | 0.846 | 0.792 | 0.838 ± 0.087 | 0.500 |
-| Three-class: natural / low+mid / high | 0.618 | 0.597 | 0.587 ± 0.117 | 0.333 |
+| Binary: rest vs task | 0.781 | 0.733 | 0.794 ± 0.163 | 0.500 |
+| Three-class: natural / low+mid / high | 0.570 | 0.547 | 0.558 ± 0.146 | 0.333 |
 
 Three-class confusion matrix (rows = true, cols = predicted):
 
 | | natural | low+mid | high |
 |---|---:|---:|---:|
-| **natural** | 33 | 4 | 2 |
-| **low+mid** | 10 | 32 | 26 |
-| **high** | 7 | 23 | 35 |
+| **natural** | 45 | 11 | 1 |
+| **low+mid** | 22 | 35 | 31 |
+| **high** | 14 | 26 | 44 |
 
-**Baseline normalisation, same protocol as EEGMAT.** Calibration is the first 60 s of the
-baseline recording. Calibration windows are excluded from both columns, leaving 152
-windows to score.
+**Baseline normalisation, same protocol as EEGMAT.** Calibration is the first 25 s of the
+baseline recording, i.e. the window starting at 0 s.
+- **Only 4 of the 8 subjects can take part.** In S2, S8, S9 and S11 that first window
+  was lost to a gap, so they have no calibration window and are left out of *both*
+  columns.
+- **That leaves 110 windows (16 rest, 94 task) from S5, S10, S13 and S15** to score.
 
 | | Un-normalised | Baseline-normalised |
 |---|---:|---:|
-| Binary balanced acc / macro-F1 | 0.748 / 0.732 | 0.632 / 0.565 |
-| Binary per-subject balanced acc | 0.757 ± 0.172 (n = 4) | 0.647 ± 0.176 (n = 4) |
-| Three-class balanced acc / macro-F1 | 0.557 / 0.551 | 0.387 / 0.356 |
-| Three-class per-subject balanced acc | 0.569 ± 0.161 (n = 7) | 0.426 ± 0.097 (n = 7) |
-| Degenerate subjects (binary / three-class) | 0/4, 0/7 | 0/4, 0/7 |
+| Binary balanced acc / macro-F1 | 0.709 / 0.567 | 0.816 / 0.725 |
+| Binary per-subject balanced acc (n = 4) | 0.768 ± 0.192 | 0.850 ± 0.139 |
+| Three-class balanced acc / macro-F1 | 0.533 / 0.434 | 0.549 / 0.495 |
+| Three-class per-subject balanced acc (n = 4) | 0.555 ± 0.150 | 0.605 ± 0.142 |
+| Degenerate subjects (binary / three-class) | 0/4, 0/4 | 0/4, 0/4 |
 
-- **Three-class Wilcoxon:** p = 0.031, uncorrected. 6 subjects got worse and 1 was
-  unchanged.
-- **Binary Wilcoxon:** p = 0.25. Only 4 subjects can be judged, because S8, S13 and S15
-  have no rest windows left after calibration.
+- **Binary Wilcoxon:** p = 0.25; 3 subjects improved and 1 was unchanged.
+- **Three-class Wilcoxon:** p = 0.375; 3 improved and 1 got worse.
+- **With 4 subjects, a Wilcoxon test cannot reach p < 0.125.**
 
 **Interpretation**
 
-1. **The binary score looks high, but it can't be compared with EEGMAT.** Binary 0.846
-   is above EEGMAT's 0.695, but it comes from 7 hand-filtered subjects and only 39 rest
+1. **The binary score looks high, but it can't be compared with EEGMAT.** Binary 0.781
+   is above EEGMAT's 0.692, but it comes from 8 hand-filtered subjects and 57 rest
    windows. It is also exposed to the order confound in a way EEGMAT is not: the
    baseline is always recorded first, and every task recording comes minutes to an hour
    later. Electrode drift over the session can separate "baseline" from "task" without
-   any cognitive signal. Dropping the 20 calibration windows alone lowers it to 0.748,
-   which shows how much the score depends on a handful of rest windows.
+   any cognitive signal.
 2. **Most of the three-class signal is rest versus task.** The baseline is recognised
-   well (33/39). Low+mid and high are mostly confused with each other (32 vs 26, and 23
-   vs 35), so the model barely separates the load levels. Even that small separation is
+   well (45/57). Low+mid and high are mostly confused with each other (35 vs 31, and 26
+   vs 44), so the model barely separates the load levels. Even that small separation is
    confounded with order: high always comes last within each task.
-3. **Baseline normalisation did not replicate on Nirabi; it made things worse.** Binary
-   balanced accuracy fell from 0.748 to 0.632 and three-class from 0.557 to 0.387. This
-   is reported as a negative result under rule 5. The EEGMAT gain came from rescuing
-   degenerate subjects, and here the un-normalised model has **none** (0/4 and 0/7), so
-   there is nothing for normalisation to fix. The likely reason it actively hurts is
-   that the calibration estimate is poor. S2 and S5 have only one calibration window
-   each, because gaps removed the rest. The baseline was also recorded long before the
-   task files, so subtracting it does not remove the drift that separates them. This is
-   a hypothesis, not tested.
-4. **As a replication test this is weak in both directions.** Only 19 rest windows are
-   scored and only 4 subjects can be judged in binary. Nirabi cannot confirm the EEGMAT
-   normalisation result; it can only fail to support it, and it does. Four Wilcoxon tests
-   have now been run across the two datasets. With Holm correction the smallest p (0.031)
-   would need to be below 0.0125, so none survives.
+3. **Nirabi says nothing reliable about baseline normalisation.** At 30 s (60 s
+   calibration, 7 subjects) normalisation *lowered* binary balanced accuracy from 0.748
+   to 0.632, and that was recorded as a negative result. At 25 s (25 s calibration) it
+   *raises* it from 0.709 to 0.816, but on only 4 subjects and 16 rest windows. The sign
+   of the effect flips with the analysis variant, and neither variant has enough
+   subjects for a test to mean anything. The earlier "did not replicate" reading is
+   withdrawn: this dataset cannot confirm or refute the EEGMAT result.
+4. **Tests run so far.** Across EEGMAT and Nirabi, at both window lengths, eight Wilcoxon
+   tests have been run. None survives correction.
 
 ---
 
@@ -597,9 +641,10 @@ separate the two. (Details in caveat 1 below.)
   removing repeats, a row is good only if it has exactly 512 samples, all within the
   12-bit range −2048…2047, and `neuro_poor_signal_strength` ≠ 200. Any other row is a
   gap.
-- **Windows.** No window ever spans a gap, and gaps are never filled. Windows are 30 s
-  with a 15 s step on each subject-task's row timeline, matching the other datasets
-  (about 3 windows per full task). Any window containing a gap row is dropped.
+- **Windows.** No window ever spans a gap, and gaps are never filled. Windows are 25 s
+  with a 12.5 s step on each subject-task's sample timeline (a window may start
+  mid-row), matching the other datasets (about 3 windows per full ~61 s task). Any
+  window touching a gap row is dropped.
 - **Filtering.** The shared 0.5 Hz high-pass is applied at 512 Hz to each gap-free run.
   Each window then has its mean removed and is resampled from 512 to 200 Hz.
 - **Blind spot.** Seconds missing entirely (cells with fewer than ~61 rows) cannot be
@@ -611,22 +656,23 @@ separate the two. (Details in caveat 1 below.)
 Per-cell detail is in [reports/mendeley_neurosky_cells.csv](reports/mendeley_neurosky_cells.csv).
 
 **45 subjects kept** (51 in the file, 6 excluded). They contribute 6,837 rows and 1,733
-gap rows (25%), including 28 dropped repeat rows. Of the 285 grid windows, **283 contain
-a gap and are dropped**, leaving **2 windows**: one relax and one hard, from 2 different
-subjects. No subject has all three classes.
+gap rows (25%), including 28 dropped repeat rows. With 25 s windows, **329 of the 331
+grid windows contain a gap and are dropped**, leaving **2 windows**: one relax and one
+medium, from 2 different subjects. No subject has all three classes. (With 30 s windows
+it was 283 of 285, also leaving 2.)
 
 **Why.** Short rows are not occasional dropouts but a regular pattern. The median spacing
 between gap rows is **3 s** (75th percentile 4 s). A typical short row is missing only
 about 6 of its 512 samples (~12 ms), which is consistent with the logging app routinely
 losing a packet. The longest gap-free run in a subject-task has a median of **9 s**. Only
-2 of 135 subject-tasks contain a single gap-free 30 s stretch.
+2 of 135 subject-tasks contain a single gap-free 30 s stretch, and 5 a 25 s one.
 
 **Consequence: no model can be evaluated on this dataset under the current policy.** With
 2 windows from 2 subjects, each subject has a single class, so every LOSO training fold
 holds one window of one class and logistic regression cannot be fit. The band-power
 baseline, with or without baseline normalisation, was therefore **not run**. This is
-recorded as a finding: under a no-fill, no-joining gap policy with 30 s windows, this
-dataset yields no usable data.
+recorded as a finding: under a no-fill, no-joining gap policy with 25 s windows (and
+previously 30 s), this dataset yields no usable data.
 
 **The 12 rows longer than 512 samples** in the kept subjects (~984–1,521 values) are not
 repeated samples. Their values form smooth, non-repeating waveforms. They look like two
@@ -673,7 +719,10 @@ exactly at the limit. Typical distortion is small (medians 0.2–1.2%). The tail
 comes from the joins themselves: alpha's 95th percentile is 3.15% joined against 1.26%
 for the shift-only control. The threshold was not moved after seeing the result.
 **Joining is therefore not permitted for this dataset, and it is recorded as unusable
-under the 30 s window rule (option 1).** The loader keeps the strict gap rule. Caveat:
+under the window rule (option 1).** The loader keeps the strict gap rule. The
+measurement used the 30 s geometry in force at the time, and the script is pinned to it
+so that it reproduces this decision. It was not repeated after the move to 25 s windows,
+and the dataset still yields only 2 windows. Caveat:
 the measurement rests on only two clean stretches, because that is all the dataset
 contains.
 

@@ -1,65 +1,67 @@
-Data: data\processed\nirabi2025_windows.npz | 172 windows, 7 subjects (restricted to S02, S05, S08, S09, S10, S13, S15)
-Features: (172, 6) ['rel_delta', 'rel_theta', 'rel_alpha', 'rel_beta', 'rel_gamma', 'log_total_power']
+Data: data\processed\nirabi2025_windows.npz | 229 windows, 8 subjects (restricted to S02, S05, S08, S09, S10, S11, S13, S15)
+Features: (229, 6) ['rel_delta', 'rel_theta', 'rel_alpha', 'rel_beta', 'rel_gamma', 'log_total_power']
 
 BINARY  rest vs task  (chance balanced acc = 0.500)
-  Balanced accuracy : 0.846 ± 0.000  (across seeds)
-  Macro-F1          : 0.792 ± 0.000  (across seeds)
-  Per-subject acc   : 0.838 ± 0.087  (across 7 participants)
+  Balanced accuracy : 0.781 ± 0.000  (across seeds)
+  Macro-F1          : 0.733 ± 0.000  (across seeds)
+  Per-subject acc   : 0.794 ± 0.163  (across 8 participants)
   Confusion matrix (last seed; rows = true, cols = predicted):
           rest  task
-    rest    34     5
-    task    24   109
+    rest    46    11
+    task    42   130
 
 THREE-CLASS  natural / low+mid / high  (chance balanced acc = 0.333)
-  Balanced accuracy : 0.618 ± 0.000  (across seeds)
-  Macro-F1          : 0.597 ± 0.000  (across seeds)
-  Per-subject acc   : 0.587 ± 0.117  (across 7 participants)
+  Balanced accuracy : 0.570 ± 0.000  (across seeds)
+  Macro-F1          : 0.547 ± 0.000  (across seeds)
+  Per-subject acc   : 0.558 ± 0.146  (across 8 participants)
   Confusion matrix (last seed; rows = true, cols = predicted):
              natural  low+mid     high
-    natural       33        4        2
-    low+mid       10       32       26
-       high        7       23       35
+    natural       45       11        1
+    low+mid       22       35       31
+       high       14       26       44
 
-===== Per-participant baseline normalisation (calibration = first 60 s of rest) =====
+===== Per-participant baseline normalisation (calibration = first 25 s of rest) =====
 
 BINARY  rest vs task  (chance balanced acc = 0.500)
-  Evaluated: 152 windows (20 calibration windows excluded), 7 subjects
+  Evaluated: 110 windows (9 calibration-stretch windows excluded), 4 subjects
+  Left out (no calibration window): 4 subjects (S02, S08, S09, S11)
                                 Un-normalised   Baseline-norm
-  Balanced accuracy                     0.748           0.632
-  Macro-F1                              0.732           0.565
-  Per-subject acc (mean±std)      0.888±0.110     0.729±0.254
+  Balanced accuracy                     0.709           0.816
+  Macro-F1                              0.567           0.725
+  Per-subject acc (mean±std)      0.693±0.290     0.836±0.137
   Degenerate subjects                  0/4             0/4   
   Of the 0 degenerate in the full-window analysis: 0 rescued (none), 0 still degenerate (none)
   Newly degenerate after normalisation: 0 (none)
-  Per-subject balanced acc: 0.757±0.172 -> 0.647±0.176  (n = 4 judged: S02, S05, S09, S10; improved 1, worse 3, same 0; Wilcoxon signed-rank p = 0.2500)
+  Per-subject balanced acc: 0.768±0.192 -> 0.850±0.139  (n = 4 judged: S05, S10, S13, S15; improved 3, worse 0, same 1; Wilcoxon signed-rank p = 0.2500)
   Confusion matrix, Un-normalised (rows = true, cols = predicted):
           rest  task
-    rest    11     8
-    task    11   122
+    rest    13     3
+    task    37    57
   Confusion matrix, Baseline-normalised (rows = true, cols = predicted):
           rest  task
-    rest    10     9
-    task    35    98
-  [Leaky comparison only: normalised by ALL rest windows, all windows scored] balanced acc 0.748, macro-F1 0.652, degenerate 1/7
+    rest    13     3
+    task    17    77
+  [Leaky comparison only: normalised by ALL rest windows, all windows scored] balanced acc 0.726, macro-F1 0.640, degenerate 0/8
 
 THREE-CLASS  natural / low+mid / high  (chance balanced acc = 0.333)
-  Evaluated: 152 windows (20 calibration windows excluded), 7 subjects
+  Evaluated: 110 windows (9 calibration-stretch windows excluded), 4 subjects
+  Left out (no calibration window): 4 subjects (S02, S08, S09, S11)
                                 Un-normalised   Baseline-norm
-  Balanced accuracy                     0.557           0.387
-  Macro-F1                              0.551           0.356
-  Per-subject acc (mean±std)      0.581±0.176     0.378±0.111
-  Degenerate subjects                  0/7             0/7   
+  Balanced accuracy                     0.533           0.549
+  Macro-F1                              0.434           0.495
+  Per-subject acc (mean±std)      0.481±0.213     0.523±0.084
+  Degenerate subjects                  0/4             0/4   
   Of the 0 degenerate in the full-window analysis: 0 rescued (none), 0 still degenerate (none)
   Newly degenerate after normalisation: 0 (none)
-  Per-subject balanced acc: 0.569±0.161 -> 0.426±0.097  (n = 7 judged: S02, S05, S08, S09, S10, S13, S15; improved 0, worse 6, same 1; Wilcoxon signed-rank p = 0.0312)
+  Per-subject balanced acc: 0.555±0.150 -> 0.605±0.142  (n = 4 judged: S05, S10, S13, S15; improved 3, worse 1, same 0; Wilcoxon signed-rank p = 0.3750)
   Confusion matrix, Un-normalised (rows = true, cols = predicted):
              natural  low+mid     high
-    natural       10        6        3
-    low+mid        7       38       23
-       high        4       23       38
+    natural       14        1        1
+    low+mid       19       21       18
+       high       13       10       13
   Confusion matrix, Baseline-normalised (rows = true, cols = predicted):
              natural  low+mid     high
-    natural        8       10        1
-    low+mid       20       21       27
-       high       14       23       28
-  [Leaky comparison only: normalised by ALL rest windows, all windows scored] balanced acc 0.469, macro-F1 0.376, degenerate 1/7
+    natural       12        3        1
+    low+mid       12       31       15
+       high        7       16       13
+  [Leaky comparison only: normalised by ALL rest windows, all windows scored] balanced acc 0.502, macro-F1 0.436, degenerate 0/8

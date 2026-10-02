@@ -790,6 +790,30 @@ are 40 subjects × 4 tasks (Relax, Arithmetic, Mirror_image, Stroop) × 3 trials
     trials, of which 120 are Relax. A model can score well on class 0 just by detecting
     "not doing a task", which says nothing about low *stress*.
 
+### Task order
+
+The order is fixed for all subjects: **Relax → Stroop → Arithmetic → Mirror image**,
+repeated as one cycle per trial for 3 trials. Source: the Experimental Design section of
+Ghosh et al. 2022 (*Data in Brief* 40:107772, PMC8749216). The files contain no
+timestamps, so this comes from the paper, not from the data.
+
+**This is a different, weaker confound from the one in Nirabi and Mendeley.**
+- **Rest is interleaved.** In those two datasets, load rises monotonically through one
+  sitting (baseline first, hardest task last), so load and time-on-task are inseparable.
+  Here Relax returns at the start of every cycle and the whole cycle repeats three
+  times. Rest and task windows are therefore spread across the session, and the
+  time-on-task confound is weaker.
+- **Task identity is still confounded with position within a trial.** Relax is always
+  first in its cycle, Stroop always second, Arithmetic third and Mirror image last. So:
+  - **Binary (Relax vs task)** partly separates "start of a cycle" from "later in a
+    cycle".
+  - **Task-specific differences** (for example, Stroop vs Mirror image) cannot be told
+    apart from effects of position within the cycle, such as fatigue building up
+    across the three tasks.
+- **Trial number is confounded with session time.** Trial 3 always comes after trials 1
+  and 2. Any drift across the session lines up with trial number, though it affects
+  Relax and the tasks alike.
+
 ### Results: band-power baseline
 
 Loaded by `src/load_sam40.py` into `data/processed/sam40_windows.npz`.

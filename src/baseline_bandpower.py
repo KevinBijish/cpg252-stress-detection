@@ -6,6 +6,7 @@ Reads a frozen-interface windows file; default data/processed/eegmat_fp1_windows
 Run from the repo root:  python src/baseline_bandpower.py [--baseline-norm]
   Other datasets:  --npz data/processed/nirabi2025_windows.npz --subjects 2 5 8 9 10 11 13 15
                    --three-names natural low+mid high
+  SAM 40:          --npz data/processed/sam40_windows.npz [--three-col y_three_scale]
 
 --baseline-norm adds a side-by-side comparison with per-participant baseline
 normalisation: each subject's features minus the mean of that subject's calibration
@@ -225,6 +226,8 @@ def main():
                     help="restrict every analysis to these subject IDs")
     ap.add_argument("--three-names", nargs=3, default=["low", "moderate", "high"],
                     metavar=("C0", "C1", "C2"), help="names for y_three classes 0, 1, 2")
+    ap.add_argument("--three-col", default="y_three",
+                    help="array to use as the three-class label (e.g. y_three_scale)")
     args = ap.parse_args()
 
     d = dict(np.load(args.npz))
@@ -242,13 +245,14 @@ def main():
     print(f"Features: {F.shape} {FEATURE_NAMES}")
     three = " / ".join(args.three_names)
     report("BINARY  rest vs task", F, d["y_binary"], subj, ["rest", "task"])
-    report(f"THREE-CLASS  {three}", F, d["y_three"], subj, args.three_names)
+    report(f"THREE-CLASS  {three}  [{args.three_col}]", F, d[args.three_col], subj, args.three_names)
 
     if args.baseline_norm:
         print(f"\n===== Per-participant baseline normalisation (calibration = first "
               f"{CALIB_S} s of rest) =====")
         compare_baseline_norm(F, d, "BINARY  rest vs task", "y_binary", ["rest", "task"])
-        compare_baseline_norm(F, d, f"THREE-CLASS  {three}", "y_three", args.three_names)
+        compare_baseline_norm(F, d, f"THREE-CLASS  {three}  [{args.three_col}]", args.three_col,
+                              args.three_names)
 
 
 if __name__ == "__main__":

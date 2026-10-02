@@ -20,6 +20,11 @@ python -m venv .venv
 .\.venv\Scripts\python.exe src\manifest.py nirabi2025 data\raw\nirabi2025\Arithmetic_Data\*.txt data\raw\nirabi2025\Stroop_Data\*.txt
 .\.venv\Scripts\python.exe src\load_nirabi.py        # -> data/processed/nirabi2025_windows.npz
 
+# SAM 40 (extract to data/raw/sam40/{raw_data,filtered_data,...})
+.\.venv\Scripts\python.exe src\load_sam40.py         # -> data/processed/sam40_windows.npz
+.\.venv\Scripts\python.exe src\baseline_bandpower.py --baseline-norm --npz data\processed\sam40_windows.npz
+.\.venv\Scripts\python.exe src\baseline_bandpower.py --baseline-norm --npz data\processed\sam40_windows.npz --three-col y_three_scale
+
 # Own recordings (NeuroSky GDF): hash into the manifest, then quality-check
 .\.venv\Scripts\python.exe src\manifest.py own data\raw\own\test01.gdf
 .\.venv\Scripts\python.exe src\inspect_gdf.py data\raw\own\test01.gdf [--wall-seconds N]
@@ -734,7 +739,7 @@ Ghosh et al., *Data in Brief* 40:107772 (2022), doi:10.1016/j.dib.2021.107772. S
 in `data/raw/sam40/`; all 965 files are hashed in [manifest.csv](manifest.csv). There
 are 40 subjects × 4 tasks (Relax, Arithmetic, Mirror_image, Stroop) × 3 trials, each a
 `.mat` file `{Task}_sub_{1–40}_trial{1–3}.mat` holding one 32 × 3200 `float64` array
-(channels × time). It has been inspected only; the loader is not written yet.
+(channels × time).
 
 ### What the files contain
 
@@ -784,6 +789,90 @@ are 40 subjects × 4 tasks (Relax, Arithmetic, Mirror_image, Stroop) × 3 trials
     the subject rated low. Per trial, class 0 holds 222 (primary) or 222 (sensitivity)
     trials, of which 120 are Relax. A model can score well on class 0 just by detecting
     "not doing a task", which says nothing about low *stress*.
+
+### Results: band-power baseline
+
+Loaded by `src/load_sam40.py` into `data/processed/sam40_windows.npz`.
+- **One window per trial:** each trial is exactly one 25 s window (3,200 samples at
+  128 Hz, resampled to 5,000 at 200 Hz), giving 480 windows from 40 subjects.
+- **Preprocessing:** Fp1 is row 2 of `raw_data`, with the shared 0.5 Hz high-pass
+  applied to each continuous trial.
+- **Model:** identical to EEGMAT (same features, model and LOSO protocol).
+- **Labels:** binary is Relax (120) vs task (360), by protocol.
+- **Outputs:** primary run in
+  [reports/sam40_baseline_norm_comparison.txt](reports/sam40_baseline_norm_comparison.txt);
+  sensitivity run in
+  [reports/sam40_baseline_norm_comparison_scale_thirds.txt](reports/sam40_baseline_norm_comparison_scale_thirds.txt).
+
+**Un-normalised, all 480 windows**
+
+| Task | Balanced acc | Macro-F1 | Per-subject acc (n = 40) | Chance |
+|---|---:|---:|---|---:|
+| Binary: Relax vs task | 0.685 | 0.638 | 0.677 ± 0.199 | 0.500 |
+| Three-class, **observed tertiles** (primary) | 0.415 | 0.415 | 0.440 ± 0.134 | 0.333 |
+| Three-class, scale thirds (sensitivity) | 0.399 | 0.374 | 0.408 ± 0.158 | 0.333 |
+
+Primary three-class confusion matrix (rows = true, cols = predicted):
+
+| | low | moderate | high |
+|---|---:|---:|---:|
+| **low** | 120 | 61 | 41 |
+| **moderate** | 47 | 47 | 37 |
+| **high** | 44 | 39 | 44 |
+
+**The above-chance three-class score comes entirely from Relax.** Class 0 mixes 120 Relax
+windows with 102 low-rated task windows.
+- **Relax windows are recognised far more often:** 79 of 120 (66%), against 41 of 102
+  (40%) for low-rated task windows.
+- **Removing Relax leaves nothing.** Training and testing LOSO on the 360 task windows
+  alone, the rating tertiles are predicted at **exactly chance**: balanced accuracy
+  0.332, macro-F1 0.330. With scale thirds it is 0.352 / 0.295.
+- **So Fp1 band power carries no detectable information about how stressed a subject
+  *rated* themselves.** The three-class result measures "doing a task or not", the same
+  thing as the binary result. This is reported as a negative result under rule 5.
+  (The task-only run is a diagnostic added after seeing the class-0 breakdown. It is not
+  a second headline.)
+
+**Primary vs sensitivity binning agree.** Both are barely above chance, and both lose all
+signal once Relax is removed. The choice of rating bins does not change the conclusion.
+
+**Baseline normalisation: the first pre-specified test.** The protocol was fixed on
+EEGMAT before SAM 40 was loaded: first 25 s of the first rest recording, which is Relax
+trial 1 here, with mean subtraction and the calibration windows held out. This is the
+independent test the EEGMAT section called for. Relax trial 1 (40 windows) is excluded
+from both columns, leaving 440 windows (80 Relax, 360 task).
+
+| | Un-normalised | Baseline-normalised |
+|---|---:|---:|
+| Binary balanced acc / macro-F1 | 0.695 / 0.614 | **0.753 / 0.659** |
+| Binary per-subject balanced acc (n = 40) | 0.695 ± 0.158 | 0.753 ± 0.156 |
+| Binary degenerate subjects | 6 / 40 | 1 / 40 |
+| Three-class (tertiles) balanced acc / macro-F1 | 0.404 / 0.404 | 0.334 / 0.330 |
+| Three-class (scale thirds) balanced acc / macro-F1 | 0.393 / 0.359 | 0.363 / 0.332 |
+
+- **Binary Wilcoxon:** **p = 0.024**, uncorrected. 20 subjects improved, 12 got worse and
+  8 were unchanged. 5 of the 6 degenerate subjects are rescued (S18, S21, S25, S35, S38),
+  and none become newly degenerate.
+- **Three-class Wilcoxon:** p = 0.99 for tertiles and p = 0.27 for scale thirds.
+  Normalisation pushes the tertile result down to chance.
+- **Leak check:** normalising with *all* Relax windows and scoring them gives binary
+  0.793, which is 0.040 above the valid 0.753.
+
+**Interpretation**
+
+1. **The binary normalisation gain replicates in direction and size.** SAM 40 gives
+   +0.058, against +0.069 on EEGMAT at 25 s. Both rescue most degenerate subjects (5/6
+   and 8/11), and the gain comes from rest windows in both: Relax recall here rises from
+   57/80 to 64/80. This is the strongest evidence so far that per-participant
+   calibration helps a single-channel Fp1 rest-vs-task model.
+2. **Its significance is marginal.** Across the two primary SAM 40 tests (binary and
+   three-class), Holm's threshold for the smallest p is 0.025, and p = 0.024 passes by
+   0.001. If the scale-thirds sensitivity test is counted as a third test, the threshold
+   becomes 0.017 and it fails. Read it as *supported, not established*.
+3. **Normalisation does not help, and may hurt, the self-rated stress task.** This fits
+   finding 1 above: there is no rating signal to recover. Removing the subject's resting
+   level removes some of the rest-vs-task contrast that the three-class score was
+   actually built on.
 
 ## Own data: pilot recordings
 

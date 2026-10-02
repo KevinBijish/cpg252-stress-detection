@@ -66,8 +66,11 @@ second format.
 ## Datasets
 - **EEGMAT** (PhysioNet, 36 subj) — primary. Fp1 present, ear reference, 500 Hz,
   mental arithmetic. Closest public match to our hardware.
-- **SAM 40** (Figshare, 40 subj) — extract Fp1 only from the 32-channel data.
-  Has 1-10 self-rated stress per task; bin into thirds.
+- **SAM 40** (Figshare, 40 subj, 128 Hz, 25 s trials) — Fp1 is row 2 of `raw_data`
+  (not `filtered_data`). Has 1-10 self-rated stress per task trial. Bin by **observed
+  tertiles: <=3 / 4-5 / >=6** (scale thirds 1-3 / 4-6 / 7-10 as a sensitivity check).
+  Relax has no rating and is class 0 by protocol, so class 0 mixes rest with low-rated
+  task trials.
 - **Nirabi et al. 2025** (Data in Brief, doi:10.1016/j.dib.2025.111477; OpenBCI Cyton,
   8 ch, 250 Hz, 15 subj) — **secondary only, never a headline result.** Column 1 = Fp1
   (inferred, no channel names in files). Labels are task difficulty

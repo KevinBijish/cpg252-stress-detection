@@ -53,6 +53,21 @@ remediated. Do not reintroduce synthetic data anywhere in the pipeline.
      dataset is unusable (2 usable windows at both 30 s and 25 s). The measurement
      was done at 30 s and not repeated.
 
+## Primary analysis (pre-declared, fixed)
+**Calibration-mode normalisation, pooled features, four conditions:** EEGMAT binary,
+EEGMAT three-class proxy, SAM 40 binary, SAM 40 rating tertiles (Relax removed),
+evaluated through `src/evaluation.py` on the scored window sets. Applies to every
+feature set (band power: calibration feature subtraction; REVE: calibration-mode
+z-scoring, attention-pooled 512-dim).
+- Everything else is a **declared sensitivity check**, reported as such and never
+  promoted to primary after seeing results: window mode, recording mode (also
+  non-reportable, rule 2), flat features, PCA dimensions, EEGNet, LoRA fine-tuning, and
+  any later variant.
+- Declared 2026-10-03. The primary was named before the REVE probe was run; PCA, EEGNet
+  and LoRA had not been run at all.
+- If a sensitivity check beats the primary, report it as a sensitivity result next to
+  the unchanged primary. Do not re-designate.
+
 ## Data interface contract
 All models read `data/processed/*_windows.npz` with these arrays:
 - `X` float32 (n_windows, 5000) — Fp1 at 200 Hz, 25 s windows, 12.5 s step.

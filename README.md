@@ -995,6 +995,16 @@ Re-extracting any slice then reproduces the cached features bit for bit.
 
 ## Band power vs REVE, like for like (scored window sets)
 
+> **Pre-declared primary analysis (2026-10-03):** calibration-mode normalisation,
+> pooled features, on four conditions: EEGMAT binary, EEGMAT three-class, SAM 40 binary
+> and SAM 40 tertiles.
+> - **Everything else is a declared sensitivity check:** window mode, recording mode,
+>   flat features, and any future PCA, EEGNet or LoRA analysis. These are reported as
+>   such and never promoted to primary.
+> - **Timing:** the primary was named before the REVE probe was run; PCA, EEGNet and
+>   LoRA had not been run at all.
+> - **The rule is in CLAUDE.md.**
+
 **Every number here is on the same scored rows:** 496 EEGMAT windows and 440 SAM 40,
 after dropping the windows that overlap each subject's calibration stretch.
 - **Shared evaluation:** both feature sets go through `src/evaluation.py`, with the same

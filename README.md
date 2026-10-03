@@ -939,9 +939,16 @@ and there is no fallback checkpoint.
   `cls_query_token` from the checkpoint.
 - **Flat features (27 × 512 = 13,824):** the patch tokens, flattened.
 
-**Normalisation** follows REVE pretraining (z-score, then clip at ±15 SD). There are two
-modes:
+**Normalisation** follows REVE pretraining (z-score, then clip at ±15 SD). There are
+three modes:
 - **window:** statistics of each window alone. Uses no other data; safe for LOSO.
+- **calibration:** statistics from the subject's own calibration stretch only. This is
+  the one use of test-subject data that CLAUDE.md rule 2 permits: the first 25 s of the
+  subject's first rest recording, fixed by protocol and never chosen by label. It uses
+  the same definition as baseline normalisation (`calibration_split`).
+  - **EEGMAT:** the first 25 s of the rest EDF (`SubjectXX_1`), i.e. the window at
+    t = 0.
+  - **SAM 40:** Relax trial 1 from its start; the trial is exactly one 25 s window.
 - **recording:** statistics pooled over the subject's whole recording.
   - **EEGMAT:** both of the subject's EDF files (rest and task) together. Per-file
     statistics would z-score rest and task separately, which normalises within class and
@@ -951,21 +958,37 @@ modes:
     trials).
   - **Caution: recording-mode statistics include the subject's task windows.** For a
     held-out test subject that is test-fold task data used before prediction, which
-    CLAUDE.md rule 2 forbids; only rest calibration data is allowed. **Recording-mode
-    embeddings must not be used for reported LOSO results** unless this is resolved,
-    for example by computing the statistics from the rule-2 calibration stretch instead.
+    CLAUDE.md rule 2 forbids. **Recording-mode embeddings must not be used for reported
+    results.** They are marked `"reportable": false` in the manifest's `meta` column, so
+    any code that reads the manifest can see it. Calibration mode is the compliant
+    per-subject alternative.
+
+**All three modes are scored on the same windows.** Every window overlapping the
+calibration stretch is dropped from all output files, in every mode:
+- **EEGMAT:** the rest windows at 0 and 12.5 s, 72 in total, leaving **496** (388 rest,
+  108 task).
+- **SAM 40:** the Relax trial 1 window, 40 in total, leaving **440** (80 Relax, 360
+  task).
+
+The statistics are computed before the drop, because calibration mode needs those
+windows and recording mode uses the full recording. The three modes are therefore
+directly comparable row for row.
 
 **Batch size changes the numbers.** At batch size 64, a window's features shifted by up
 to 6.9e-5 depending on which other windows shared its batch, because the CPU kernels
 change summation order with batch size. Extraction therefore runs one window at a time.
 Re-extracting any slice then reproduces the cached features bit for bit.
 
-**Outputs:** `data/embeddings/<dataset>_<pooled|flat>_<window|recording>.npz` for
-EEGMAT (568 windows) and SAM 40 (480). Each holds `features` plus every label and index
-array from the source windows file. All 8 files are hashed into
-[manifest.csv](manifest.csv) as dataset `reve_embeddings`. The `meta` column records the
-model id, both revisions, the Fp1 coordinate, the embedding dimension, the pooling, the
-normalisation mode and the recording unit. No classifier has been trained on these yet.
+**Outputs:** `data/embeddings/<dataset>_<pooled|flat>_<window|calibration|recording>.npz`,
+12 files covering EEGMAT (496 scored windows) and SAM 40 (440).
+- **Contents:** each holds `features` plus every label and index array from the source
+  windows file, restricted to the scored rows.
+- **Manifest:** all 12 are hashed into [manifest.csv](manifest.csv) as dataset
+  `reve_embeddings`. The `meta` column records the model id, both revisions, the Fp1
+  coordinate, the embedding dimension, the pooling, the normalisation mode, the
+  calibration and recording units, the number of windows excluded for overlapping the
+  calibration stretch, and `reportable` with its reason.
+- **Not yet used:** no classifier has been trained on these yet.
 
 ## Own data: pilot recordings
 

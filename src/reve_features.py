@@ -25,7 +25,8 @@ Determinism: windows are encoded one at a time (BATCH = 1). With larger batches 
 kernels change summation order with batch size, so a window's features shifted by up to
 ~7e-5 depending on its batch neighbours; at batch 1 they are reproducible bit for bit.
   window_stats() gives per-window statistics; recording_stats() gives statistics pooled
-  over each group's windows (see src/extract_reve.py for what a "recording" is).
+  over each group's windows; calibration_stats() gives each subject's statistics from its
+  calibration windows only (see src/extract_reve.py for both definitions).
 """
 import numpy as np
 import torch
@@ -119,6 +120,18 @@ def recording_stats(X, groups):
     for g in np.unique(groups):
         m = groups == g
         mean[m], std[m] = X[m].mean(), X[m].std()
+    return mean, std
+
+
+def calibration_stats(X, groups, calib):
+    """Mean and std from each group's calibration windows only, broadcast to all its
+    windows. Raises if a group has no calibration window (no fallback)."""
+    mean, std = np.empty(len(X)), np.empty(len(X))
+    for g in np.unique(groups):
+        m, c = groups == g, (groups == g) & calib
+        if not c.any():
+            raise ValueError(f"group {g} has no calibration window")
+        mean[m], std[m] = X[c].mean(), X[c].std()
     return mean, std
 
 

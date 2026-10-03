@@ -168,8 +168,10 @@ commands for every dataset, including the Nirabi subject list, are in the README
   `dc2a075…`. `verify_load()` checks weights against the checkpoint bit for bit, and
   `check_position()` checks the Fp1 coordinate; both raise, so never bypass them or hand-
   build positions. Extraction runs at batch size 1 for bit-reproducible features.
-  "recording"-mode embeddings use task windows for normalisation statistics and violate
-  rule 2; do not use them for reported LOSO results.
+  Three normalisation modes: window, calibration (rule-2 stretch) and recording.
+  "recording" uses task windows for its statistics, violates rule 2, and is marked
+  `"reportable": false` in manifest `meta`; never report it. All modes drop the windows
+  that overlap the calibration stretch, so they share identical rows.
 - `notebooks/eegmat_fp1_pipeline.py` is the original single-file reference script the
   `src/` modules were ported from; nothing imports it.
 

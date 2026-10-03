@@ -1,6 +1,7 @@
 """Extract frozen REVE features for EEGMAT and SAM 40, cached under data/embeddings/.
 
-Writes data/embeddings/<dataset>_<pooled|flat>_<recording|window>.npz holding `features`
+Writes data/embeddings/<dataset>_<pooled|flat>_<window|calibration|recording>.npz holding
+`features`
 plus every non-X array from the source windows file (subject, y_binary, y_three,
 t_start, phase, and for SAM 40 also trial, task, rating, y_three_scale), so the
 embeddings drop into the same LOSO code. Each output is hashed into manifest.csv with
@@ -26,9 +27,21 @@ Normalisation modes (z-score, then clip at 15 SD; see src/reve_features.py):
 
   CAUTION: "recording" statistics include the subject's TASK windows. For a held-out
   test subject that uses test-fold task data before prediction, which CLAUDE.md rule 2
-  forbids (only rest calibration data is permitted). Recording-mode outputs are produced
-  as requested but must not be used for reported LOSO results until that is resolved.
-  "window" mode uses only the window being encoded.
+  forbids (only rest calibration data is permitted). Recording-mode outputs are marked
+  "reportable": false in the manifest meta column and must not be used for reported
+  LOSO results.
+  calibration  statistics from the subject's calibration stretch only, the one use of
+            test-subject data rule 2 permits: the first 25 s of the subject's first rest
+            recording, fixed by protocol, never chosen by label. Same definition as
+            baseline normalisation (baseline_bandpower.calibration_split).
+    EEGMAT  the first 25 s of the rest EDF (SubjectXX_1), i.e. the window at t = 0.
+    SAM 40  Relax trial 1, from its start; the trial is exactly one 25 s window.
+
+Scored set, identical in every mode: every window overlapping the calibration stretch
+is dropped from ALL output files (EEGMAT: the rest windows at t = 0 and 12.5 s; SAM 40:
+the Relax trial 1 window), so window, calibration and recording files hold exactly the
+same rows and are directly comparable. Statistics are computed before the drop
+(calibration needs those windows; recording uses the full recording).
 
 Run from the repo root:  python src/extract_reve.py [--datasets eegmat sam40]
 """
@@ -37,6 +50,7 @@ import numpy as np
 
 import manifest
 import reve_features as R
+from baseline_bandpower import calibration_split
 
 ROOT    = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "data", "embeddings")
@@ -47,6 +61,17 @@ SOURCES = {
 RECORDING_UNIT = {
     "eegmat": "subject (rest + task EDF files together)",
     "sam40":  "subject (all 12 trials of the session)",
+}
+CALIBRATION_UNIT = {
+    "eegmat": "first 25 s of the rest EDF (window at t = 0)",
+    "sam40":  "Relax trial 1 (one 25 s window)",
+}
+REPORTABLE = {
+    "window": (True, "uses only the window being encoded"),
+    "calibration": (True, "statistics from the rule-2 calibration stretch only; "
+                          "overlapping windows excluded from scoring"),
+    "recording": (False, "normalisation statistics include the subject's task windows: "
+                         "test-fold data before prediction, forbidden by CLAUDE.md rule 2"),
 }
 
 
@@ -74,13 +99,24 @@ def main():
         d = source_windows(name)
         X = d.pop("X")[:, None, :].astype(np.float32)
         assert int(d["fs"]) == R.FS and X.shape[2] == R.N_TIMES, f"{name}: unexpected window shape"
-        stats = {"window": R.window_stats(X), "recording": R.recording_stats(X, d["subject"])}
+        subj = d["subject"]
+        calib, scored = calibration_split(d["phase"], d["t_start"], R.N_TIMES / R.FS, subj,
+                                          d.get("trial"))
+        assert set(np.unique(subj[calib])) == set(np.unique(subj)),             f"{name}: subjects without a calibration window"
+        stats = {"window": R.window_stats(X),
+                 "calibration": R.calibration_stats(X, subj, calib),
+                 "recording": R.recording_stats(X, subj)}
+        keep = {k: v[scored] if np.ndim(v) and len(v) == len(X) else v for k, v in d.items()}
+        print(f"{name}: {int(calib.sum())} calibration windows; {int((~scored).sum())} windows "
+              f"overlap the calibration stretch and are dropped from every file; "
+              f"{int(scored.sum())} scored")
         for mode, st in stats.items():
+            st = tuple(np.asarray(a)[scored] for a in st)
             for pooled in (True, False):
-                feats = R.extract(model, X, st, pooled=pooled)
+                feats = R.extract(model, X[scored], st, pooled=pooled)
                 tag = "pooled" if pooled else "flat"
                 out = os.path.join(OUT_DIR, f"{name}_{tag}_{mode}.npz")
-                np.savez_compressed(out, features=feats, **d)
+                np.savez_compressed(out, features=feats, **keep)
                 written.append(out)
                 meta[out] = {
                     "model_id": R.MODEL_ID, "reve_base_revision": R.REVE_REVISION,
@@ -89,10 +125,13 @@ def main():
                     "embedding_dim": int(feats.shape[1]), "pooling": tag,
                     "normalisation": mode, "clip_sd": R.CLIP_SD,
                     "recording_unit": RECORDING_UNIT[name] if mode == "recording" else None,
+                    "calibration_unit": CALIBRATION_UNIT[name],
+                    "reportable": REPORTABLE[mode][0], "reportable_reason": REPORTABLE[mode][1],
+                    "n_excluded_calibration_overlap": int((~scored).sum()),
                     "source_windows": f"data/processed/{SOURCES[name][0]}",
                     "n_windows": int(len(feats)),
                 }
-                print(f"  {name:<7} {mode:<9} {tag:<6} -> {feats.shape} "
+                print(f"  {name:<7} {mode:<11} {tag:<6} -> {feats.shape} "
                       f"{os.path.relpath(out, ROOT)}")
     manifest.update("reve_embeddings", written, meta=meta)
 

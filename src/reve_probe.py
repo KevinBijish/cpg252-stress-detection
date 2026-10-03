@@ -15,7 +15,16 @@ CLAUDE.md rule 2); its results are printed inside a fenced diagnostic block only
 
 Writes reports/reve_probe_summary.csv (one row per run, with the reportable flag).
 
+--pca N [N ...] runs the declared POST HOC sensitivity check instead: calibration-mode
+pooled features reduced in-fold to N principal components (src/evaluation.loso_pca), on
+the four primary conditions. It tests whether REVE's deficit is a dimensionality effect;
+no component count is ever a headline.
+
+The summary's "role" column: primary (calibration + pooled), sensitivity, sensitivity
+(post hoc) for PCA, non-reportable for recording mode.
+
 Run from the repo root:  python src/reve_probe.py [--pooling pooled flat] [--modes ...]
+                         python src/reve_probe.py --pca 6 16 32
 """
 import argparse, json, os
 import numpy as np
@@ -42,14 +51,39 @@ def load_checked(path):
     return dict(np.load(path)), meta
 
 
+def role(features, normalisation):
+    if normalisation == "recording":
+        return "non-reportable"
+    if "_pca" in features:
+        return "sensitivity (post hoc)"
+    if features == "reve_pooled" and normalisation == "calibration":
+        return "primary"
+    return "sensitivity"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pooling", nargs="+", default=["pooled", "flat"], choices=["pooled", "flat"])
     ap.add_argument("--modes", nargs="+", default=MODES, choices=MODES)
+    ap.add_argument("--pca", type=int, nargs="+",
+                    help="post hoc sensitivity: in-fold PCA component counts (calibration, pooled)")
     args = ap.parse_args()
 
     summary = []
-    for pooling in args.pooling:
+    for n in args.pca or []:
+        print(f"\n===== POST HOC SENSITIVITY CHECK: in-fold PCA to {n} components "
+              f"(calibration mode, pooled) =====")
+        for cname, (ds, ycol, filt, names) in CONDITIONS.items():
+            d, meta = load_checked(os.path.join(EMB_DIR, f"{ds}_pooled_calibration.npz"))
+            r = condition_rows(d, filt)
+            res = evaluate(d["features"][r], d[ycol][r], d["subject"][r], names,
+                           f"REVE pooled [calibration] + PCA {n}  {cname}  (post hoc)",
+                           f"reve_calibration_pooled_pca{n}_{cname}", pca=n)
+            summary.append({"features": f"reve_pooled_pca{n}", "normalisation": "calibration",
+                            "condition": cname, "reportable": bool(meta["reportable"]),
+                            **{k: v for k, v in res.items() if k not in ("tag", "deg")},
+                            "degenerate_subjects": " ".join(map(str, res["deg"]))})
+    for pooling in ([] if args.pca else args.pooling):
         for mode in args.modes:
             for cname, (ds, ycol, filt, names) in CONDITIONS.items():
                 d, meta = load_checked(os.path.join(EMB_DIR, f"{ds}_{pooling}_{mode}.npz"))
@@ -72,7 +106,9 @@ def main():
     if len(old):
         key = ["features", "normalisation", "condition"]
         old = old[~old.set_index(key).index.isin(new.set_index(key).index)]
-    pd.concat([old, new], ignore_index=True).to_csv(out, index=False, float_format="%.4f")
+    allr = pd.concat([old, new], ignore_index=True)
+    allr["role"] = [role(f, n) for f, n in zip(allr["features"], allr["normalisation"])]
+    allr.to_csv(out, index=False, float_format="%.4f")
     print(f"\nSummary -> {os.path.relpath(out, ROOT)}")
 
 

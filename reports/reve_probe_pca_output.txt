@@ -1,0 +1,170 @@
+
+===== POST HOC SENSITIVITY CHECK: in-fold PCA to 6 components (calibration mode, pooled) =====
+
+REVE pooled [calibration] + PCA 6  eegmat_binary  (post hoc)  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.682 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.611–0.752
+  Macro-F1           : 0.634 ± 0.000  (across seeds)
+  Per-subject acc    : 0.685 ± 0.256  (n = 36)
+  Per-subject bal acc: 0.675 ± 0.235  (n = 36 with >1 class)
+  Degenerate subjects: 6/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   274   114
+    task    37    71
+  Predictions -> reports/predictions/reve_calibration_pooled_pca6_eegmat_binary.csv
+
+REVE pooled [calibration] + PCA 6  eegmat_three  (post hoc)  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.463 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.364–0.567
+  Macro-F1           : 0.378 ± 0.000  (across seeds)
+  Per-subject acc    : 0.526 ± 0.248  (n = 36)
+  Per-subject bal acc: 0.460 ± 0.228  (n = 36 with >1 class)
+  Degenerate subjects: 3/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       228        90        70
+    moderate        25        21        32
+        high         8         6        16
+  Predictions -> reports/predictions/reve_calibration_pooled_pca6_eegmat_three.csv
+
+REVE pooled [calibration] + PCA 6  sam40_binary  (post hoc)  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.662 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.600–0.721
+  Macro-F1           : 0.552 ± 0.000  (across seeds)
+  Per-subject acc    : 0.598 ± 0.228  (n = 40)
+  Per-subject bal acc: 0.662 ± 0.192  (n = 40 with >1 class)
+  Degenerate subjects: 2/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     61     19
+     task    158    202
+  Predictions -> reports/predictions/reve_calibration_pooled_pca6_sam40_binary.csv
+
+REVE pooled [calibration] + PCA 6  sam40_tertiles_task  (post hoc)  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.340 ± 0.002  (across seeds) | 95% subject-bootstrap CI 0.284–0.394
+  Macro-F1           : 0.338 ± 0.002  (across seeds)
+  Per-subject acc    : 0.339 ± 0.179  (n = 40)
+  Per-subject bal acc: 0.327 ± 0.172  (n = 38 with >1 class)
+  Degenerate subjects: 1/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        33        35        34
+    moderate        37        53        41
+        high        40        51        36
+  Predictions -> reports/predictions/reve_calibration_pooled_pca6_sam40_tertiles_task.csv
+
+===== POST HOC SENSITIVITY CHECK: in-fold PCA to 16 components (calibration mode, pooled) =====
+
+REVE pooled [calibration] + PCA 16  eegmat_binary  (post hoc)  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.658 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.593–0.727
+  Macro-F1           : 0.624 ± 0.000  (across seeds)
+  Per-subject acc    : 0.687 ± 0.235  (n = 36)
+  Per-subject bal acc: 0.652 ± 0.217  (n = 36 with >1 class)
+  Degenerate subjects: 6/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   281   107
+    task    44    64
+  Predictions -> reports/predictions/reve_calibration_pooled_pca16_eegmat_binary.csv
+
+REVE pooled [calibration] + PCA 16  eegmat_three  (post hoc)  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.431 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.358–0.505
+  Macro-F1           : 0.372 ± 0.000  (across seeds)
+  Per-subject acc    : 0.551 ± 0.221  (n = 36)
+  Per-subject bal acc: 0.452 ± 0.182  (n = 36 with >1 class)
+  Degenerate subjects: 2/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       244        90        54
+    moderate        27        18        33
+        high         8         9        13
+  Predictions -> reports/predictions/reve_calibration_pooled_pca16_eegmat_three.csv
+
+REVE pooled [calibration] + PCA 16  sam40_binary  (post hoc)  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.652 ± 0.001  (across seeds) | 95% subject-bootstrap CI 0.586–0.710
+  Macro-F1           : 0.571 ± 0.001  (across seeds)
+  Per-subject acc    : 0.636 ± 0.205  (n = 40)
+  Per-subject bal acc: 0.651 ± 0.198  (n = 40 with >1 class)
+  Degenerate subjects: 0/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     54     26
+     task    134    226
+  Predictions -> reports/predictions/reve_calibration_pooled_pca16_sam40_binary.csv
+
+REVE pooled [calibration] + PCA 16  sam40_tertiles_task  (post hoc)  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.312 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.260–0.364
+  Macro-F1           : 0.308 ± 0.000  (across seeds)
+  Per-subject acc    : 0.308 ± 0.164  (n = 40)
+  Per-subject bal acc: 0.306 ± 0.164  (n = 38 with >1 class)
+  Degenerate subjects: 1/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        36        35        31
+    moderate        45        31        55
+        high        38        45        44
+  Predictions -> reports/predictions/reve_calibration_pooled_pca16_sam40_tertiles_task.csv
+
+===== POST HOC SENSITIVITY CHECK: in-fold PCA to 32 components (calibration mode, pooled) =====
+
+REVE pooled [calibration] + PCA 32  eegmat_binary  (post hoc)  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.667 ± 0.003  (across seeds) | 95% subject-bootstrap CI 0.611–0.730
+  Macro-F1           : 0.628 ± 0.002  (across seeds)
+  Per-subject acc    : 0.694 ± 0.220  (n = 36)
+  Per-subject bal acc: 0.665 ± 0.192  (n = 36 with >1 class)
+  Degenerate subjects: 2/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   280   108
+    task    41    67
+  Predictions -> reports/predictions/reve_calibration_pooled_pca32_eegmat_binary.csv
+
+REVE pooled [calibration] + PCA 32  eegmat_three  (post hoc)  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.452 ± 0.001  (across seeds) | 95% subject-bootstrap CI 0.368–0.535
+  Macro-F1           : 0.399 ± 0.002  (across seeds)
+  Per-subject acc    : 0.563 ± 0.222  (n = 36)
+  Per-subject bal acc: 0.495 ± 0.205  (n = 36 with >1 class)
+  Degenerate subjects: 1/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       241        93        54
+    moderate        27        31        20
+        high        10        10        10
+  Predictions -> reports/predictions/reve_calibration_pooled_pca32_eegmat_three.csv
+
+REVE pooled [calibration] + PCA 32  sam40_binary  (post hoc)  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.657 ± 0.002  (across seeds) | 95% subject-bootstrap CI 0.593–0.715
+  Macro-F1           : 0.594 ± 0.001  (across seeds)
+  Per-subject acc    : 0.675 ± 0.169  (n = 40)
+  Per-subject bal acc: 0.656 ± 0.194  (n = 40 with >1 class)
+  Degenerate subjects: 0/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     50     30
+     task    113    247
+  Predictions -> reports/predictions/reve_calibration_pooled_pca32_sam40_binary.csv
+
+REVE pooled [calibration] + PCA 32  sam40_tertiles_task  (post hoc)  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.385 ± 0.005  (across seeds) | 95% subject-bootstrap CI 0.337–0.438
+  Macro-F1           : 0.382 ± 0.005  (across seeds)
+  Per-subject acc    : 0.383 ± 0.163  (n = 40)
+  Per-subject bal acc: 0.379 ± 0.184  (n = 38 with >1 class)
+  Degenerate subjects: 0/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        43        33        26
+    moderate        35        46        50
+        high        37        41        49
+  Predictions -> reports/predictions/reve_calibration_pooled_pca32_sam40_tertiles_task.csv
+
+Summary -> reports\reve_probe_summary.csv

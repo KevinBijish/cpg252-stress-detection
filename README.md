@@ -30,6 +30,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe src\baseline_bandpower.py --scored eegmat   # band power on the scored set
 .\.venv\Scripts\python.exe src\baseline_bandpower.py --scored sam40
 .\.venv\Scripts\python.exe src\reve_probe.py                          # REVE linear probe, same protocol
+.\.venv\Scripts\python.exe src\reve_probe.py --pca 6 16 32             # POST HOC PCA sensitivity check
 
 # Own recordings (NeuroSky GDF): hash into the manifest, then quality-check
 .\.venv\Scripts\python.exe src\manifest.py own data\raw\own\test01.gdf
@@ -1141,6 +1142,63 @@ independent, so the intervals resample subjects, not windows.
 4. **Self-rated stress tertiles: null for both feature sets** (see above).
 5. **Tests run.** This section adds no new hypothesis tests. All comparisons are
    descriptive with bootstrap intervals; no p-values were computed.
+
+### POST HOC sensitivity check: in-fold PCA on REVE pooled features
+
+> **Post hoc.** This check was added *after* the primary results above were seen. It
+> tests one explanation for REVE's deficit: that 512 features on 440–496 windows is a
+> dimensionality artefact rather than a property of the representation. It does not
+> replace the primary analysis, and no component count is a headline.
+
+**Method.**
+- **Same everything else:** calibration-mode pooled REVE features, the same four
+  conditions and scored rows, and the same LOSO, seeds and intervals
+  (`src/evaluation.py`).
+- **The only change:** PCA is inserted between the scaler and the logistic regression,
+  `StandardScaler → PCA(n) → LogisticRegression`, refitted on each training fold only,
+  never across folds.
+- **Component counts:** n = 6, 16 and 32. Six matches band power's own six features.
+- **Run with:** `python src/reve_probe.py --pca 6 16 32`. Full output:
+  [reports/reve_probe_pca_output.txt](reports/reve_probe_pca_output.txt).
+- **Seed spread:** PCA's randomised solver depends on the seed, so the spread across
+  seeds is no longer exactly zero (at most ±0.005, at 32 components).
+
+Balanced accuracy [95% subject-bootstrap CI]:
+
+| Condition | REVE 512 (**primary**) | PCA 6 | PCA 16 | PCA 32 | Band power, calibrated (primary) |
+|---|---|---|---|---|---|
+| EEGMAT binary | 0.644 [0.594–0.698] | 0.682 [0.611–0.752] | 0.658 [0.594–0.727] | 0.667 [0.612–0.730] | 0.762 [0.689–0.839] |
+| EEGMAT three-class | 0.455 [0.381–0.540] | 0.463 [0.364–0.567] | 0.431 [0.358–0.505] | 0.452 [0.368–0.535] | 0.561 [0.455–0.674] |
+| SAM 40 binary | 0.619 [0.553–0.680] | 0.662 [0.600–0.721] | 0.652 [0.586–0.710] | 0.657 [0.593–0.715] | 0.753 [0.702–0.799] |
+| SAM 40 tertiles (chance 0.333) | 0.288 [0.237–0.339] | 0.340 [0.284–0.394] | 0.312 [0.260–0.364] | 0.384 [0.337–0.438] | 0.353 [0.294–0.413] |
+
+Macro-F1 (512 / 6 / 16 / 32):
+- EEGMAT binary: 0.630 / 0.634 / 0.624 / 0.628
+- EEGMAT three-class: 0.437 / 0.378 / 0.372 / 0.399
+- SAM 40 binary: 0.596 / 0.552 / 0.571 / 0.594
+- SAM 40 tertiles: 0.288 / 0.338 / 0.308 / 0.382
+
+**What it shows**
+1. **Dimensionality explains only part of the binary deficit.** At 6 components (the
+   same dimensionality as band power), REVE's gap to band power shrinks:
+   - EEGMAT binary: from 0.118 to 0.080.
+   - SAM 40 binary: from 0.134 to 0.091.
+
+   The intervals now overlap, but every PCA setting still sits below band power, and
+   macro-F1 barely moves or falls. Most of the deficit remains at matched dimensionality.
+2. **The three-class deficit does not respond at all** (0.43–0.46 at every setting, vs
+   0.561). Dimensionality is not the explanation there.
+3. **The tertile task stays at chance.** One cell, PCA 32, has an interval whose lower
+   bound clears 0.333 by 0.004: 0.384 [0.337–0.438]. It is not treated as a finding:
+   - it is one of three post hoc component counts, and the other two sit at chance
+     (0.340, 0.312);
+   - the result is not monotonic in component count;
+   - the intervals are not adjusted for testing 12 post hoc cells.
+
+   The primary tertile result (0.288 [0.237–0.339]) and its null conclusion stand.
+4. **Overall:** REVE's deficit against band power is mostly a property of the frozen
+   single-channel representation, not an artefact of 512 features on a few hundred
+   windows, with a modest dimensionality component on the binary tasks.
 
 ## Own data: pilot recordings
 

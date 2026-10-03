@@ -11,6 +11,9 @@ compared like for like:
   - 95% CI for pooled balanced accuracy: subject-level bootstrap (2000 resamples of
     subjects with replacement, seed 13) over the fixed seed-13 out-of-fold predictions.
     It reflects which subjects were sampled, not retraining variability.
+  - optional in-fold PCA (evaluate(..., pca=n)): StandardScaler -> PCA(n) -> logistic
+    regression, all fit on the training fold only. Declared POST HOC sensitivity check
+    for REVE dimensionality (README); never a primary analysis.
   - per-window predictions written to reports/predictions/<tag>.csv
     (row, subject, y_true, pred_13, pred_29, pred_47); src/degenerate_subjects.py
     --predictions reads these files.
@@ -22,7 +25,12 @@ so every feature set is evaluated on identical rows.
 import os, warnings
 import numpy as np
 import pandas as pd
+from sklearn.decomposition import PCA
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import balanced_accuracy_score, f1_score, confusion_matrix
+from sklearn.model_selection import LeaveOneGroupOut
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 from baseline_bandpower import ROOT, SEEDS, loso, degenerate
 
@@ -48,6 +56,21 @@ def condition_rows(d, row_filter):
     raise ValueError(row_filter)
 
 
+def loso_pca(F, y, groups, seed, n_components):
+    """baseline_bandpower.loso with PCA inserted after the scaler; every step is fit on
+    the training fold only (the pipeline is refit per fold)."""
+    model = make_pipeline(StandardScaler(), PCA(n_components=n_components, random_state=seed),
+                          LogisticRegression(max_iter=2000, class_weight="balanced",
+                                             random_state=seed))
+    pred = np.empty_like(y)
+    per_subject = {}
+    for tr, te in LeaveOneGroupOut().split(F, y, groups):
+        model.fit(F[tr], y[tr])
+        pred[te] = model.predict(F[te])
+        per_subject[groups[te][0]] = (pred[te] == y[te]).mean()
+    return pred, per_subject
+
+
 def bootstrap_ci(y, pred, groups, seed=13, n=N_BOOT):
     rng = np.random.default_rng(seed)
     subs = np.unique(groups)
@@ -61,11 +84,12 @@ def bootstrap_ci(y, pred, groups, seed=13, n=N_BOOT):
     return np.percentile(vals, [2.5, 97.5])
 
 
-def evaluate(F, y, groups, class_names, title, tag, verbose=True):
-    """LOSO over SEEDS on feature matrix F; prints a report, writes predictions, returns a summary."""
+def evaluate(F, y, groups, class_names, title, tag, verbose=True, pca=None):
+    """LOSO over SEEDS on feature matrix F; prints a report, writes predictions, returns a summary.
+    pca: optional component count for the in-fold PCA sensitivity check."""
     preds, bal, mf1 = {}, [], []
     for seed in SEEDS:
-        pred, _ = loso(F, y, groups, seed)
+        pred, _ = loso(F, y, groups, seed) if pca is None else loso_pca(F, y, groups, seed, pca)
         preds[seed] = pred
         bal.append(balanced_accuracy_score(y, pred))
         mf1.append(f1_score(y, pred, average="macro"))

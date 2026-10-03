@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # CPG 252 — Multimodal Physiological Stress Detection
 
 ## What this is
@@ -24,8 +28,9 @@ remediated. Do not reintroduce synthetic data anywhere in the pipeline.
      user provides a calibration baseline before prediction. Task windows and labels
      remain strictly off-limits. The calibration stretch is fixed by protocol as **the
      first 25 s of each participant's first rest recording** (SAM 40: Relax trial 1),
-     never picked by label, and its windows must be excluded from evaluation. Normalising with the same windows that are then
-     scored is circular and is not permitted.
+     never picked by label, and its windows must be excluded from evaluation.
+     Normalising with the same windows that are then scored is circular and is not
+     permitted.
 3. **No synthetic or augmented data in reported results.** If a figure uses
    synthetic data for illustration, its caption must say so.
 4. **Macro-F1 and balanced accuracy are the headline metrics**, not accuracy.
@@ -70,7 +75,10 @@ second format.
   (not `filtered_data`). Has 1-10 self-rated stress per task trial. Bin by **observed
   tertiles: <=3 / 4-5 / >=6** (scale thirds 1-3 / 4-6 / 7-10 as a sensitivity check).
   Relax has no rating and is class 0 by protocol, so class 0 mixes rest with low-rated
-  task trials.
+  task trials. Task order is fixed: Relax -> Stroop -> Arithmetic -> Mirror image,
+  repeated for 3 trials (from the paper). Rest is interleaved, so this is **not** the
+  same confound as Nirabi/Mendeley, but task identity is confounded with position
+  within a trial.
 - **Nirabi et al. 2025** (Data in Brief, doi:10.1016/j.dib.2025.111477; OpenBCI Cyton,
   8 ch, 250 Hz, 15 subj) — **secondary only, never a headline result.** Column 1 = Fp1
   (inferred, no channel names in files). Labels are task difficulty
@@ -79,7 +87,14 @@ second format.
   Stroop low/mid/high in one fixed sequence, so "high" is also always "later". After
   the no-fill gap policy and 25 s windows, only 8 subjects have all three classes
   (S2, S5, S8, S9, S10, S11, S13, S15); report results restricted to them and say so.
-- Our own collection: 30 participants, 0-10 rating every 75 s.
+- **Mendeley NeuroSky** (gy4sbnn389) — **unusable**: a short row every ~3 s leaves
+  2 gap-free windows in 45 subjects, and joining failed rule 6. Loader kept for the
+  record; do not report results from it.
+- Our own collection: 30 participants, 0-10 rating every 75 s. NeuroSky GDF via
+  `mne.io.read_raw_gdf`. The header sample count cannot reveal dropouts (the software
+  pads gaps by repeating values); check the held-sample fraction with
+  `src/inspect_gdf.py`. Never reuse a recording filename: `test01.gdf` was overwritten
+  once and its first version is lost.
 
 ## Blood pressure representation
 BP is NOT a learned branch — roughly five readings per session cannot support one.
@@ -101,9 +116,71 @@ notebooks/         # exploration only; nothing load-bearing lives here
 reports/           # figures and tables generated for the report
 ```
 
+## Commands
+No test suite, linter or build. Everything is a script run **from the repo root** with
+the venv's Python (Windows; `.venv\Scripts\python.exe`). `src/` is not a package:
+scripts import siblings (`import manifest`, `from preprocess import ...`) because the
+script's own directory is on `sys.path`, so always run them as `python src/<name>.py`.
+
+```
+python -m venv .venv && .venv\Scripts\python.exe -m pip install -r requirements.txt
+python src/load_eegmat.py          # also (re)hashes EEGMAT into manifest.csv
+python src/load_nirabi.py          # writes reports/nirabi2025_recordings.csv
+python src/load_sam40.py
+python src/load_mendeley.py        # yields ~2 windows; kept for the record
+python src/baseline_bandpower.py [--baseline-norm] [--npz FILE] [--subjects N ...]
+       [--three-col y_three|y_three_scale] [--three-names C0 C1 C2]   # default npz: EEGMAT
+python src/degenerate_subjects.py  # EEGMAT only
+python src/plot_per_subject.py     # EEGMAT only
+python src/manifest.py <dataset> <files...>      # upsert hashes for new raw files
+python src/inspect_gdf.py <file.gdf> [--wall-seconds N]
+python src/extract_reve.py         # frozen REVE features -> data/embeddings/ (slow on CPU)
+```
+When redirecting script output to a file (e.g. `reports/*.txt`), set
+`PYTHONIOENCODING=utf-8`; the Windows console encoding mangles `±`. The canonical
+commands for every dataset, including the Nirabi subject list, are in the README's
+"Reproducing" section.
+
+## Architecture
+- **Data flow:** `data/raw/<dataset>/` -> `src/load_<dataset>.py` ->
+  `data/processed/<dataset>_windows.npz` (interface contract above) ->
+  `src/baseline_bandpower.py` (6 Welch band-power features, StandardScaler +
+  logistic regression, LOSO, pooled-prediction metrics). Models only ever read the npz.
+- **`src/preprocess.py` is the single source** of the 0.5 Hz high-pass and the window
+  geometry (`WIN_S`, `STEP_S`, `win_samples(fs)`). Every loader filters at the native
+  rate, on continuous data only (never across a gap), then windows, removes the
+  window mean, and resamples to 200 Hz. Change window length here, never in a loader.
+- **Loaders add arrays beyond the contract**, and the baseline depends on them: `phase`
+  (1 = rest recording, 2 = task) in every npz, plus `trial` in SAM 40. Baseline
+  normalisation uses `phase`, `t_start` and, if present, `trial` to find each subject's
+  first rest recording; subjects without a calibration window are left out of both
+  comparison columns. Other extras: `task`, `level` (Nirabi), `rating` and
+  `y_three_scale` (SAM 40).
+- **Gap handling is per-dataset** but always "drop, never fill": Nirabi uses the Cyton
+  sample counter (backward steps are packet disorder, not loss); Mendeley treats any
+  row that isn't exactly 512 samples as a gap. Each loader writes a per-recording or
+  per-cell log to `reports/`.
+- **`src/manifest.py`** upserts rows keyed by repo-relative path, so re-hashing one
+  dataset never drops another's rows. Loaders that hash call `manifest.update`.
+- **`src/measure_join_distortion.py` is pinned to 30 s windows** so it reproduces the
+  recorded Mendeley decision; do not "fix" it to 25 s.
+- **REVE** (`src/reve_features.py`) is a frozen encoder pinned to reve-base
+  `dc2a075…`. `verify_load()` checks weights against the checkpoint bit for bit, and
+  `check_position()` checks the Fp1 coordinate; both raise, so never bypass them or hand-
+  build positions. Extraction runs at batch size 1 for bit-reproducible features.
+  "recording"-mode embeddings use task windows for normalisation statistics and violate
+  rule 2; do not use them for reported LOSO results.
+- `notebooks/eegmat_fp1_pipeline.py` is the original single-file reference script the
+  `src/` modules were ported from; nothing imports it.
+
 ## Conventions
 - Python, `mne` for EEG I/O, `scikit-learn`, `braindecode` for EEGNet/CBraMod
 - Seeds 13, 29, 47. Report mean +/- std across participants, not across windows
 - Hash every downloaded file into `manifest.csv` (dataset provenance goes in the report)
 - **Git commit messages: short, describing what the commit changed in the code.**
   Findings, results and insight belong in the README, never in commit messages.
+- README.md is the results record (Chapter 5 findings, caveats, robustness checks).
+  When a pipeline change alters numbers, rerun every affected dataset and update the
+  README in the same commit; earlier numbers stay in git history.
+- Fix any decision rule (bins, thresholds, calibration) before running the analysis it
+  governs, and say so in the README.

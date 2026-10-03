@@ -25,6 +25,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe src\baseline_bandpower.py --baseline-norm --npz data\processed\sam40_windows.npz
 .\.venv\Scripts\python.exe src\baseline_bandpower.py --baseline-norm --npz data\processed\sam40_windows.npz --three-col y_three_scale
 
+# REVE frozen features (EEGMAT + SAM 40) -> data/embeddings/*.npz, hashed into manifest.csv
+.\.venv\Scripts\python.exe src\extract_reve.py
+
 # Own recordings (NeuroSky GDF): hash into the manifest, then quality-check
 .\.venv\Scripts\python.exe src\manifest.py own data\raw\own\test01.gdf
 .\.venv\Scripts\python.exe src\inspect_gdf.py data\raw\own\test01.gdf [--wall-seconds N]
@@ -897,6 +900,72 @@ from both columns, leaving 440 windows (80 Relax, 360 task).
    finding 1 above: there is no rating signal to recover. Removing the subject's resting
    level removes some of the rest-vs-task contrast that the three-class score was
    actually built on.
+
+## REVE frozen feature extraction
+
+REVE (`brain-bzh/reve-base`, an EEG foundation model) is used as a **frozen** encoder:
+no fine-tuning, features only. Setup facts, license clauses and machine checks are in
+[reports/reve_setup_notes.md](reports/reve_setup_notes.md). Code: `src/reve_features.py`
+(loading, verification, encoding) and `src/extract_reve.py` (CLI).
+
+**Pinned and verified before every extraction.** `verify_load()` raises on any failure,
+and there is no fallback checkpoint.
+- **Weights:** `brain-bzh/reve-base` @ `dc2a075c287bb2f6c04ee5875bd79535a0f7dba6`, via
+  braindecode 1.8.1 `REVE.from_pretrained`.
+  - That loader uses `strict=False`, so it would skip missing or unexpected keys
+    silently. Every tensor of two independently loaded instances is therefore compared
+    bit for bit with the pinned checkpoint file, and a strict re-load must report no
+    missing and no unexpected keys.
+  - braindecode always builds a classification head that is not in the checkpoint. It
+    is never used, so it is removed (replaced by an identity) before the check.
+- **Determinism:** both instances must give bit-identical outputs on a fixed input.
+- **Position:** `model.get_positions(["Fp1"])` must return shape (1, 3) equal to
+  (−0.029437, 0.083917, −0.006990) within 1e-5. braindecode fetches its position bank
+  from the reve-positions `main` branch, unpinned, so this check is the guard against it
+  changing.
+  - The 6.6 kB position `model.safetensors` and `positions.json` at
+    `befa5b57a455b77cf302daf610c2e9ed8140bace` agree exactly (all 543 rows).
+  - The file braindecode downloaded from `main` has the same SHA-256 as the pinned
+    `positions.json` (`f62ca8d7…`).
+- **Unknown channel names:** braindecode 1.8.1 drops them silently when several channels
+  are requested. A single unknown name crashes with an unhelpful `IndexError`; the
+  wrapper turns both into an explicit error. Both failure paths were tested.
+
+**What the encoder sees.**
+- **Patching:** a (1, 5000) window at 200 Hz becomes **27 patches** of 200 samples with
+  a step of 180, each encoded into 512 dimensions. The last 120 samples (0.6 s) fall
+  outside the patches and are ignored.
+- **Pooled features (512):** REVE's own attention pooling, using the **pretrained**
+  `cls_query_token` from the checkpoint.
+- **Flat features (27 × 512 = 13,824):** the patch tokens, flattened.
+
+**Normalisation** follows REVE pretraining (z-score, then clip at ±15 SD). There are two
+modes:
+- **window:** statistics of each window alone. Uses no other data; safe for LOSO.
+- **recording:** statistics pooled over the subject's whole recording.
+  - **EEGMAT:** both of the subject's EDF files (rest and task) together. Per-file
+    statistics would z-score rest and task separately, which normalises within class and
+    erases the very difference being classified.
+  - **SAM 40:** trials are separate 25 s files, so per-trial statistics would equal
+    window mode. The "recording" is therefore the subject's whole session (all 12
+    trials).
+  - **Caution: recording-mode statistics include the subject's task windows.** For a
+    held-out test subject that is test-fold task data used before prediction, which
+    CLAUDE.md rule 2 forbids; only rest calibration data is allowed. **Recording-mode
+    embeddings must not be used for reported LOSO results** unless this is resolved,
+    for example by computing the statistics from the rule-2 calibration stretch instead.
+
+**Batch size changes the numbers.** At batch size 64, a window's features shifted by up
+to 6.9e-5 depending on which other windows shared its batch, because the CPU kernels
+change summation order with batch size. Extraction therefore runs one window at a time.
+Re-extracting any slice then reproduces the cached features bit for bit.
+
+**Outputs:** `data/embeddings/<dataset>_<pooled|flat>_<window|recording>.npz` for
+EEGMAT (568 windows) and SAM 40 (480). Each holds `features` plus every label and index
+array from the source windows file. All 8 files are hashed into
+[manifest.csv](manifest.csv) as dataset `reve_embeddings`. The `meta` column records the
+model id, both revisions, the Fp1 coordinate, the embedding dimension, the pooling, the
+normalisation mode and the recording unit. No classifier has been trained on these yet.
 
 ## Own data: pilot recordings
 

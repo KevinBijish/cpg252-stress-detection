@@ -5,3 +5,13 @@ scikit-learn==1.9.1
 mne==1.13.2
 matplotlib==3.11.2
 xlrd==2.0.2
+
+# REVE frozen feature extraction (src/reve_features.py). CPU-only PyTorch: the +cpu
+# builds come from the PyTorch CPU index; never install a CUDA build here.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.14.1+cpu
+torchaudio==2.11.0+cpu
+braindecode==1.8.1
+safetensors==0.8.0
+huggingface_hub==2.1.1
+einops==0.8.2

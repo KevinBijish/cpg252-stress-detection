@@ -1,0 +1,110 @@
+eegmat: 496 scored windows (72 overlapping the calibration stretch dropped), 36 subjects
+
+BAND POWER  eegmat_binary  [calibration]  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.762 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.689–0.839
+  Macro-F1           : 0.735 ± 0.000  (across seeds)
+  Per-subject acc    : 0.792 ± 0.208  (n = 36)
+  Per-subject bal acc: 0.753 ± 0.241  (n = 36 with >1 class)
+  Degenerate subjects: 5/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   322    66
+    task    33    75
+  Predictions -> reports/predictions/bandpower_eegmat_binary_calibration.csv
+
+BAND POWER  eegmat_binary  [none]  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.693 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.613–0.769
+  Macro-F1           : 0.636 ± 0.000  (across seeds)
+  Per-subject acc    : 0.689 ± 0.293  (n = 36)
+  Per-subject bal acc: 0.686 ± 0.239  (n = 36 with >1 class)
+  Degenerate subjects: 12/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   268   120
+    task    33    75
+  Predictions -> reports/predictions/bandpower_eegmat_binary_none.csv
+
+BAND POWER  eegmat_three  [calibration]  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.561 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.455–0.674
+  Macro-F1           : 0.519 ± 0.000  (across seeds)
+  Per-subject acc    : 0.719 ± 0.193  (n = 36)
+  Per-subject bal acc: 0.614 ± 0.213  (n = 36 with >1 class)
+  Degenerate subjects: 5/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       311        64        13
+    moderate        18        35        25
+        high         9         8        13
+  Predictions -> reports/predictions/bandpower_eegmat_three_calibration.csv
+
+BAND POWER  eegmat_three  [none]  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.573 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.458–0.683
+  Macro-F1           : 0.456 ± 0.000  (across seeds)
+  Per-subject acc    : 0.581 ± 0.291  (n = 36)
+  Per-subject bal acc: 0.557 ± 0.236  (n = 36 with >1 class)
+  Degenerate subjects: 6/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       232        62        94
+    moderate        18        38        22
+        high         8         3        19
+  Predictions -> reports/predictions/bandpower_eegmat_three_none.csv
+sam40: 440 scored windows (40 overlapping the calibration stretch dropped), 40 subjects
+
+BAND POWER  sam40_binary  [calibration]  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.753 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.702–0.799
+  Macro-F1           : 0.659 ± 0.000  (across seeds)
+  Per-subject acc    : 0.723 ± 0.200  (n = 40)
+  Per-subject bal acc: 0.753 ± 0.156  (n = 40 with >1 class)
+  Degenerate subjects: 1/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     64     16
+     task    106    254
+  Predictions -> reports/predictions/bandpower_sam40_binary_calibration.csv
+
+BAND POWER  sam40_binary  [none]  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.695 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.647–0.743
+  Macro-F1           : 0.614 ± 0.000  (across seeds)
+  Per-subject acc    : 0.684 ± 0.237  (n = 40)
+  Per-subject bal acc: 0.695 ± 0.158  (n = 40 with >1 class)
+  Degenerate subjects: 6/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     57     23
+     task    116    244
+  Predictions -> reports/predictions/bandpower_sam40_binary_none.csv
+
+BAND POWER  sam40_tertiles_task  [calibration]  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.353 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.294–0.413
+  Macro-F1           : 0.343 ± 0.000  (across seeds)
+  Per-subject acc    : 0.344 ± 0.209  (n = 40)
+  Per-subject bal acc: 0.339 ± 0.188  (n = 38 with >1 class)
+  Degenerate subjects: 1/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        49        31        22
+    moderate        46        44        41
+        high        44        52        31
+  Predictions -> reports/predictions/bandpower_sam40_tertiles_task_calibration.csv
+
+BAND POWER  sam40_tertiles_task  [none]  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.332 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.271–0.395
+  Macro-F1           : 0.330 ± 0.000  (across seeds)
+  Per-subject acc    : 0.333 ± 0.202  (n = 40)
+  Per-subject bal acc: 0.341 ± 0.149  (n = 38 with >1 class)
+  Degenerate subjects: 6/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        31        41        30
+    moderate        50        36        45
+        high        38        36        53
+  Predictions -> reports/predictions/bandpower_sam40_tertiles_task_none.csv

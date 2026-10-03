@@ -1,0 +1,366 @@
+
+REVE pooled [calibration]  eegmat_binary  (512 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.644 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.594–0.698
+  Macro-F1           : 0.630 ± 0.000  (across seeds)
+  Per-subject acc    : 0.722 ± 0.160  (n = 36)
+  Per-subject bal acc: 0.643 ± 0.159  (n = 36 with >1 class)
+  Degenerate subjects: 5/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   306    82
+    task    54    54
+  Predictions -> reports/predictions/reve_calibration_pooled_eegmat_binary.csv
+
+REVE pooled [calibration]  eegmat_three  (512 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.455 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.381–0.539
+  Macro-F1           : 0.437 ± 0.000  (across seeds)
+  Per-subject acc    : 0.654 ± 0.168  (n = 36)
+  Per-subject bal acc: 0.534 ± 0.150  (n = 36 with >1 class)
+  Degenerate subjects: 2/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       292        77        19
+    moderate        38        27        13
+        high        13         9         8
+  Predictions -> reports/predictions/reve_calibration_pooled_eegmat_three.csv
+
+REVE pooled [calibration]  sam40_binary  (512 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.619 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.553–0.680
+  Macro-F1           : 0.596 ± 0.000  (across seeds)
+  Per-subject acc    : 0.718 ± 0.162  (n = 40)
+  Per-subject bal acc: 0.619 ± 0.209  (n = 40 with >1 class)
+  Degenerate subjects: 1/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     37     43
+     task     81    279
+  Predictions -> reports/predictions/reve_calibration_pooled_sam40_binary.csv
+
+REVE pooled [calibration]  sam40_tertiles_task  (512 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.288 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.237–0.339
+  Macro-F1           : 0.287 ± 0.000  (across seeds)
+  Per-subject acc    : 0.289 ± 0.161  (n = 40)
+  Per-subject bal acc: 0.284 ± 0.174  (n = 38 with >1 class)
+  Degenerate subjects: 0/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        28        36        38
+    moderate        37        41        53
+        high        43        49        35
+  Predictions -> reports/predictions/reve_calibration_pooled_sam40_tertiles_task.csv
+
+REVE pooled [window]  eegmat_binary  (512 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.566 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.518–0.617
+  Macro-F1           : 0.558 ± 0.000  (across seeds)
+  Per-subject acc    : 0.664 ± 0.164  (n = 36)
+  Per-subject bal acc: 0.562 ± 0.161  (n = 36 with >1 class)
+  Degenerate subjects: 3/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   292    96
+    task    67    41
+  Predictions -> reports/predictions/reve_window_pooled_eegmat_binary.csv
+
+REVE pooled [window]  eegmat_three  (512 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.319 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.283–0.356
+  Macro-F1           : 0.322 ± 0.000  (across seeds)
+  Per-subject acc    : 0.608 ± 0.179  (n = 36)
+  Per-subject bal acc: 0.441 ± 0.130  (n = 36 with >1 class)
+  Degenerate subjects: 5/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       289        64        35
+    moderate        54        14        10
+        high        18        11         1
+  Predictions -> reports/predictions/reve_window_pooled_eegmat_three.csv
+
+REVE pooled [window]  sam40_binary  (512 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.594 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.540–0.653
+  Macro-F1           : 0.583 ± 0.000  (across seeds)
+  Per-subject acc    : 0.725 ± 0.129  (n = 40)
+  Per-subject bal acc: 0.594 ± 0.179  (n = 40 with >1 class)
+  Degenerate subjects: 6/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     31     49
+     task     72    288
+  Predictions -> reports/predictions/reve_window_pooled_sam40_binary.csv
+
+REVE pooled [window]  sam40_tertiles_task  (512 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.313 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.268–0.360
+  Macro-F1           : 0.314 ± 0.000  (across seeds)
+  Per-subject acc    : 0.317 ± 0.148  (n = 40)
+  Per-subject bal acc: 0.303 ± 0.182  (n = 38 with >1 class)
+  Degenerate subjects: 0/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        27        32        43
+    moderate        43        46        42
+        high        45        41        41
+  Predictions -> reports/predictions/reve_window_pooled_sam40_tertiles_task.csv
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+NON-REPORTABLE DIAGNOSTIC: normalisation statistics include the subject's task windows: test-fold data before prediction, forbidden by CLAUDE.md rule 2
+
+REVE pooled [recording]  eegmat_binary  (512 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.636 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.574–0.700
+  Macro-F1           : 0.614 ± 0.000  (across seeds)
+  Per-subject acc    : 0.699 ± 0.171  (n = 36)
+  Per-subject bal acc: 0.638 ± 0.196  (n = 36 with >1 class)
+  Degenerate subjects: 3/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   292    96
+    task    52    56
+  Predictions -> reports/predictions/reve_recording_pooled_eegmat_binary.csv
+END NON-REPORTABLE DIAGNOSTIC
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+NON-REPORTABLE DIAGNOSTIC: normalisation statistics include the subject's task windows: test-fold data before prediction, forbidden by CLAUDE.md rule 2
+
+REVE pooled [recording]  eegmat_three  (512 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.427 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.361–0.497
+  Macro-F1           : 0.416 ± 0.000  (across seeds)
+  Per-subject acc    : 0.650 ± 0.194  (n = 36)
+  Per-subject bal acc: 0.520 ± 0.188  (n = 36 with >1 class)
+  Degenerate subjects: 4/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       295        75        18
+    moderate        41        25        12
+        high        13        11         6
+  Predictions -> reports/predictions/reve_recording_pooled_eegmat_three.csv
+END NON-REPORTABLE DIAGNOSTIC
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+NON-REPORTABLE DIAGNOSTIC: normalisation statistics include the subject's task windows: test-fold data before prediction, forbidden by CLAUDE.md rule 2
+
+REVE pooled [recording]  sam40_binary  (512 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.650 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.583–0.712
+  Macro-F1           : 0.635 ± 0.000  (across seeds)
+  Per-subject acc    : 0.761 ± 0.140  (n = 40)
+  Per-subject bal acc: 0.650 ± 0.200  (n = 40 with >1 class)
+  Degenerate subjects: 1/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     38     42
+     task     63    297
+  Predictions -> reports/predictions/reve_recording_pooled_sam40_binary.csv
+END NON-REPORTABLE DIAGNOSTIC
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+NON-REPORTABLE DIAGNOSTIC: normalisation statistics include the subject's task windows: test-fold data before prediction, forbidden by CLAUDE.md rule 2
+
+REVE pooled [recording]  sam40_tertiles_task  (512 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.307 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.250–0.363
+  Macro-F1           : 0.307 ± 0.000  (across seeds)
+  Per-subject acc    : 0.308 ± 0.180  (n = 40)
+  Per-subject bal acc: 0.310 ± 0.199  (n = 38 with >1 class)
+  Degenerate subjects: 0/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        29        33        40
+    moderate        36        43        52
+        high        34        54        39
+  Predictions -> reports/predictions/reve_recording_pooled_sam40_tertiles_task.csv
+END NON-REPORTABLE DIAGNOSTIC
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+REVE flat [calibration]  eegmat_binary  (13824 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.617 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.555–0.683
+  Macro-F1           : 0.623 ± 0.000  (across seeds)
+  Per-subject acc    : 0.754 ± 0.170  (n = 36)
+  Per-subject bal acc: 0.618 ± 0.199  (n = 36 with >1 class)
+  Degenerate subjects: 9/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   335    53
+    task    68    40
+  Predictions -> reports/predictions/reve_calibration_flat_eegmat_binary.csv
+
+REVE flat [calibration]  eegmat_three  (13824 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.392 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.337–0.462
+  Macro-F1           : 0.396 ± 0.000  (across seeds)
+  Per-subject acc    : 0.721 ± 0.168  (n = 36)
+  Per-subject bal acc: 0.530 ± 0.171  (n = 36 with >1 class)
+  Degenerate subjects: 9/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       341        36        11
+    moderate        56        18         4
+        high        17        11         2
+  Predictions -> reports/predictions/reve_calibration_flat_eegmat_three.csv
+
+REVE flat [calibration]  sam40_binary  (13824 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.573 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.519–0.626
+  Macro-F1           : 0.581 ± 0.000  (across seeds)
+  Per-subject acc    : 0.786 ± 0.140  (n = 40)
+  Per-subject bal acc: 0.573 ± 0.177  (n = 40 with >1 class)
+  Degenerate subjects: 16/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     19     61
+     task     33    327
+  Predictions -> reports/predictions/reve_calibration_flat_sam40_binary.csv
+
+REVE flat [calibration]  sam40_tertiles_task  (13824 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.371 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.325–0.423
+  Macro-F1           : 0.372 ± 0.000  (across seeds)
+  Per-subject acc    : 0.375 ± 0.158  (n = 40)
+  Per-subject bal acc: 0.354 ± 0.162  (n = 38 with >1 class)
+  Degenerate subjects: 0/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        33        34        35
+    moderate        37        51        43
+        high        28        48        51
+  Predictions -> reports/predictions/reve_calibration_flat_sam40_tertiles_task.csv
+
+REVE flat [window]  eegmat_binary  (13824 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.533 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.494–0.575
+  Macro-F1           : 0.534 ± 0.000  (across seeds)
+  Per-subject acc    : 0.700 ± 0.144  (n = 36)
+  Per-subject bal acc: 0.535 ± 0.126  (n = 36 with >1 class)
+  Degenerate subjects: 8/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   324    64
+    task    83    25
+  Predictions -> reports/predictions/reve_window_flat_eegmat_binary.csv
+
+REVE flat [window]  eegmat_three  (13824 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.316 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.290–0.340
+  Macro-F1           : 0.306 ± 0.000  (across seeds)
+  Per-subject acc    : 0.691 ± 0.140  (n = 36)
+  Per-subject bal acc: 0.465 ± 0.100  (n = 36 with >1 class)
+  Degenerate subjects: 10/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       338        40        10
+    moderate        68         6         4
+        high        24         6         0
+  Predictions -> reports/predictions/reve_window_flat_eegmat_three.csv
+
+REVE flat [window]  sam40_binary  (13824 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.600 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.555–0.647
+  Macro-F1           : 0.609 ± 0.000  (across seeds)
+  Per-subject acc    : 0.791 ± 0.117  (n = 40)
+  Per-subject bal acc: 0.600 ± 0.149  (n = 40 with >1 class)
+  Degenerate subjects: 10/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     24     56
+     task     36    324
+  Predictions -> reports/predictions/reve_window_flat_sam40_binary.csv
+
+REVE flat [window]  sam40_tertiles_task  (13824 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.329 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.288–0.374
+  Macro-F1           : 0.330 ± 0.000  (across seeds)
+  Per-subject acc    : 0.336 ± 0.142  (n = 40)
+  Per-subject bal acc: 0.325 ± 0.149  (n = 38 with >1 class)
+  Degenerate subjects: 0/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        25        40        37
+    moderate        45        55        31
+        high        47        39        41
+  Predictions -> reports/predictions/reve_window_flat_sam40_tertiles_task.csv
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+NON-REPORTABLE DIAGNOSTIC: normalisation statistics include the subject's task windows: test-fold data before prediction, forbidden by CLAUDE.md rule 2
+
+REVE flat [recording]  eegmat_binary  (13824 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.583 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.522–0.647
+  Macro-F1           : 0.587 ± 0.000  (across seeds)
+  Per-subject acc    : 0.726 ± 0.181  (n = 36)
+  Per-subject bal acc: 0.585 ± 0.193  (n = 36 with >1 class)
+  Degenerate subjects: 6/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   327    61
+    task    73    35
+  Predictions -> reports/predictions/reve_recording_flat_eegmat_binary.csv
+END NON-REPORTABLE DIAGNOSTIC
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+NON-REPORTABLE DIAGNOSTIC: normalisation statistics include the subject's task windows: test-fold data before prediction, forbidden by CLAUDE.md rule 2
+
+REVE flat [recording]  eegmat_three  (13824 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.374 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.330–0.425
+  Macro-F1           : 0.374 ± 0.000  (across seeds)
+  Per-subject acc    : 0.714 ± 0.169  (n = 36)
+  Per-subject bal acc: 0.520 ± 0.157  (n = 36 with >1 class)
+  Degenerate subjects: 9/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       338        38        12
+    moderate        56        17         5
+        high        17        12         1
+  Predictions -> reports/predictions/reve_recording_flat_eegmat_three.csv
+END NON-REPORTABLE DIAGNOSTIC
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+NON-REPORTABLE DIAGNOSTIC: normalisation statistics include the subject's task windows: test-fold data before prediction, forbidden by CLAUDE.md rule 2
+
+REVE flat [recording]  sam40_binary  (13824 features)  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.641 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.585–0.695
+  Macro-F1           : 0.656 ± 0.000  (across seeds)
+  Per-subject acc    : 0.818 ± 0.100  (n = 40)
+  Per-subject bal acc: 0.641 ± 0.179  (n = 40 with >1 class)
+  Degenerate subjects: 9/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     29     51
+     task     29    331
+  Predictions -> reports/predictions/reve_recording_flat_sam40_binary.csv
+END NON-REPORTABLE DIAGNOSTIC
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+NON-REPORTABLE DIAGNOSTIC: normalisation statistics include the subject's task windows: test-fold data before prediction, forbidden by CLAUDE.md rule 2
+
+REVE flat [recording]  sam40_tertiles_task  (13824 features)  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.316 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.269–0.362
+  Macro-F1           : 0.316 ± 0.000  (across seeds)
+  Per-subject acc    : 0.319 ± 0.147  (n = 40)
+  Per-subject bal acc: 0.304 ± 0.157  (n = 38 with >1 class)
+  Degenerate subjects: 0/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        27        37        38
+    moderate        44        45        42
+        high        39        45        43
+  Predictions -> reports/predictions/reve_recording_flat_sam40_tertiles_task.csv
+END NON-REPORTABLE DIAGNOSTIC
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+Summary -> reports\reve_probe_summary.csv

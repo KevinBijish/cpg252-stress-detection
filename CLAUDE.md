@@ -135,6 +135,9 @@ python src/plot_per_subject.py     # EEGMAT only
 python src/manifest.py <dataset> <files...>      # upsert hashes for new raw files
 python src/inspect_gdf.py <file.gdf> [--wall-seconds N]
 python src/extract_reve.py         # frozen REVE features -> data/embeddings/ (slow on CPU)
+python src/baseline_bandpower.py --scored eegmat|sam40   # band power, shared scored-set protocol
+python src/reve_probe.py           # REVE linear probe, same protocol (~20 min CPU)
+python src/degenerate_subjects.py --predictions reports/predictions/<tag>.csv --names ...
 ```
 When redirecting script output to a file (e.g. `reports/*.txt`), set
 `PYTHONIOENCODING=utf-8`; the Windows console encoding mangles `±`. The canonical
@@ -160,6 +163,12 @@ commands for every dataset, including the Nirabi subject list, are in the README
   sample counter (backward steps are packet disorder, not loss); Mendeley treats any
   row that isn't exactly 512 samples as a gap. Each loader writes a per-recording or
   per-cell log to `reports/`.
+- **`src/evaluation.py` is the single evaluation path for comparing feature sets**
+  (`CONDITIONS`, `evaluate()`): LOSO on `subject`, scaler + logistic regression fit in
+  the fold, seeds 13/29/47, subject-bootstrap CI, and per-window predictions to
+  `reports/predictions/`. Band power (`--scored`) and REVE (`reve_probe.py`) both call
+  it on the scored window set; add new feature sets the same way, never with a
+  separate evaluation loop.
 - **`src/manifest.py`** upserts rows keyed by repo-relative path, so re-hashing one
   dataset never drops another's rows. Loaders that hash call `manifest.update`.
 - **`src/measure_join_distortion.py` is pinned to 30 s windows** so it reproduces the

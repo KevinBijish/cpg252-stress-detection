@@ -1,0 +1,109 @@
+"""Shared LOSO evaluation for any feature matrix (band power, REVE embeddings, ...).
+
+Everything except the feature matrix is fixed here, so different feature sets are
+compared like for like:
+  - folds: leave-one-subject-out on `subject` (baseline_bandpower.loso)
+  - model: StandardScaler + logistic regression (class_weight="balanced"), both fit inside
+    each training fold only; same hyperparameters for every feature set (not tuned)
+  - seeds: 13, 29, 47; metrics are pooled out-of-fold balanced accuracy and macro-F1,
+    reported as mean +/- std across seeds, plus per-subject accuracy and balanced accuracy
+    as mean +/- std across participants
+  - 95% CI for pooled balanced accuracy: subject-level bootstrap (2000 resamples of
+    subjects with replacement, seed 13) over the fixed seed-13 out-of-fold predictions.
+    It reflects which subjects were sampled, not retraining variability.
+  - per-window predictions written to reports/predictions/<tag>.csv
+    (row, subject, y_true, pred_13, pred_29, pred_47); src/degenerate_subjects.py
+    --predictions reads these files.
+
+Conditions (CONDITIONS) are defined on the scored window set, i.e. after dropping the
+windows that overlap each subject's calibration stretch (baseline_bandpower.calibration_split),
+so every feature set is evaluated on identical rows.
+"""
+import os, warnings
+import numpy as np
+import pandas as pd
+from sklearn.metrics import balanced_accuracy_score, f1_score, confusion_matrix
+
+from baseline_bandpower import ROOT, SEEDS, loso, degenerate
+
+PRED_DIR = os.path.join(ROOT, "reports", "predictions")
+N_BOOT = 2000
+
+# name: (dataset, label array, row filter on the scored set, class names)
+CONDITIONS = {
+    "eegmat_binary":       ("eegmat", "y_binary", None, ["rest", "task"]),
+    "eegmat_three":        ("eegmat", "y_three", None, ["low", "moderate", "high"]),
+    "sam40_binary":        ("sam40", "y_binary", None, ["Relax", "task"]),
+    "sam40_tertiles_task": ("sam40", "y_three", "task_only", ["low", "moderate", "high"]),
+}
+DATASET_NPZ = {"eegmat": "eegmat_fp1_windows.npz", "sam40": "sam40_windows.npz"}
+
+
+def condition_rows(d, row_filter):
+    """Boolean mask over the (already scored) rows of d for a condition."""
+    if row_filter is None:
+        return np.ones(len(d["subject"]), bool)
+    if row_filter == "task_only":
+        return d["phase"] == 2                      # SAM 40: Relax windows removed
+    raise ValueError(row_filter)
+
+
+def bootstrap_ci(y, pred, groups, seed=13, n=N_BOOT):
+    rng = np.random.default_rng(seed)
+    subs = np.unique(groups)
+    idx = {s: np.flatnonzero(groups == s) for s in subs}
+    vals = []
+    for _ in range(n):
+        rows = np.concatenate([idx[s] for s in rng.choice(subs, size=len(subs), replace=True)])
+        if len(np.unique(y[rows])) < 2:
+            continue
+        vals.append(balanced_accuracy_score(y[rows], pred[rows]))
+    return np.percentile(vals, [2.5, 97.5])
+
+
+def evaluate(F, y, groups, class_names, title, tag, verbose=True):
+    """LOSO over SEEDS on feature matrix F; prints a report, writes predictions, returns a summary."""
+    preds, bal, mf1 = {}, [], []
+    for seed in SEEDS:
+        pred, _ = loso(F, y, groups, seed)
+        preds[seed] = pred
+        bal.append(balanced_accuracy_score(y, pred))
+        mf1.append(f1_score(y, pred, average="macro"))
+    p0 = preds[SEEDS[0]]
+    subs = np.unique(groups)
+    acc = np.array([(p0[groups == s] == y[groups == s]).mean() for s in subs])
+    with warnings.catch_warnings():     # a subject's preds may include a class absent from its y
+        warnings.simplefilter("ignore", UserWarning)
+        sba = np.array([balanced_accuracy_score(y[groups == s], p0[groups == s]) for s in subs
+                        if len(np.unique(y[groups == s])) > 1])
+    deg = degenerate(p0, y, groups)
+    n_deg, judged = sum(bool(v) for v in deg.values()), sum(v is not None for v in deg.values())
+    lo, hi = bootstrap_ci(y, p0, groups)
+    chance = 1 / len(class_names)
+
+    os.makedirs(PRED_DIR, exist_ok=True)
+    pd.DataFrame({"row": np.arange(len(y)), "subject": groups, "y_true": y,
+                  **{f"pred_{s}": preds[s] for s in SEEDS}}).to_csv(
+        os.path.join(PRED_DIR, f"{tag}.csv"), index=False)
+
+    if verbose:
+        print(f"\n{title}  (chance balanced acc = {chance:.3f})")
+        print(f"  Windows / subjects : {len(y)} / {len(subs)} | class counts "
+              f"{np.bincount(y, minlength=len(class_names)).tolist()}")
+        print(f"  Balanced accuracy  : {np.mean(bal):.3f} ± {np.std(bal):.3f}  (across seeds) | "
+              f"95% subject-bootstrap CI {lo:.3f}–{hi:.3f}")
+        print(f"  Macro-F1           : {np.mean(mf1):.3f} ± {np.std(mf1):.3f}  (across seeds)")
+        print(f"  Per-subject acc    : {acc.mean():.3f} ± {acc.std():.3f}  (n = {len(acc)})")
+        print(f"  Per-subject bal acc: {sba.mean():.3f} ± {sba.std():.3f}  (n = {len(sba)} with >1 class)")
+        print(f"  Degenerate subjects: {n_deg}/{judged}")
+        cm = confusion_matrix(y, p0, labels=range(len(class_names)))
+        w = max(len(c) for c in class_names) + 2
+        print("  Confusion matrix (seed 13; rows = true, cols = predicted):")
+        print("  " + " " * w + "".join(f"{c:>{w}}" for c in class_names))
+        for c, row in zip(class_names, cm):
+            print("  " + f"{c:>{w}}" + "".join(f"{v:>{w}}" for v in row))
+        print(f"  Predictions -> reports/predictions/{tag}.csv")
+    return {"tag": tag, "bal": np.mean(bal), "bal_sd": np.std(bal), "mf1": np.mean(mf1),
+            "ci_lo": lo, "ci_hi": hi, "acc_mean": acc.mean(), "acc_sd": acc.std(),
+            "sba_mean": sba.mean(), "sba_sd": sba.std(), "n_deg": n_deg, "judged": judged,
+            "deg": sorted(s for s, v in deg.items() if v), "n": len(y), "chance": chance}

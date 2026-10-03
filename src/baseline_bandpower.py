@@ -7,6 +7,13 @@ Run from the repo root:  python src/baseline_bandpower.py [--baseline-norm]
   Other datasets:  --npz data/processed/nirabi2025_windows.npz --subjects 2 5 8 9 10 11 13 15
                    --three-names natural low+mid high
   SAM 40:          --npz data/processed/sam40_windows.npz [--three-col y_three_scale]
+  Scored-set protocol shared with REVE (src/evaluation.py):  --scored eegmat|sam40
+
+--scored DATASET evaluates that dataset's conditions from src/evaluation.CONDITIONS on
+the scored window set (windows overlapping the calibration stretch dropped, as in the
+REVE embedding files), with band-power features both calibration-normalised (each
+subject's features minus its calibration-window features) and un-normalised. Predictions
+go to reports/predictions/bandpower_<condition>_<calibration|none>.csv.
 
 --baseline-norm adds a side-by-side comparison with per-participant baseline
 normalisation: each subject's features minus the mean of that subject's calibration
@@ -217,6 +224,29 @@ def compare_baseline_norm(F, d, name, ycol, class_names):
           f"degenerate {len(leak['deg'])}/{leak['judged']}")
 
 
+def run_scored(dataset):
+    """Band power on the scored window set, via the shared evaluation (src/evaluation.py)."""
+    from evaluation import CONDITIONS, DATASET_NPZ, condition_rows, evaluate
+    d = dict(np.load(os.path.join(ROOT, "data", "processed", DATASET_NPZ[dataset])))
+    subj = d["subject"]
+    calib, scored = calibration_split(d["phase"], d["t_start"], d["X"].shape[1] / int(d["fs"]),
+                                      subj, d.get("trial"))
+    F = band_features(d["X"], int(d["fs"]))
+    feats = {"calibration": baseline_normalise(F, subj, calib)[scored], "none": F[scored]}
+    d = {k: (v[scored] if np.ndim(v) and len(v) == len(scored) else v) for k, v in d.items()}
+    print(f"{dataset}: {int(scored.sum())} scored windows ({int((~scored).sum())} overlapping "
+          f"the calibration stretch dropped), {len(np.unique(d['subject']))} subjects")
+    out = []
+    for cname, (ds, ycol, filt, names) in CONDITIONS.items():
+        if ds != dataset:
+            continue
+        r = condition_rows(d, filt)
+        for norm, Fx in feats.items():
+            out.append(evaluate(Fx[r], d[ycol][r], d["subject"][r], names,
+                                f"BAND POWER  {cname}  [{norm}]", f"bandpower_{cname}_{norm}"))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--baseline-norm", action="store_true",
@@ -228,7 +258,12 @@ def main():
                     metavar=("C0", "C1", "C2"), help="names for y_three classes 0, 1, 2")
     ap.add_argument("--three-col", default="y_three",
                     help="array to use as the three-class label (e.g. y_three_scale)")
+    ap.add_argument("--scored", choices=["eegmat", "sam40"],
+                    help="run the shared scored-set protocol for this dataset and exit")
     args = ap.parse_args()
+    if args.scored:
+        run_scored(args.scored)
+        return
 
     d = dict(np.load(args.npz))
     if args.subjects:

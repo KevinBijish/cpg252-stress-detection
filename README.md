@@ -27,6 +27,9 @@ python -m venv .venv
 
 # REVE frozen features (EEGMAT + SAM 40) -> data/embeddings/*.npz, hashed into manifest.csv
 .\.venv\Scripts\python.exe src\extract_reve.py
+.\.venv\Scripts\python.exe src\baseline_bandpower.py --scored eegmat   # band power on the scored set
+.\.venv\Scripts\python.exe src\baseline_bandpower.py --scored sam40
+.\.venv\Scripts\python.exe src\reve_probe.py                          # REVE linear probe, same protocol
 
 # Own recordings (NeuroSky GDF): hash into the manifest, then quality-check
 .\.venv\Scripts\python.exe src\manifest.py own data\raw\own\test01.gdf
@@ -989,6 +992,145 @@ Re-extracting any slice then reproduces the cached features bit for bit.
   calibration and recording units, the number of windows excluded for overlapping the
   calibration stretch, and `reportable` with its reason.
 - **Not yet used:** no classifier has been trained on these yet.
+
+## Band power vs REVE, like for like (scored window sets)
+
+**Every number here is on the same scored rows:** 496 EEGMAT windows and 440 SAM 40,
+after dropping the windows that overlap each subject's calibration stretch.
+- **Shared evaluation:** both feature sets go through `src/evaluation.py`, with the same
+  LOSO folds on `subject`, StandardScaler and logistic regression fit inside each fold
+  (default hyperparameters for both, **not tuned**), seeds 13/29/47, pooled balanced
+  accuracy and macro-F1, and a 95% CI from 2000 subject-level bootstrap resamples.
+- **Only the feature matrix differs.** Band power uses
+  `python src/baseline_bandpower.py --scored eegmat|sam40`; REVE uses
+  `python src/reve_probe.py`.
+- **Outputs:** per-window predictions are in `reports/predictions/`, readable by
+  `src/degenerate_subjects.py --predictions`. Full outputs are
+  [reports/bandpower_scored_output.txt](reports/bandpower_scored_output.txt) and
+  [reports/reve_probe_output.txt](reports/reve_probe_output.txt), and the table is
+  [reports/reve_probe_summary.csv](reports/reve_probe_summary.csv).
+- **Spread across seeds is 0.000** in every run: logistic regression is deterministic.
+
+**Conditions:**
+
+| Condition | Windows | Subjects | Classes | Chance |
+|---|---:|---:|---|---:|
+| EEGMAT binary (rest vs task) | 496 | 36 | 388 / 108 | 0.500 |
+| EEGMAT three-class proxy | 496 | 36 | 388 / 78 / 30 | 0.333 |
+| SAM 40 binary (Relax vs task) | 440 | 40 | 80 / 360 | 0.500 |
+| SAM 40 rating tertiles, Relax removed | 360 | 40 | 102 / 131 / 127 | 0.333 |
+
+### Primary: calibration-mode normalisation
+
+- **Band power:** each subject's features minus its calibration-window features.
+- **REVE:** each subject's signal z-scored with statistics from its calibration window
+  only, using pooled (attention-pooled, 512-dimensional) features.
+
+Values are balanced accuracy [95% CI] / macro-F1.
+
+| Condition | Band power, calibrated | **REVE pooled, calibration** |
+|---|---|---|
+| EEGMAT binary | **0.762** [0.689–0.839] / 0.735 | 0.644 [0.594–0.698] / 0.630 |
+| EEGMAT three-class | **0.561** [0.455–0.674] / 0.519 | 0.455 [0.381–0.540] / 0.437 |
+| SAM 40 binary | **0.753** [0.702–0.799] / 0.659 | 0.619 [0.553–0.680] / 0.596 |
+| SAM 40 tertiles, task only | 0.353 [0.294–0.413] / 0.343 | 0.288 [0.237–0.339] / 0.288 |
+
+**Per-subject balanced accuracy** (mean ± SD across participants; n = subjects with both
+classes):
+
+| Condition | Band power, calibrated | REVE pooled, calibration |
+|---|---|---|
+| EEGMAT binary | 0.753 ± 0.241 (36) | 0.643 ± 0.159 (36) |
+| EEGMAT three-class | 0.614 ± 0.213 (36) | 0.534 ± 0.150 (36) |
+| SAM 40 binary | 0.753 ± 0.156 (40) | 0.619 ± 0.209 (40) |
+| SAM 40 tertiles | 0.339 ± 0.188 (38) | 0.284 ± 0.174 (38) |
+
+### Fold-safe check: window mode, and band power without normalisation
+
+Neither of these uses any data from the test subject beyond the window being scored.
+
+| Condition | Band power, un-normalised | REVE pooled, window | REVE flat, window |
+|---|---|---|---|
+| EEGMAT binary | 0.693 [0.613–0.769] | 0.566 [0.518–0.617] | 0.533 [0.494–0.575] |
+| EEGMAT three-class | 0.573 [0.458–0.683] | 0.319 [0.283–0.356] | 0.316 [0.290–0.340] |
+| SAM 40 binary | 0.695 [0.647–0.743] | 0.594 [0.540–0.653] | 0.600 [0.555–0.647] |
+| SAM 40 tertiles | 0.332 [0.271–0.395] | 0.313 [0.268–0.360] | 0.329 [0.288–0.374] |
+
+REVE flat with calibration mode (secondary pooling): EEGMAT binary 0.617, three-class
+0.392, SAM 40 binary 0.573, tertiles 0.372 [0.325–0.423]. Flat features collapse more
+subjects onto one class, e.g. 16 of 40 in SAM 40 binary against 1 with pooled features.
+
+### SAM 40 rating tertiles against the chance line (0.333)
+
+The set is **360 task windows across 40 subjects**: 9 per subject, each from a separate
+25 s trial, with 38 subjects having more than one class. Windows within a subject are not
+independent, so the intervals resample subjects, not windows.
+
+| Features | Balanced acc | 95% CI | Contains 0.333? |
+|---|---:|---|---|
+| **REVE pooled, calibration (primary)** | **0.288** | 0.237–0.339 | yes, just (upper bound 0.339) |
+| REVE pooled, window | 0.313 | 0.268–0.360 | yes |
+| REVE flat, calibration | 0.372 | 0.325–0.423 | yes |
+| Band power, calibrated | 0.353 | 0.294–0.413 | yes |
+| Band power, un-normalised | 0.332 | 0.271–0.395 | yes |
+
+**No feature set and no normalisation predicts self-rated stress tertiles above chance.**
+- **Every interval contains 0.333.**
+- **The primary REVE estimate, 0.288, sits below chance,** with an interval that only
+  just reaches 0.333. Below-chance scores are a known artefact of leave-one-subject-out
+  testing when there is no signal, because holding a subject out shifts the training
+  class balance against that subject's labels. It is not evidence of a reversed signal.
+  Per-class recall is flat (0.28 / 0.31 / 0.28).
+- **This replicates the band-power finding** (README SAM 40 section): the self-rating
+  signal is not detectable from single-channel Fp1, with hand-crafted or foundation-model
+  features.
+
+### Do the 11 degenerate EEGMAT subjects reproduce?
+
+| Run (EEGMAT binary, 496 scored windows) | Degenerate | Subjects |
+|---|---:|---|
+| Band power, un-normalised | **12** | **the same 11** (all-rest: S15, S18, S19, S28, S29, S34; all-task: S02, S05, S11, S14, S25) **plus S31** (all-task; its short rest recording leaves only 3 scored rest windows) |
+| Band power, calibrated | 5 | all-rest: S07, S14, S21, S25, S29 |
+| REVE pooled, calibration | 5 | all-rest: S15, S27, S29, S34; all-task: S02 |
+| REVE pooled, window | 3 | all-rest: S15, S27, S28 |
+
+- **Yes: the 11 reproduce exactly** for band power on the reduced window set, with the
+  same 6 all-rest / 5 all-task split.
+- **Calibration does not just rescue subjects, it moves the collapse.** For band power,
+  S14 and S25 switch from all-task to all-rest, and S07 and S21 become degenerate.
+- **REVE collapses on fewer subjects, but on partly the same people:** S15, S29, S34 and
+  S02 are degenerate under both band power and REVE. Its balanced accuracy is still lower.
+
+### Recording mode: NON-REPORTABLE DIAGNOSTIC
+
+> **Not a result.** Recording-mode normalisation uses the subject's task windows
+> (CLAUDE.md rule 2), and the manifest marks these files `"reportable": false`. Shown
+> only to record that the forbidden variant was run and is not better.
+>
+> REVE pooled, recording: EEGMAT binary 0.636, three-class 0.427, SAM 40 binary 0.650,
+> tertiles 0.306 [0.250–0.363]. REVE flat, recording: 0.583 / 0.374 / 0.641 / 0.316.
+
+### Interpretation
+
+1. **Frozen REVE features are worse than six band-power features on every condition that
+   has a signal.** Under the primary protocol, REVE scores 0.118 lower on EEGMAT binary,
+   0.106 lower on EEGMAT three-class and 0.134 lower on SAM 40 binary. The binary
+   intervals for band power and REVE do not overlap on SAM 40 and barely touch on EEGMAT
+   (REVE upper bound 0.698 vs band-power lower bound 0.689). This is reported as found;
+   the probe was not tuned.
+2. **REVE depends heavily on normalisation; band power much less so.** In window mode,
+   REVE is near chance on the EEGMAT three-class task (0.319) and weak on EEGMAT binary
+   (0.566). Calibration statistics help it a lot (+0.078 binary, +0.136 three-class).
+   Per-window z-scoring removes the absolute amplitude information that band power keeps
+   in `log_total_power`.
+3. **This does not contradict REVE's own EEGMAT figure.** The model card reports 0.766
+   (fine-tuned) and 0.74 (linear probe) on MentalArithmetic, but those are plain accuracy
+   on the full multi-channel montage. Here it is balanced accuracy, one channel (Fp1),
+   frozen. The comparison is about what transfers to the NeuroSky setting, not about
+   REVE in general.
+4. **Self-rated stress tertiles: null for both feature sets** (see above).
+5. **Tests run.** This section adds no new hypothesis tests. All comparisons are
+   descriptive with bootstrap intervals; no p-values were computed.
 
 ## Own data: pilot recordings
 

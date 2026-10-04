@@ -1218,7 +1218,73 @@ per-window predictions (`reports/predictions/eegnet_calibration_<condition>.csv`
 | Stopping | None: the final-epoch model predicts the held-out subject. There is no validation split, and the test subject is never used for training decisions. |
 | Determinism | `torch.manual_seed(seed)` per fold, deterministic algorithms, CPU only |
 
-Results: *pending (run in progress).*
+### Results: band power, REVE and EEGNet, one table
+
+All three use the primary protocol: calibration-mode normalisation, the scored window
+sets, the four conditions, and the shared `src/evaluation.py`.
+- **Band power:** calibrated features.
+- **REVE:** pooled, calibration mode (the primary).
+- **EEGNet:** from scratch, as declared above.
+
+Full output: [reports/eegnet_output.txt](reports/eegnet_output.txt) and
+[reports/eegnet_summary.csv](reports/eegnet_summary.csv).
+
+Balanced accuracy, given as mean ± SD across seeds 13/29/47 [95% subject-bootstrap CI],
+then macro-F1:
+
+| Condition | Chance | Band power (6 features) | REVE frozen, pooled (512) | EEGNet from scratch |
+|---|---:|---|---|---|
+| EEGMAT binary | 0.500 | **0.762** ± 0.000 [0.689–0.839] / 0.735 | 0.644 ± 0.000 [0.594–0.698] / 0.630 | 0.546 ± 0.023 [0.469–0.588] / 0.534 |
+| EEGMAT three-class | 0.333 | **0.561** ± 0.000 [0.455–0.674] / 0.519 | 0.455 ± 0.000 [0.381–0.540] / 0.437 | 0.337 ± 0.016 [0.273–0.361] / 0.334 |
+| SAM 40 binary | 0.500 | **0.753** ± 0.000 [0.702–0.799] / 0.659 | 0.619 ± 0.000 [0.553–0.680] / 0.596 | 0.591 ± 0.023 [0.508–0.619] / 0.585 |
+| SAM 40 tertiles (task only) | 0.333 | 0.353 ± 0.000 [0.294–0.413] / 0.343 | 0.288 ± 0.000 [0.237–0.339] / 0.288 | 0.346 ± 0.010 [0.284–0.392] / 0.342 |
+
+**How to read the intervals for EEGNet.** The intervals are built around the seed-13
+predictions (`src/evaluation.py`). For band power and REVE that equals the mean, because
+logistic regression is deterministic. EEGNet varies by seed, so its seed-13 values sit
+below the mean:
+
+| Condition | Seed 13 | Seed 29 | Seed 47 |
+|---|---:|---:|---:|
+| EEGMAT binary | 0.526 | 0.533 | 0.578 |
+| EEGMAT three-class | 0.315 | 0.348 | 0.349 |
+| SAM 40 binary | 0.563 | 0.590 | 0.619 |
+| SAM 40 tertiles | 0.336 | 0.359 | 0.343 |
+
+**Per-subject balanced accuracy** (mean ± SD across participants, seed 13):
+
+| Condition | Band power | REVE | EEGNet |
+|---|---|---|---|
+| EEGMAT binary | 0.753 ± 0.241 | 0.643 ± 0.159 | 0.528 ± 0.184 |
+| EEGMAT three-class | 0.614 ± 0.213 | 0.534 ± 0.150 | 0.436 ± 0.151 |
+| SAM 40 binary | 0.753 ± 0.156 | 0.619 ± 0.209 | 0.563 ± 0.180 |
+| SAM 40 tertiles | 0.339 ± 0.188 | 0.284 ± 0.174 | 0.335 ± 0.192 |
+
+**Degenerate subjects** (seed 13):
+
+| Condition | Band power | REVE | EEGNet |
+|---|---|---|---|
+| EEGMAT binary | 5/36 | 5/36 | 3/36 (all-rest: S15, S19, S31) |
+| EEGMAT three-class | 5/36 | 2/36 | 3/36 |
+| SAM 40 binary | 1/40 | 1/40 | 10/40 |
+| SAM 40 tertiles | 1/38 | 0/38 | 0/38 |
+
+**What it shows (reported as found; nothing was tuned)**
+1. **Ranking: band power > frozen REVE > EEGNet from scratch,** on every condition that
+   has a signal.
+2. **EEGNet barely beats chance.**
+   - **EEGMAT binary:** 0.546. The seed-13 interval (0.469–0.588) includes 0.5.
+   - **EEGMAT three-class:** 0.337, at chance. It predicts mostly "low", with "high"
+     recall of 1/30.
+   - **SAM 40 binary:** 0.591. The interval's lower bound (0.508) only just clears 0.5,
+     and 10 of 40 subjects collapse onto one class.
+3. **SAM 40 tertiles: null for all three feature sets,** with every interval containing
+   0.333.
+4. **Why, not tested:** the most plausible reasons are a model trained from scratch on
+   about 450 single-channel windows per fold, and a fixed 30-epoch budget. No other
+   budget or setting was tried, and none will be adjusted to change this result. EEGNet
+   stays a declared sensitivity check, and the primary comparison stands.
+5. **No hypothesis tests were added;** the comparisons are descriptive with intervals.
 
 ## Own data: pilot recordings
 

@@ -1,0 +1,55 @@
+EEGNet, fixed: 30 epochs, Adam lr 0.001, batch 32, class-weighted CE, final-epoch model, CPU (14 threads)
+
+EEGNet (from scratch) [calibration]  eegmat_binary  (chance balanced acc = 0.500)
+  Windows / subjects : 496 / 36 | class counts [388, 108]
+  Balanced accuracy  : 0.546 ± 0.023  (across seeds) | 95% subject-bootstrap CI 0.469–0.588
+  Macro-F1           : 0.534 ± 0.016  (across seeds)
+  Per-subject acc    : 0.642 ± 0.183  (n = 36)
+  Per-subject bal acc: 0.528 ± 0.184  (n = 36 with >1 class)
+  Degenerate subjects: 3/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+          rest  task
+    rest   286   102
+    task    74    34
+  Predictions -> reports/predictions/eegnet_calibration_eegmat_binary.csv
+
+EEGNet (from scratch) [calibration]  eegmat_three  (chance balanced acc = 0.333)
+  Windows / subjects : 496 / 36 | class counts [388, 78, 30]
+  Balanced accuracy  : 0.337 ± 0.016  (across seeds) | 95% subject-bootstrap CI 0.273–0.361
+  Macro-F1           : 0.334 ± 0.014  (across seeds)
+  Per-subject acc    : 0.593 ± 0.167  (n = 36)
+  Per-subject bal acc: 0.436 ± 0.151  (n = 36 with >1 class)
+  Degenerate subjects: 3/36
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low       279        88        21
+    moderate        58        15         5
+        high        20         9         1
+  Predictions -> reports/predictions/eegnet_calibration_eegmat_three.csv
+
+EEGNet (from scratch) [calibration]  sam40_binary  (chance balanced acc = 0.500)
+  Windows / subjects : 440 / 40 | class counts [80, 360]
+  Balanced accuracy  : 0.591 ± 0.023  (across seeds) | 95% subject-bootstrap CI 0.508–0.619
+  Macro-F1           : 0.585 ± 0.017  (across seeds)
+  Per-subject acc    : 0.755 ± 0.148  (n = 40)
+  Per-subject bal acc: 0.563 ± 0.180  (n = 40 with >1 class)
+  Degenerate subjects: 10/40
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+           Relax   task
+    Relax     21     59
+     task     49    311
+  Predictions -> reports/predictions/eegnet_calibration_sam40_binary.csv
+
+EEGNet (from scratch) [calibration]  sam40_tertiles_task  (chance balanced acc = 0.333)
+  Windows / subjects : 360 / 40 | class counts [102, 131, 127]
+  Balanced accuracy  : 0.346 ± 0.010  (across seeds) | 95% subject-bootstrap CI 0.284–0.392
+  Macro-F1           : 0.342 ± 0.012  (across seeds)
+  Per-subject acc    : 0.331 ± 0.177  (n = 40)
+  Per-subject bal acc: 0.335 ± 0.192  (n = 38 with >1 class)
+  Degenerate subjects: 0/38
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+                   low  moderate      high
+         low        43        35        24
+    moderate        63        44        24
+        high        56        39        32
+  Predictions -> reports/predictions/eegnet_calibration_sam40_tertiles_task.csv

@@ -14,6 +14,10 @@ compared like for like:
   - optional in-fold PCA (evaluate(..., pca=n)): StandardScaler -> PCA(n) -> logistic
     regression, all fit on the training fold only. Declared POST HOC sensitivity check
     for REVE dimensionality (README); never a primary analysis.
+  - optional fit_predict hook (evaluate(..., fit_predict=fn)): for models that are not
+    sklearn pipelines (e.g. EEGNet). fn(X_train, y_train, X_test, seed) -> test
+    predictions; called once per fold of the same LeaveOneGroupOut split, so folds,
+    seeds, metrics, CI and prediction files are identical to every other feature set.
   - per-window predictions written to reports/predictions/<tag>.csv
     (row, subject, y_true, pred_13, pred_29, pred_47); src/degenerate_subjects.py
     --predictions reads these files.
@@ -71,6 +75,16 @@ def loso_pca(F, y, groups, seed, n_components):
     return pred, per_subject
 
 
+def loso_custom(F, y, groups, seed, fit_predict):
+    """Same folds as baseline_bandpower.loso, model supplied by fit_predict."""
+    pred = np.empty_like(y)
+    per_subject = {}
+    for tr, te in LeaveOneGroupOut().split(F, y, groups):
+        pred[te] = fit_predict(F[tr], y[tr], F[te], seed)
+        per_subject[groups[te][0]] = (pred[te] == y[te]).mean()
+    return pred, per_subject
+
+
 def bootstrap_ci(y, pred, groups, seed=13, n=N_BOOT):
     rng = np.random.default_rng(seed)
     subs = np.unique(groups)
@@ -84,12 +98,17 @@ def bootstrap_ci(y, pred, groups, seed=13, n=N_BOOT):
     return np.percentile(vals, [2.5, 97.5])
 
 
-def evaluate(F, y, groups, class_names, title, tag, verbose=True, pca=None):
+def evaluate(F, y, groups, class_names, title, tag, verbose=True, pca=None, fit_predict=None):
     """LOSO over SEEDS on feature matrix F; prints a report, writes predictions, returns a summary.
     pca: optional component count for the in-fold PCA sensitivity check."""
     preds, bal, mf1 = {}, [], []
     for seed in SEEDS:
-        pred, _ = loso(F, y, groups, seed) if pca is None else loso_pca(F, y, groups, seed, pca)
+        if fit_predict is not None:
+            pred, _ = loso_custom(F, y, groups, seed, fit_predict)
+        elif pca is not None:
+            pred, _ = loso_pca(F, y, groups, seed, pca)
+        else:
+            pred, _ = loso(F, y, groups, seed)
         preds[seed] = pred
         bal.append(balanced_accuracy_score(y, pred))
         mf1.append(f1_score(y, pred, average="macro"))

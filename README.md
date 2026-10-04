@@ -1200,6 +1200,26 @@ Macro-F1 (512 / 6 / 16 / 32):
    single-channel representation, not an artefact of 512 features on a few hundred
    windows, with a modest dimensionality component on the binary tasks.
 
+## EEGNet from scratch (declared sensitivity check)
+
+**Declared before the run (2026-10-04); hyperparameters fixed and not tuned.**
+`src/eegnet_probe.py` trains braindecode `EEGNet` from random initialisation inside
+each LOSO fold. It goes through the same `src/evaluation.py` path as band power and
+REVE: the same folds on `subject`, seeds 13/29/47, metrics, subject-bootstrap CI, and
+per-window predictions (`reports/predictions/eegnet_calibration_<condition>.csv`).
+
+| Setting | Value |
+|---|---|
+| Input | The scored window sets (496 EEGMAT, 440 SAM 40), Fp1 (1, 5000) at 200 Hz, calibration-mode normalised exactly as for REVE (z-scored with the subject's calibration-window statistics, clipped at 15 SD) |
+| Model | `EEGNet` defaults: F1 = 8, D = 2, kernel length 64, dropout 0.25; about 6.1k parameters; no pretrained weights |
+| Optimiser | Adam, lr 1e-3, weight decay 0, batch 32 |
+| Epochs | **30, fixed.** The budget was set by CPU time (0.9 s per epoch, 456 trainings), not by any result. |
+| Loss | Cross-entropy with class weights from the training fold (the same formula as `class_weight="balanced"`) |
+| Stopping | None: the final-epoch model predicts the held-out subject. There is no validation split, and the test subject is never used for training decisions. |
+| Determinism | `torch.manual_seed(seed)` per fold, deterministic algorithms, CPU only |
+
+Results: *pending (run in progress).*
+
 ## Own data: pilot recordings
 
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on

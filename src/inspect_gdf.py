@@ -46,6 +46,22 @@ def near_flat_segments(x, fs, block_s=0.25, max_std=2.0):
     return segs
 
 
+def held_mask(x):
+    """True where a sample equals the previous one. Real EEG at these rates almost never
+    repeats exactly, so a held sample marks a reading the device did not deliver, filled
+    by the acquisition software repeating the last value."""
+    return np.diff(x) == 0
+
+
+def held_profile(x, fs, block_s=10.0):
+    """(overall held fraction, [(start_s, end_s, fraction) per block_s segment])."""
+    held = held_mask(x)
+    blk = int(fs * block_s)
+    segs = [(i / fs, min(i + blk, len(held)) / fs, float(held[i:i + blk].mean()))
+            for i in range(0, len(held), blk)]
+    return float(held.mean()), segs
+
+
 def style(ax):
     ax.set_facecolor(SURFACE)
     ax.grid(color=GRID, lw=0.8, zorder=0)
@@ -107,12 +123,10 @@ def main():
     # Held samples: value identical to the previous one. Real EEG at this rate almost
     # never repeats exactly; a high fraction means readings the device did not deliver,
     # filled by repeating the last value. This is the in-signal measure of lost samples.
-    held = np.diff(x) == 0
-    blk = int(fs * 10)
-    per_blk = [held[i:i + blk].mean() for i in range(0, len(held), blk)]
-    worst = int(np.argmax(per_blk))
-    print(f"  Held samples        : {held.mean():.1%} overall -> ~{(1 - held.mean()) * fs:.0f} Hz"
-          f" effective; worst 10 s block {worst * 10}-{worst * 10 + 10} s at {per_blk[worst]:.1%}")
+    overall, per_blk = held_profile(x, fs)
+    worst = int(np.argmax([f for _, _, f in per_blk]))
+    print(f"  Held samples        : {overall:.1%} overall -> ~{(1 - overall) * fs:.0f} Hz"
+          f" effective; worst 10 s block {worst * 10}-{worst * 10 + 10} s at {per_blk[worst][2]:.1%}")
     print(f"  Near-flat holds     : {len(flat)} totalling {sum(b - a for a, b, _ in flat):.2f} s"
           + ("  <- signal hold / lost contact" if flat else ""))
     for a, b, lvl in flat:

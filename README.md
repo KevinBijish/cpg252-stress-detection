@@ -1288,6 +1288,45 @@ below the mean:
 
 ## Own data: pilot recordings
 
+### Loader: `src/load_gdf.py` (held-sample gate)
+
+`src/load_gdf.py` converts OpenViBE/NeuroSky GDF recordings into the frozen interface:
+Fp1 at 200 Hz in 25 s windows with a 12.5 s step, `(n, 5000)`, with `subject` as the
+grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
+
+- **Gate first.** Before any filtering, windowing or resampling, the held-sample
+  fraction is measured with `inspect_gdf.held_profile`, the same detection
+  `inspect_gdf.py` reports. It is measured for the whole recording and per 10 s segment.
+  - **Overall held > 6% → the file is refused.** `GDFQualityError` is raised with the
+    measured fraction, and the process exits non-zero.
+  - **No partial data** is returned or written, and if any file in a batch fails,
+    nothing is written for the batch.
+  - **The refusal is still recorded.** The quality report and the manifest row (held
+    fraction and gate result in `meta`) are written before raising.
+- **Only for a file that passes:**
+  - **Gaps:** gaps are the near-flat holds from `inspect_gdf.near_flat_segments`.
+  - **Filtering:** each hold-free stretch is high-passed separately at 512 Hz.
+  - **Windowing:** windows must lie wholly inside one hold-free stretch, and each kept
+    window is resampled 512 → 200 Hz on its own.
+  - **Nothing is filled, and nothing is joined across a hold:** no joining exception has
+    been measured for GDF data (rule 6).
+- **Quality report:** `reports/gdf_quality/<file>.json` holds the overall and per-segment
+  held fractions, effective sample rate, duration, window count and pass/fail.
+- **Acceptance test:** `python tests/test_load_gdf.py`.
+  - **Rejection:** the pilot `test01.gdf` is refused with "held-sample fraction 41.4%
+    (0.4137) exceeds the 6% threshold; effective rate ~300 Hz of 512".
+  - **Pass path:** windowing is exercised on the real first 60 s of the same file (3.4%
+    held → 3 windows), not on synthetic data.
+- **Open before participant data is used:**
+  - **Labels:** the GDF files carry no ratings. Windows are written with
+    `y_binary = y_three = -1` and `labelled = False`. The rating-file format and the
+    0–10 → class mapping are undecided; unlabelled windows must not be evaluated.
+  - **Cuff-inflation exclusion** (CLAUDE.md): there are no inflation timestamps yet, so
+    none is applied (`cuff_exclusion_applied: false` in the report).
+  - **Units:** values span ±2048 although the header says µV (see the pilot findings
+    below).
+- **`test02.gdf`** is in `data/raw/own/` but has not been inspected, gated or hashed yet.
+
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on
 > 2026-09-27. The first recording (v1 below) no longer exists on disk, and its findings
 > can no longer be reproduced; its SHA-256 survives only in git history. **New

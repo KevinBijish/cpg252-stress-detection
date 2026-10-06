@@ -1369,6 +1369,14 @@ SHA-256 `86cab57b…542e` (see [manifest.csv](manifest.csv)). The intended proto
 > segments. MNE's scaling stores +2047 as 2046.9999999999998, so `src/alpha_test.py`'s
 > `>= 2047` test missed every one. `inspect_gdf.rail_mask` matches both rails to within
 > 1e-6 and gives the counts above. The −2048 counts were already correct.
+>
+> **Fixed in `src/alpha_test.py` (2026-10-07).** It now imports `rail_mask` from
+> `inspect_gdf`, so the two scripts share one rail definition. A rerun on test01 changes
+> only the +2047 column (0 → 40 open, 0 → 47 closed). Every band-power figure, ratio
+> and the plot are identical, because the clip counts never fed into the spectra. No
+> finding below changes. The open segment's 59 rail samples fall at 3.85–4.29 s, which
+> is the "clipping burst in the first 5 s" in finding 2. The closed segment's 51 fall at
+> 63.01–63.27 s, inside the 60–68 s movement already named there.
 
 A held sample is one identical to the previous sample. Real 512 Hz EEG almost never
 repeats a value exactly, so held samples mark readings the device did not deliver,

@@ -20,10 +20,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+from inspect_gdf import RAIL_HI, RAIL_LO, rail_mask   # one rail definition, with float tolerance
+
 ROOT    = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPORTS = os.path.join(ROOT, "reports")
 BANDS   = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 13), "beta": (13, 30)}
-RAIL_LO, RAIL_HI = -2048, 2047          # 12-bit signed range seen in these recordings
 
 # Chart ink (light surface) and two categorical slots
 SURFACE, INK, MUTED, GRID = "#fcfcfb", "#0b0b0b", "#898781", "#e1e0d9"
@@ -51,13 +52,14 @@ def main():
     segs = {"open": x[:k], "closed": x[k:]}
 
     print(f"{args.path}: {len(x) / fs:.1f} s at {fs:g} Hz, split at {args.split:g} s")
-    print(f"\n{'Segment':<8}{'Span (s)':>16}{'Clipped -2048':>15}{'Clipped +2047':>15}"
+    print(f"\n{'Segment':<8}{'Span (s)':>16}{f'Clipped {RAIL_LO}':>15}{f'Clipped +{RAIL_HI}':>15}"
           f"{'Held samples':>14}{'Effective Hz':>14}")
     spans = {"open": (0, args.split), "closed": (args.split, len(x) / fs)}
     for s, v in segs.items():
         held = np.mean(np.diff(v) == 0)
-        print(f"{s:<8}{spans[s][0]:>7.1f} - {spans[s][1]:>6.1f}{int(np.sum(v <= RAIL_LO)):>15}"
-              f"{int(np.sum(v >= RAIL_HI)):>15}{held:>13.1%}{(1 - held) * fs:>14.0f}")
+        lo, hi = rail_mask(v)       # not v >= 2047: MNE reads +2047 back as 2046.9999999999998
+        print(f"{s:<8}{spans[s][0]:>7.1f} - {spans[s][1]:>6.1f}{int(lo.sum()):>15}"
+              f"{int(hi.sum()):>15}{held:>13.1%}{(1 - held) * fs:>14.0f}")
 
     spectra = {}
     for avg in ("mean", "median"):

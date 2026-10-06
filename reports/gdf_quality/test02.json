@@ -9,42 +9,57 @@
   "held_threshold": 0.06,
   "passed": false,
   "effective_sample_rate_hz": 336.2,
+  "rail_values": [
+    -2048,
+    2047
+  ],
+  "rail_fraction_overall": 0.04529212637913741,
+  "rail_low_count": 745,
+  "rail_high_count": 700,
+  "rail_gated": false,
   "segment_s": 10.0,
   "segments": [
     {
       "start_s": 0.0,
       "end_s": 10.0,
-      "held_fraction": 0.192969
+      "held_fraction": 0.192969,
+      "rail_fraction": 0.023047
     },
     {
       "start_s": 10.0,
       "end_s": 20.0,
-      "held_fraction": 0.279102
+      "held_fraction": 0.279102,
+      "rail_fraction": 0.033984
     },
     {
       "start_s": 20.0,
       "end_s": 30.0,
-      "held_fraction": 0.31582
+      "held_fraction": 0.31582,
+      "rail_fraction": 0.103125
     },
     {
       "start_s": 30.0,
       "end_s": 40.0,
-      "held_fraction": 0.051367
+      "held_fraction": 0.051367,
+      "rail_fraction": 0.0125
     },
     {
       "start_s": 40.0,
       "end_s": 50.0,
-      "held_fraction": 0.463672
+      "held_fraction": 0.463672,
+      "rail_fraction": 0.073828
     },
     {
       "start_s": 50.0,
       "end_s": 60.0,
-      "held_fraction": 0.679688
+      "held_fraction": 0.679688,
+      "rail_fraction": 0.035742
     },
     {
       "start_s": 60.0,
       "end_s": 62.311,
-      "held_fraction": 0.677937
+      "held_fraction": 0.677937,
+      "rail_fraction": 0.0
     }
   ],
   "holds": null,

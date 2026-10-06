@@ -1312,6 +1312,13 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
     been measured for GDF data (rule 6).
 - **Quality report:** `reports/gdf_quality/<file>.json` holds the overall and per-segment
   held fractions, effective sample rate, duration, window count and pass/fail.
+- **Rail saturation is reported, not gated.** The report also gives the fraction of
+  samples at exactly −2048 or 2047, overall and per 10 s segment, with counts at each rail
+  (`inspect_gdf.rail_profile`; `"rail_gated": false`). No clipping threshold has been
+  fixed, and one would have to be fixed in advance before it could gate anything. The
+  held-sample gate and its 6% threshold are unchanged.
+  - **Matching uses a 1e-6 tolerance:** +2047 comes out of MNE as 2046.9999999999998, so
+    an exact comparison would miss it.
 - **Acceptance test:** `python tests/test_load_gdf.py`.
   - **Rejection:** the pilot `test01.gdf` is refused with "held-sample fraction 41.4%
     (0.4137) exceeds the 6% threshold; effective rate ~300 Hz of 512".
@@ -1325,7 +1332,14 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
     none is applied (`cuff_exclusion_applied: false` in the report).
   - **Units:** values span ±2048 although the header says µV (see the pilot findings
     below).
-- **`test02.gdf`** is in `data/raw/own/` but has not been inspected, gated or hashed yet.
+- **`test02.gdf`** (62.3 s, recorded about 7 minutes after `test01` v2 finished) is
+  **refused**: 34.3% held overall, ~336 Hz effective. Held fraction per 10 s segment is
+  19.3, 27.9, 31.6, **5.1**, 46.4, 68.0 and 67.8% (the last segment is 2 s). It is bad
+  from the start and mostly worsens, with one clean 30–40 s stretch, rather than
+  test01's steady decline.
+  - **Rail saturation is 4.53%** (745 samples at −2048, 700 at 2047), against 0.16% for
+    test01 (23 and 87). The worst segment is 20–30 s at 10.3%.
+  - Report: [reports/gdf_quality/test02.json](reports/gdf_quality/test02.json).
 
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on
 > 2026-09-27. The first recording (v1 below) no longer exists on disk, and its findings
@@ -1348,15 +1362,20 @@ SHA-256 `86cab57b…542e` (see [manifest.csv](manifest.csv)). The intended proto
 
 | Segment | Span | Clipped at −2048 | Clipped at +2047 | Held samples | Effective rate |
 |---|---|---:|---:|---:|---:|
-| Eyes open | 0–60 s | 19 | 0 | 3.4% | ~494 Hz |
-| Eyes closed | 60–135.9 s | 4 | 0 | **71.4%** | **~147 Hz** |
+| Eyes open | 0–60 s | 19 | 40 | 3.4% | ~494 Hz |
+| Eyes closed | 60–135.9 s | 4 | 47 | **71.4%** | **~147 Hz** |
+
+> **Correction (2026-10-07).** This table first listed 0 samples at +2047 in both
+> segments. MNE's scaling stores +2047 as 2046.9999999999998, so `src/alpha_test.py`'s
+> `>= 2047` test missed every one. `inspect_gdf.rail_mask` matches both rails to within
+> 1e-6 and gives the counts above. The −2048 counts were already correct.
 
 A held sample is one identical to the previous sample. Real 512 Hz EEG almost never
 repeats a value exactly, so held samples mark readings the device did not deliver,
 filled by the acquisition software repeating the last value. The held fraction is 2–6%
 in every 10 s block before 60 s. It jumps to 34% in the 60–70 s block and rises steadily
-to **93% by 120–140 s**, where fewer than 1 in 10 samples is real. The 19 clipped
-samples in the open segment all fall in the first 5 s.
+to **93% by 120–140 s**, where fewer than 1 in 10 samples is real. All 59 clipped
+samples in the open segment fall in the first 5 s.
 
 **Band power, closed / open** (Welch, 2 s segments; "relative" = band mean ÷ 1–45 Hz
 mean)

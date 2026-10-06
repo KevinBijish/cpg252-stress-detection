@@ -190,6 +190,9 @@ commands for every dataset, including the Nirabi subject list, are in the README
   `inspect_gdf.held_profile`) refuses any recording with more than 6% held samples by
   raising; never bypass it, lower it after seeing data, or fill gaps. Labels and
   cuff-inflation exclusion are not implemented yet (windows are written with y = -1).
+  Rail saturation (`inspect_gdf.rail_profile`, samples at -2048/2047) is in the quality
+  report but is **not gated on**; no clipping threshold has been fixed. Match rails with
+  `rail_mask` (1e-6 tolerance), never `==`/`>=`: +2047 reads back as 2046.9999999999998.
 - **`src/manifest.py`** upserts rows keyed by repo-relative path, so re-hashing one
   dataset never drops another's rows. Loaders that hash call `manifest.update`.
 - **`src/measure_join_distortion.py` is pinned to 30 s windows** so it reproduces the

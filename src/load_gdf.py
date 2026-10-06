@@ -36,6 +36,10 @@ Not yet handled; must be decided before participant data is used for results:
   - units: values span the 12-bit range +/-2048 although the header says uV (README,
     pilot section); passed through unchanged.
 
+Rail saturation (samples at exactly -2048 or 2047, inspect_gdf.rail_profile) is measured
+overall and per segment and written to the quality report, but it is NOT gated on: a
+clipping threshold would have to be fixed in advance before it could gate anything.
+
 Writes reports/gdf_quality/<file stem>.json per recording and hashes each input GDF into
 manifest.csv (dataset "own") with its held fraction and gate result in the meta column.
 
@@ -48,7 +52,7 @@ import mne
 from scipy.signal import resample_poly
 
 import manifest
-from inspect_gdf import held_profile, near_flat_segments
+from inspect_gdf import RAIL_HI, RAIL_LO, held_profile, near_flat_segments, rail_profile
 from preprocess import highpass, win_samples
 
 ROOT           = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -116,7 +120,8 @@ def load_recording(path, subject, phase):
     x = read_fp1(path)
     fs = NATIVE_FS
     overall, segments = held_profile(x, fs, SEGMENT_S)
-    passed = overall <= HELD_THRESHOLD
+    passed = overall <= HELD_THRESHOLD                  # the gate: held samples only
+    rail, rail_lo, rail_hi, rail_segs = rail_profile(x, fs, SEGMENT_S)   # reported, not gated
     report = {
         "file": os.path.relpath(path, ROOT).replace(os.sep, "/"),
         "subject": subject, "phase": phase,
@@ -124,18 +129,23 @@ def load_recording(path, subject, phase):
         "held_fraction_overall": overall,
         "held_threshold": HELD_THRESHOLD, "passed": passed,
         "effective_sample_rate_hz": round((1 - overall) * fs, 1),
+        "rail_values": [RAIL_LO, RAIL_HI],
+        "rail_fraction_overall": rail, "rail_low_count": rail_lo, "rail_high_count": rail_hi,
+        "rail_gated": False,
         "segment_s": SEGMENT_S,
-        "segments": [{"start_s": round(a, 3), "end_s": round(b, 3), "held_fraction": round(f, 6)}
-                     for a, b, f in segments],
+        "segments": [{"start_s": round(a, 3), "end_s": round(b, 3), "held_fraction": round(f, 6),
+                      "rail_fraction": round(r, 6)}
+                     for (a, b, f), (_, _, r) in zip(segments, rail_segs, strict=True)],
         "holds": None, "window_count": 0, "windows_dropped_for_holds": None,
         "cuff_exclusion_applied": False,
     }
     worst = max(segments, key=lambda s: s[2])
     print(f"{report['file']}: held {overall:.1%} overall (threshold {HELD_THRESHOLD:.0%}), "
           f"~{report['effective_sample_rate_hz']:.0f} Hz effective; worst 10 s segment "
-          f"{worst[0]:.0f}-{worst[1]:.0f} s at {worst[2]:.1%}")
-    for a, b, f in segments:
-        print(f"    {a:6.0f}-{b:6.0f} s  held {f:6.1%}")
+          f"{worst[0]:.0f}-{worst[1]:.0f} s at {worst[2]:.1%}; rail saturation {rail:.2%} "
+          f"({rail_lo} at {RAIL_LO}, {rail_hi} at {RAIL_HI}; reported, not gated)")
+    for (a, b, f), (_, _, r) in zip(segments, rail_segs):
+        print(f"    {a:6.0f}-{b:6.0f} s  held {f:6.1%}  rail {r:6.2%}")
     if not passed:
         out = _report(path, report)
         raise GDFQualityError(

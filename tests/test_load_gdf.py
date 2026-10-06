@@ -38,6 +38,9 @@ def test_pilot_is_refused_with_measured_fraction():
     assert report["passed"] is False and report["window_count"] == 0
     assert abs(report["held_fraction_overall"] - EXPECTED_HELD) < 0.001
     assert len(report["segments"]) >= 13                 # per-segment figures present
+    assert report["rail_gated"] is False and "rail" not in msg   # rail is reported, never gated
+    assert 0 < report["rail_fraction_overall"] < 0.01
+    assert all("rail_fraction" in s for s in report["segments"])
     print("PASS refusal:", msg)
 
 

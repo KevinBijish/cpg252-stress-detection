@@ -62,6 +62,31 @@ def held_profile(x, fs, block_s=10.0):
     return float(held.mean()), segs
 
 
+# Rail saturation: the 12-bit limits seen in these recordings. Reported only, never gated
+# on; a clipping threshold would have to be fixed in advance before it could gate anything.
+RAIL_LO, RAIL_HI = -2048, 2047
+RAIL_TOL = 1e-6           # MNE's scaling leaves +2047 at 2046.9999999999998, so == and >= miss it
+
+
+def rail_mask(x):
+    """(at -2048, at 2047) boolean masks, matched to within RAIL_TOL."""
+    return np.abs(x - RAIL_LO) <= RAIL_TOL, np.abs(x - RAIL_HI) <= RAIL_TOL
+
+
+def rail_profile(x, fs, block_s=10.0):
+    """(overall rail fraction, count at -2048, count at 2047,
+    [(start_s, end_s, fraction) per block_s segment])."""
+    lo, hi = rail_mask(x)
+    rail = lo | hi
+    blk = int(fs * block_s)
+    # same block starts as held_profile (which runs over len(x) - 1 diffs), so the segment
+    # lists line up one to one; the last block also takes the final sample
+    starts = list(range(0, len(rail) - 1, blk))
+    segs = [(i / fs, min(i + blk, len(rail) - 1) / fs,
+             float(rail[i:len(rail) if i == starts[-1] else i + blk].mean())) for i in starts]
+    return float(rail.mean()), int(lo.sum()), int(hi.sum()), segs
+
+
 def style(ax):
     ax.set_facecolor(SURFACE)
     ax.grid(color=GRID, lw=0.8, zorder=0)
@@ -127,6 +152,14 @@ def main():
     worst = int(np.argmax([f for _, _, f in per_blk]))
     print(f"  Held samples        : {overall:.1%} overall -> ~{(1 - overall) * fs:.0f} Hz"
           f" effective; worst 10 s block {worst * 10}-{worst * 10 + 10} s at {per_blk[worst][2]:.1%}")
+    r_all, r_lo, r_hi, r_blk = rail_profile(x, fs)
+    r_worst = int(np.argmax([f for _, _, f in r_blk]))
+    print(f"  Rail saturation     : {r_all:.2%} overall ({r_lo} at {RAIL_LO}, {r_hi} at {RAIL_HI});"
+          f" worst 10 s block {r_worst * 10}-{r_worst * 10 + 10} s at {r_blk[r_worst][2]:.2%}"
+          "  (reported only, not gated)")
+    print("  Per 10 s block      : held / rail")
+    for (a, b, h), (_, _, r) in zip(per_blk, r_blk):
+        print(f"    {a:6.0f}-{b:6.0f} s  held {h:6.1%}  rail {r:6.2%}")
     print(f"  Near-flat holds     : {len(flat)} totalling {sum(b - a for a, b, _ in flat):.2f} s"
           + ("  <- signal hold / lost contact" if flat else ""))
     for a, b, lvl in flat:

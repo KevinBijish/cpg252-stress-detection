@@ -1286,6 +1286,73 @@ below the mean:
    stays a declared sensitivity check, and the primary comparison stands.
 5. **No hypothesis tests were added;** the comparisons are descriptive with intervals.
 
+## Blood pressure branch: pre-registration (frozen 2026-10-07)
+
+This specification was fixed before any blood pressure data was collected. It
+supersedes all earlier versions, including the six-covariate design in earlier commits
+of CLAUDE.md (`d_systolic, d_diastolic, d_map, d_pulse_pressure, reading_age_s,
+bp_missing`, as percentage change). No BP analysis has been run. It applies only to our
+own recordings, because none of the public datasets has blood pressure.
+
+**Representation.** BP is not a learned branch. It is participant-normalised covariates
+fused at the decision level.
+
+**Features**
+- **Used:** `d_map`, `d_pp` and `d_pulse`, in absolute units (mmHg, bpm), relative to
+  the participant's baseline = mean(BL1, BL2).
+- **Percentage change** is a declared sensitivity check only.
+- **`d_systolic` and `d_diastolic` are excluded** as linearly redundant with
+  `d_map`/`d_pp`.
+- **`reading_age_s`, `bp_missing`, protocol timing and phase are excluded** from the
+  model features. They correlate with condition by protocol design and would leak the
+  label.
+
+**Window-to-reading mapping**
+- Each window takes the nearest reading within the same phase, never across a phase
+  boundary.
+- Windows within ±10 s of any cuff inflation are excluded. This is the same rule as the
+  existing cuff-inflation exclusion.
+
+**Fusion**
+- Single-alpha log-linear: p_fused ∝ p_EEG^(1−α) · p_BP^α.
+- α is selected by inner LOSO within each training fold, on the grid 0 to 1 in steps of
+  0.05, fixed in advance.
+- The per-fold α distribution is reported.
+
+**Models, under identical LOSO folds**
+
+| Model | Input |
+|---|---|
+| A | EEG only (band-power logistic regression) |
+| B | BP + cuff pulse |
+| C | Fused (A and B, as above) |
+
+- **The reported contribution is C − A,** scored on the intersection of windows all
+  three models can score.
+- **Model B is reported at reading level** (one observation per reading) as the primary
+  BP result.
+- **Window-level B is machinery for the fusion only.** It is flagged as replicated:
+  roughly 4 distinct feature vectors per subject.
+- **Sessions with no usable baseline** are excluded from B and C, kept in A, and counted.
+
+**Pre-registered expectation:** BP improves binary task-versus-rest and does **not**
+improve three-class self-reported stress. Either outcome is reported as found.
+
+**Not yet specified.** These must be fixed and recorded here before any BP data is
+analysed:
+1. The inner-LOSO metric used to select α (for example macro-F1, balanced accuracy or
+   log loss), and the tie-break between equal-scoring α values.
+2. Model B's classifier and its fitting (presumably the same scaler plus
+   class-balanced logistic regression as A, but not stated).
+3. The label given to each reading for reading-level B, given that ratings arrive every
+   75 s.
+4. What counts as a usable baseline: both BL1 and BL2, or either one.
+5. How the BL1/BL2 readings, and any EEG windows that overlap them, are kept out of
+   scoring.
+
+The own-data labels (rating format, 0–10 → class mapping) and cuff-inflation timestamps
+are also still missing. See the loader notes below.
+
 ## Own data: pilot recordings
 
 ### Loader: `src/load_gdf.py` (held-sample gate)

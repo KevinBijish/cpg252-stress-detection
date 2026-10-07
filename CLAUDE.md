@@ -111,16 +111,46 @@ second format.
   `src/inspect_gdf.py`. Never reuse a recording filename: `test01.gdf` was overwritten
   once and its first version is lost.
 
-## Blood pressure representation
-BP is NOT a learned branch — roughly five readings per session cannot support one.
-It is six participant-normalised covariates concatenated at the decision level:
-`d_systolic, d_diastolic, d_map, d_pulse_pressure, reading_age_s, bp_missing`.
-All deltas are percentage change from that participant's own baseline reading.
+## Blood pressure branch (frozen 2026-10-07; supersedes all earlier versions)
+BP is NOT a learned branch. It is participant-normalised covariates fused at the
+decision level. Do not change any item below after BP data has been seen.
+- **Features:** `d_map, d_pp, d_pulse`, in absolute units (mmHg, bpm), relative to that
+  participant's baseline = mean(BL1, BL2). Percentage change is a declared sensitivity
+  check only.
+  - **Excluded:** `d_systolic` and `d_diastolic`, which are linearly redundant with
+    `d_map`/`d_pp`.
+  - **Also excluded from model features:** `reading_age_s`, `bp_missing`, protocol timing
+    and phase. They correlate with condition by protocol design and would leak the label.
+- **Window-to-reading mapping:** the nearest reading within the same phase, never across
+  a phase boundary. Windows within ±10 s of any cuff inflation are excluded (see below).
+- **Fusion:** single-alpha log-linear, p_fused ∝ p_EEG^(1−α) · p_BP^α.
+  - α is selected by inner LOSO within each training fold, on the grid 0 to 1 in steps
+    of 0.05, fixed in advance.
+  - The per-fold α distribution is reported.
+- **Models, under identical LOSO folds:**
+  - A = EEG only (band-power logistic regression)
+  - B = BP + cuff pulse
+  - C = fused
+  - C − A is the reported contribution, scored on the intersection of windows all three
+    models can score.
+- **Model B is reported at reading level** (one observation per reading) as the primary
+  BP result. Window-level B is machinery for the fusion only, and is flagged as
+  replicated: roughly 4 distinct feature vectors per subject.
+- **Sessions with no usable baseline** are excluded from B and C, kept in A, and counted.
+- **Pre-registered expectation:** BP improves binary task-versus-rest and does not
+  improve three-class self-reported stress.
+- **Not yet specified (fix before any BP data is analysed, and record in the README):**
+  - the inner-LOSO metric used to pick α, and the tie-break;
+  - B's classifier;
+  - the label assigned to each reading for reading-level B;
+  - what counts as a "usable" baseline (e.g. whether one of BL1/BL2 is enough);
+  - how BL1 and BL2 are kept out of scoring.
 
 ## EEG windows overlapping cuff inflation
 Cuff inflation causes EMG contamination at FP1. Exclude every window overlapping
 `inflation_start` to `inflation_end` plus a 10 s margin either side. Log and
-report how many windows this removes.
+report how many windows this removes. This is the same rule as the BP spec's "±10 s of
+any cuff inflation", and it applies to model A as well, so A, B and C share windows.
 
 ## Repo layout
 ```

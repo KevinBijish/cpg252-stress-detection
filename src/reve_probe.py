@@ -21,7 +21,8 @@ the four primary conditions. It tests whether REVE's deficit is a dimensionality
 no component count is ever a headline.
 
 The summary's "role" column: primary (calibration + pooled), sensitivity, sensitivity
-(post hoc) for PCA, non-reportable for recording mode.
+(post hoc) for PCA, non-reportable for recording mode, "secondary (Nirabi)" for every
+reportable Nirabi row (Nirabi is never primary).
 
 Run from the repo root:  python src/reve_probe.py [--pooling pooled flat] [--modes ...]
                          python src/reve_probe.py --pca 6 16 32
@@ -51,9 +52,11 @@ def load_checked(path):
     return dict(np.load(path)), meta
 
 
-def role(features, normalisation):
+def role(features, normalisation, condition=""):
     if normalisation == "recording":
         return "non-reportable"
+    if condition.startswith("nirabi"):
+        return "secondary (Nirabi)"           # never primary (CLAUDE.md)
     if "_pca" in features:
         return "sensitivity (post hoc)"
     if features == "reve_pooled" and normalisation == "calibration":
@@ -112,7 +115,8 @@ def main():
         key = ["features", "normalisation", "condition"]
         old = old[~old.set_index(key).index.isin(new.set_index(key).index)]
     allr = pd.concat([old, new], ignore_index=True)
-    allr["role"] = [role(f, n) for f, n in zip(allr["features"], allr["normalisation"])]
+    allr["role"] = [role(f, n, c) for f, n, c in
+                    zip(allr["features"], allr["normalisation"], allr["condition"])]
     allr.to_csv(out, index=False, float_format="%.4f")
     print(f"\nSummary -> {os.path.relpath(out, ROOT)}")
 

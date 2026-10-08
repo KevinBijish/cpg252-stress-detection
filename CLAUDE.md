@@ -115,7 +115,11 @@ second format.
   the first 25 s of the baseline recording. Only S5, S10, S13 and S15 kept that window
   (the others lost it to gaps), so every calibration-mode Nirabi analysis is on those
   4 subjects (110 windows), while window-mode and un-normalised analyses use all 8
-  (220 scored windows).
+  (220 scored windows). Redefining the stretch as the first gap-free baseline window was
+  considered and rejected: the rule is fixed by protocol. Nirabi results never go in the
+  primary results table. Its baseline-vs-task contrast is first recording vs all later
+  recordings (electrode drift is an unexcluded explanation), so task-versus-rest
+  reproduces across EEGMAT and SAM 40 only.
 - **Mendeley NeuroSky** (gy4sbnn389) — **unusable**: a short row every ~3 s leaves
   2 gap-free windows in 45 subjects, and joining failed rule 6. Loader kept for the
   record; do not report results from it.
@@ -267,8 +271,10 @@ commands for every dataset, including the Nirabi subject list, are in the README
   rate, on continuous data only (never across a gap), and resamples to 200 Hz.
   SAM 40 and Nirabi window first, remove the window mean, then `resample_poly`
   (Nirabi with `padtype="line"`). EEGMAT resamples the whole recording with MNE's FFT
-  resampler, then windows, with no mean removal. These differences are recorded in the
-  README and deliberately left unchanged. Change window length here, never in a loader.
+  resampler, then windows, with no mean removal. This is a **known issue** (README,
+  "Known issues and limitations"), deliberately left unchanged because the outputs are
+  committed and reproducible; do not "fix" a loader without rerunning and re-reporting
+  every affected result. Change window length here, never in a loader.
 - **Loaders add arrays beyond the contract**, and the baseline depends on them: `phase`
   (1 = rest recording, 2 = task) in every npz, plus `trial` in SAM 40. Baseline
   normalisation uses `phase`, `t_start` and, if present, `trial` to find each subject's

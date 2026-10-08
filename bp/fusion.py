@@ -3,37 +3,60 @@ Decision-level fusion and LOSO evaluation for CPG 252.
 
 Three models under identical folds and identical windows:
 
-  A  EEG only           - per-window class posteriors from the existing EEG model
-  B  BP only            - multinomial logistic regression on the BP covariates
-  C  fused              - logistic meta-learner over [A posteriors | B posteriors]
+  A  EEG only   - band-power logistic regression, REFIT inside every training fold
+                  through a fitting function (`EEGFitPredict`)
+  B  BP only    - multinomial logistic regression on the BP covariates
+  C  fused      - single-weight log-linear pool of A and B:
 
-The ablation of record is C - A, reported per subject with a paired bootstrap CI
-and a minimum detectable effect, not as a single headline number.
+                      p_C  proportional to  p_A ** alpha * p_B ** (1 - alpha)
 
-Two traps this module is built to avoid:
+                  ALPHA IS THE WEIGHT ON EEG. alpha = 1 is EEG only (C == A), alpha = 0
+                  is BP only. Reported as `alpha_eeg`. Grid 0, 0.1, ..., 1.
 
-1. Meta-learner leakage. If C's meta-learner is trained on A's and B's in-sample
-   posteriors it will be optimistically biased. Posteriors used to fit the meta-
-   learner come from an INNER leave-one-subject-out loop over the training
-   subjects only.
-2. Pseudo-replication. Windows overlap 50% and many share one cuff reading, so
-   the number of rows wildly overstates the information. Per-subject scores are
-   the unit of analysis; `effective_n` reports the reading count alongside.
+The ablation of record is C - A, per subject, with a subject bootstrap CI and a minimum
+detectable effect. Pass `covariates.observed_only(...)` as the window table so A, B and
+C are scored on the same windows (the intersection all three can score).
+
+Model B's primary result is READING level (`loso_reading_level`): one observation per
+cuff reading. Window-level B (inside `loso_compare`) is fusion machinery only and is
+replicated: many overlapping windows share one reading.
+
+Leakage rules this module enforces:
+
+1. alpha is chosen from INNER leave-one-subject-out posteriors of BOTH branches over the
+   training subjects only. Model A is refit for every inner fold, so no posterior used
+   to choose alpha comes from a model that saw the held-out subject. (Precomputed
+   out-of-fold A posteriors cannot be used for this: the A model that produced training
+   subject j's posterior was trained on every other subject, including the held-out
+   one.) Every call to the EEG fitting function is checked for this.
+2. Per-subject scores are the unit of analysis (pseudo-replication); `n_bp_observed`
+   and reading counts are reported alongside.
+
+Numbers that may be reported go through `paired_bootstrap_ci` /
+`minimum_detectable_effect`, which call `covariates.assert_real` first.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import balanced_accuracy_score
+from sklearn.metrics import balanced_accuracy_score, f1_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-EEGPosteriorFn = Callable[[pd.DataFrame, pd.DataFrame], np.ndarray]
+from .covariates import assert_real
+
+# fit_predict(train_idx, test_idx) -> (proba, classes): fit model A on the window-table
+# rows train_idx (integer positions) and return class probabilities for test_idx, with
+# the classes the fitted model knows, in column order.
+EEGFitPredict = Callable[[np.ndarray, np.ndarray], tuple]
+
+ALPHA_GRID = tuple(np.round(np.arange(0.0, 1.01, 0.1), 2))
+BOOT_SEED = 13          # matches src/evaluation.py
+N_BOOT = 2000
 
 
 def bp_model(C: float = 1.0) -> Pipeline:
@@ -42,38 +65,9 @@ def bp_model(C: float = 1.0) -> Pipeline:
     return Pipeline(
         [
             ("scale", StandardScaler()),
-            (
-                "lr",
-                LogisticRegression(
-                    C=C,
-                    max_iter=2000,
-                    class_weight="balanced",
-                ),
-            ),
+            ("lr", LogisticRegression(C=C, max_iter=2000, class_weight="balanced")),
         ]
     )
-
-
-def meta_model() -> Pipeline:
-    return Pipeline(
-        [
-            ("scale", StandardScaler()),
-            (
-                "lr",
-                LogisticRegression(
-                    C=1.0, max_iter=2000, class_weight="balanced",
-                ),
-            ),
-        ]
-    )
-
-
-def _logit(p: np.ndarray, eps: float = 1e-6) -> np.ndarray:
-    p = np.clip(p, eps, 1 - eps)
-    return np.log(p)
-
-
-ALPHA_GRID = tuple(np.round(np.arange(0.0, 1.01, 0.1), 2))
 
 
 def log_pool(p_eeg: np.ndarray, p_bp: np.ndarray, alpha: float,
@@ -96,7 +90,7 @@ def log_pool(p_eeg: np.ndarray, p_bp: np.ndarray, alpha: float,
 
 def select_alpha(p_eeg_tr: np.ndarray, p_bp_tr: np.ndarray, y_tr: np.ndarray,
                  groups_tr: np.ndarray, grid: tuple = ALPHA_GRID) -> float:
-    """Pick the pooling weight using TRAINING subjects only.
+    """Pick the EEG weight using TRAINING subjects' inner out-of-fold posteriors only.
 
     Scored as the mean of per-subject balanced accuracies so that subjects with
     more windows do not dominate the choice. Ties go to the larger alpha, i.e.
@@ -117,116 +111,182 @@ def select_alpha(p_eeg_tr: np.ndarray, p_bp_tr: np.ndarray, y_tr: np.ndarray,
     return best_a
 
 
-def _fit_predict_proba(model, X_tr, y_tr, X_te, classes: np.ndarray) -> np.ndarray:
-    model.fit(X_tr, y_tr)
-    proba = model.predict_proba(X_te)
-    # Re-expand onto the full class set in case a training fold lost a class.
-    out = np.zeros((len(X_te), len(classes)))
-    for j, c in enumerate(model.classes_):
+def _expand(proba: np.ndarray, model_classes, classes: np.ndarray) -> np.ndarray:
+    """Re-expand onto the full class set in case a training fold lost a class."""
+    out = np.zeros((len(proba), len(classes)))
+    for j, c in enumerate(model_classes):
         out[:, np.where(classes == c)[0][0]] = proba[:, j]
     return out
 
 
-def _inner_oof_bp(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
-                  classes: np.ndarray, C: float) -> np.ndarray:
-    oof = np.zeros((len(y), len(classes)))
-    for g in np.unique(groups):
-        tr, te = groups != g, groups == g
-        if len(np.unique(y[tr])) < 2:
+def _fit_predict_proba(model, X_tr, y_tr, X_te, classes: np.ndarray) -> np.ndarray:
+    model.fit(X_tr, y_tr)
+    return _expand(model.predict_proba(X_te), model.classes_, classes)
+
+
+def _checked_eeg(fit_predict: EEGFitPredict, groups: np.ndarray, classes: np.ndarray):
+    """Wrap the EEG fitting function: refuse any call whose training rows include a
+    subject that is also in the test rows, and re-expand to the full class set."""
+    def call(train_idx: np.ndarray, test_idx: np.ndarray) -> np.ndarray:
+        leak = set(groups[train_idx]) & set(groups[test_idx])
+        if leak:
+            raise RuntimeError(f"model A would train on held-out subject(s) {sorted(leak)}")
+        proba, model_classes = fit_predict(train_idx, test_idx)
+        return _expand(np.asarray(proba, dtype=float), model_classes, classes)
+    return call
+
+
+def _inner_oof(fit: Callable, y: np.ndarray, groups: np.ndarray, idx: np.ndarray,
+               classes: np.ndarray) -> np.ndarray:
+    """Leave-one-subject-out posteriors over the rows `idx` (training subjects only),
+    using fit(train_idx, test_idx) -> proba."""
+    oof = np.zeros((len(idx), len(classes)))
+    g_idx = groups[idx]
+    for g in np.unique(g_idx):
+        te = g_idx == g
+        tr_rows, te_rows = idx[~te], idx[te]
+        if len(np.unique(y[tr_rows])) < 2:
             oof[te] = 1.0 / len(classes)
             continue
-        oof[te] = _fit_predict_proba(bp_model(C), X[tr], y[tr], X[te], classes)
+        oof[te] = fit(tr_rows, te_rows)
     return oof
 
 
-@dataclass
-class FoldResult:
-    subject: object
-    n_windows: int
-    n_readings: int
-    bal_acc: dict
+def _scores(y: np.ndarray, pred: np.ndarray, name: str) -> dict:
+    return {
+        f"bal_acc_{name}": balanced_accuracy_score(y, pred),
+        f"macro_f1_{name}": f1_score(y, pred, average="macro"),
+    }
 
 
 def loso_compare(
     windows: pd.DataFrame,
     feature_cols: list[str],
     label_col: str,
-    eeg_proba: np.ndarray,
+    eeg_fit_predict: EEGFitPredict,
     group_col: str = "subject",
     C: float = 1.0,
-) -> pd.DataFrame:
+    grid: tuple = ALPHA_GRID,
+    return_predictions: bool = False,
+):
     """
-    eeg_proba: (n_windows, n_classes) out-of-fold posteriors from model A,
-    already produced under the SAME LOSO folds by the EEG pipeline.
-    Returns one row per held-out subject with balanced accuracy for A, B and C.
+    eeg_fit_predict(train_idx, test_idx) -> (proba, classes): fits model A on the rows
+    train_idx of `windows` (integer positions) and predicts test_idx. It is called for
+    every outer fold and every inner fold, and never with the held-out subject in its
+    training rows.
+
+    Returns one row per held-out subject with balanced accuracy and macro-F1 for A, B
+    and C, alpha_eeg (the chosen weight on EEG), and delta_CA. With
+    return_predictions=True also returns per-window out-of-fold predictions.
     """
     y = windows[label_col].to_numpy()
     groups = windows[group_col].to_numpy()
     X = windows[feature_cols].to_numpy(dtype=float)
     classes = np.unique(y)
+    eeg = _checked_eeg(eeg_fit_predict, groups, classes)
 
-    if eeg_proba.shape != (len(windows), len(classes)):
-        raise ValueError(
-            f"eeg_proba must be ({len(windows)}, {len(classes)}), got {eeg_proba.shape}"
-        )
+    def bp_fit(tr_idx, te_idx):
+        return _fit_predict_proba(bp_model(C), X[tr_idx], y[tr_idx], X[te_idx], classes)
 
-    rows = []
+    gate = (windows["bp_missing"].to_numpy(dtype=bool) if "bp_missing" in windows.columns
+            else np.zeros(len(windows), dtype=bool))
+    rows, oof = [], []
     for g in np.unique(groups):
-        tr, te = groups != g, groups == g
-        if len(np.unique(y[tr])) < 2 or te.sum() == 0:
+        tr = np.flatnonzero(groups != g)
+        te = np.flatnonzero(groups == g)
+        if len(np.unique(y[tr])) < 2:
             continue
 
-        # B: fit on training subjects, predict held-out subject.
-        pb_te = _fit_predict_proba(bp_model(C), X[tr], y[tr], X[te], classes)
+        pa_te = eeg(tr, te)
+        pb_te = bp_fit(tr, te)
 
-        # C: log-linear pool with ONE weight, chosen on inner-OOF posteriors of
-        # the training subjects. A learned meta-classifier over both branches'
-        # posteriors has six free parameters fitted on features that are
-        # themselves leaky (A's posteriors were produced by models that saw the
-        # held-out subject), and buys nothing at n=30.
-        pb_tr_oof = _inner_oof_bp(X[tr], y[tr], groups[tr], classes, C)
-        alpha = select_alpha(eeg_proba[tr], pb_tr_oof, y[tr], groups[tr])
-        gate_te = (
-            windows.loc[te, "bp_missing"].to_numpy(dtype=bool)
-            if "bp_missing" in windows.columns
-            else np.zeros(int(te.sum()), dtype=bool)
-        )
-        pc_te = log_pool(eeg_proba[te], pb_te, alpha, bp_missing=gate_te)
+        # alpha from inner LOSO over the training subjects, both branches refit per
+        # inner fold; the held-out subject g is in none of these fits.
+        pa_inner = _inner_oof(eeg, y, groups, tr, classes)
+        pb_inner = _inner_oof(bp_fit, y, groups, tr, classes)
+        alpha = select_alpha(pa_inner, pb_inner, y[tr], groups[tr], grid)
+        pc_te = log_pool(pa_te, pb_te, alpha, bp_missing=gate[te])
 
         pred = {
-            "A": classes[eeg_proba[te].argmax(1)],
+            "A": classes[pa_te.argmax(1)],
             "B": classes[pb_te.argmax(1)],
             "C": classes[pc_te.argmax(1)],
         }
-        rows.append(
-            {
-                "subject": g,
-                "n_windows": int(te.sum()),
-                "n_bp_observed": int((windows.loc[te, "bp_missing"] == 0).sum())
-                if "bp_missing" in windows.columns
-                else int(te.sum()),
-                "alpha": alpha,
-                **{f"bal_acc_{k}": balanced_accuracy_score(y[te], v)
-                   for k, v in pred.items()},
-            }
-        )
+        row = {
+            "subject": g,
+            "n_windows": len(te),
+            "n_bp_observed": int((~gate[te]).sum()),
+            "alpha_eeg": alpha,
+        }
+        for k, v in pred.items():
+            row.update(_scores(y[te], v, k))
+        rows.append(row)
+        oof.append(pd.DataFrame({"position": te, group_col: g, "y_true": y[te],
+                                 "alpha_eeg": alpha,
+                                 **{f"pred_{k}": v for k, v in pred.items()}}))
 
     out = pd.DataFrame(rows)
     out["delta_CA"] = out["bal_acc_C"] - out["bal_acc_A"]
+    out["delta_CA_macro_f1"] = out["macro_f1_C"] - out["macro_f1_A"]
     out.attrs.update(windows.attrs)
+    if return_predictions:
+        p = pd.concat(oof, ignore_index=True)
+        p.attrs.update(windows.attrs)
+        return out, p
     return out
 
 
-def paired_bootstrap_ci(
-    per_subject: pd.DataFrame,
-    col: str = "delta_CA",
-    n_boot: int = 10000,
-    alpha: float = 0.05,
-    seed: int = 0,
-) -> dict:
-    """Resample SUBJECTS, not windows."""
+def alpha_distribution(per_subject: pd.DataFrame) -> pd.Series:
+    """Per-fold alpha counts. alpha is the weight on EEG: 1.0 means C == A."""
+    s = per_subject["alpha_eeg"].value_counts().sort_index()
+    s.index.name = "alpha_eeg (weight on EEG; 1.0 = EEG only)"
+    return s
+
+
+def loso_reading_level(
+    readings: pd.DataFrame,
+    feature_cols: list[str],
+    label_col: str,
+    group_col: str = "subject",
+    C: float = 1.0,
+    return_predictions: bool = False,
+):
+    """Model B at READING level, the primary BP result: one observation per cuff
+    reading, LOSO on subjects, same classifier as window-level B.
+
+    `readings` must already be restricted to the readings to score (usable, with a
+    baseline, labelled, scored phases); see bp.README for which readings that is.
+    Returns per-subject balanced accuracy and macro-F1, with n_readings.
+    """
+    if readings[feature_cols].isna().any().any():
+        raise ValueError("reading features contain NaN: sessions without a baseline must "
+                         "be removed (covariates.no_baseline_sessions) before scoring")
+    y = readings[label_col].to_numpy()
+    groups = readings[group_col].to_numpy()
+    X = readings[feature_cols].to_numpy(dtype=float)
+    classes = np.unique(y)
+    rows, oof = [], []
+    for g in np.unique(groups):
+        tr, te = groups != g, groups == g
+        if len(np.unique(y[tr])) < 2:
+            continue
+        pb = _fit_predict_proba(bp_model(C), X[tr], y[tr], X[te], classes)
+        pred = classes[pb.argmax(1)]
+        rows.append({"subject": g, "n_readings": int(te.sum()), **_scores(y[te], pred, "B")})
+        oof.append(pd.DataFrame({"position": np.flatnonzero(te), group_col: g,
+                                 "y_true": y[te], "pred_B": pred}))
+    out = pd.DataFrame(rows)
+    out.attrs.update(readings.attrs)
+    if return_predictions:
+        p = pd.concat(oof, ignore_index=True)
+        p.attrs.update(readings.attrs)
+        return out, p
+    return out
+
+
+def _paired_bootstrap(v: np.ndarray, n_boot: int = N_BOOT, alpha: float = 0.05,
+                      seed: int = BOOT_SEED) -> dict:
     rng = np.random.default_rng(seed)
-    v = per_subject[col].to_numpy(dtype=float)
     n = len(v)
     boot = rng.choice(v, size=(n_boot, n), replace=True).mean(axis=1)
     lo, hi = np.quantile(boot, [alpha / 2, 1 - alpha / 2])
@@ -239,6 +299,27 @@ def paired_bootstrap_ci(
     }
 
 
+def paired_bootstrap_ci(
+    per_subject: pd.DataFrame,
+    col: str = "delta_CA",
+    n_boot: int = N_BOOT,
+    alpha: float = 0.05,
+    seed: int = BOOT_SEED,
+) -> dict:
+    """Resample SUBJECTS, not windows. Reporting path: refuses synthetic input."""
+    assert_real(per_subject)
+    return _paired_bootstrap(per_subject[col].to_numpy(dtype=float), n_boot, alpha, seed)
+
+
+def _mde(v: np.ndarray, power: float = 0.8, alpha: float = 0.05) -> float:
+    from scipy import stats
+
+    sd = float(np.std(v, ddof=1))
+    z_a = stats.norm.ppf(1 - alpha / 2)
+    z_b = stats.norm.ppf(power)
+    return float((z_a + z_b) * sd / np.sqrt(len(v)))
+
+
 def minimum_detectable_effect(
     per_subject: pd.DataFrame, col: str = "delta_CA", power: float = 0.8, alpha: float = 0.05
 ) -> float:
@@ -246,14 +327,17 @@ def minimum_detectable_effect(
     Smallest mean paired difference this sample could have detected, given the
     observed between-subject SD of the difference. Report this next to a null
     result - it is what turns "no effect" into "no effect larger than X".
+    Reporting path: refuses synthetic input.
     """
-    from scipy import stats
+    assert_real(per_subject)
+    return _mde(per_subject[col].to_numpy(dtype=float), power, alpha)
 
-    sd = float(np.std(per_subject[col].to_numpy(dtype=float), ddof=1))
-    n = len(per_subject)
-    z_a = stats.norm.ppf(1 - alpha / 2)
-    z_b = stats.norm.ppf(power)
-    return float((z_a + z_b) * sd / np.sqrt(n))
+
+def uniform_eeg(n_classes: int) -> EEGFitPredict:
+    """An uninformative model A (flat posteriors), for the clock-only control."""
+    def fit_predict(train_idx, test_idx):
+        return np.full((len(test_idx), n_classes), 1.0 / n_classes), np.arange(n_classes)
+    return fit_predict
 
 
 def clock_only_control(
@@ -265,8 +349,13 @@ def clock_only_control(
     by physiology. If this scores meaningfully above chance, the protocol clock
     is leaking the label and reading_age_s must be dropped from the feature set.
     """
-    dummy = np.full((len(windows), windows[label_col].nunique()),
-                    1.0 / windows[label_col].nunique())
+    classes = np.unique(windows[label_col].to_numpy())
+    flat = uniform_eeg(len(classes))
+
+    def fit_predict(train_idx, test_idx):
+        p, _ = flat(train_idx, test_idx)
+        return p, classes
+
     return loso_compare(
-        windows, ["reading_age_s", "bp_missing"], label_col, dummy, group_col, C
+        windows, ["reading_age_s", "bp_missing"], label_col, fit_predict, group_col, C
     )[["subject", "bal_acc_B"]].rename(columns={"bal_acc_B": "bal_acc_clock_only"})

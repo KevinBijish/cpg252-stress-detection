@@ -1,0 +1,117 @@
+"""Labels for our own sessions: one circled rating per phase (recording sheet).
+
+Phases are rest (baseline), task_A, task_B and recovery. Each has one self-reported
+rating, low / moderate / high, with stressors A and B rated separately. Labels:
+
+  y_binary  rest -> 0, task_A / task_B -> 1
+  y_three   the rating of the window's (or reading's) phase: low 0, moderate 1, high 2
+
+Recovery windows and readings are NOT scored; their rating is still recorded and kept
+in the frame. A window is assigned a phase only if it lies wholly inside that phase's
+interval; a window straddling a boundary is not scored (`phase == "straddle"`).
+
+Phase intervals (start_s, end_s on the GDF timeline) are an INPUT here. Their source is
+not yet defined: the sheet records cuff times and anchors, not phase boundaries, and the
+GDF files carry no phase markers. See the README (BP branch, open items).
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+PHASES = ("rest", "task_A", "task_B", "recovery")
+SCORED_PHASES = ("rest", "task_A", "task_B")
+RATINGS = {"low": 0, "moderate": 1, "high": 2}
+BINARY = {"rest": 0, "task_A": 1, "task_B": 1}
+
+
+def validate_phases(phases: pd.DataFrame) -> pd.DataFrame:
+    need = ["subject", "session", "phase", "start_s", "end_s"]
+    missing = [c for c in need if c not in phases]
+    if missing:
+        raise ValueError(f"phase table is missing columns: {missing}")
+    bad = set(phases["phase"]) - set(PHASES)
+    if bad:
+        raise ValueError(f"unknown phase names {sorted(bad)}; expected {PHASES}")
+    if (phases["end_s"] <= phases["start_s"]).any():
+        raise ValueError("phase interval with end_s <= start_s")
+    for (subj, sess), g in phases.groupby(["subject", "session"]):
+        g = g.sort_values("start_s")
+        if (g["start_s"].to_numpy()[1:] < g["end_s"].to_numpy()[:-1]).any():
+            raise ValueError(f"overlapping phase intervals for {subj} session {sess}")
+        if g["phase"].duplicated().any():
+            raise ValueError(f"phase listed twice for {subj} session {sess}")
+    return phases
+
+
+def validate_ratings(ratings: pd.DataFrame) -> pd.DataFrame:
+    need = ["subject", "session", "phase", "rating"]
+    missing = [c for c in need if c not in ratings]
+    if missing:
+        raise ValueError(f"rating table is missing columns: {missing}")
+    r = ratings.copy()
+    r["rating"] = r["rating"].astype(str).str.strip().str.lower()
+    bad = set(r["rating"]) - set(RATINGS)
+    if bad:
+        raise ValueError(f"unknown ratings {sorted(bad)}; expected {list(RATINGS)}")
+    if set(r["phase"]) - set(PHASES):
+        raise ValueError(f"unknown phase names in ratings; expected {PHASES}")
+    if r.duplicated(["subject", "session", "phase"]).any():
+        raise ValueError("more than one rating for a subject/session/phase")
+    return r
+
+
+def _assign(subject, session, lo, hi, phases):
+    """Phase whose interval contains [lo, hi] (a point when lo == hi), else 'straddle'."""
+    out = np.full(len(lo), "straddle", dtype=object)
+    for (subj, sess), g in phases.groupby(["subject", "session"]):
+        sel = (subject == subj) & (session == sess)
+        if not sel.any():
+            continue
+        for ph, a, b in g[["phase", "start_s", "end_s"]].itertuples(index=False):
+            inside = sel & (lo >= a) & (hi <= b)
+            out[inside] = ph
+    return out
+
+
+def _attach(frame, phase, ratings):
+    out = frame.copy()
+    out.attrs.update(frame.attrs)
+    out["phase_name"] = phase
+    key = ratings.set_index(["subject", "session", "phase"])["rating"]
+    idx = pd.MultiIndex.from_arrays([out["subject"], out["session"], out["phase_name"]])
+    out["rating"] = key.reindex(idx).to_numpy()
+    out["scored"] = out["phase_name"].isin(SCORED_PHASES)
+    out["y_binary"] = out["phase_name"].map(BINARY).fillna(-1).astype(int)
+    out["y_three"] = out["rating"].map(RATINGS).fillna(-1).astype(int)
+    out.loc[~out["scored"], ["y_binary", "y_three"]] = -1
+    return out
+
+
+def label_windows(windows: pd.DataFrame, phases: pd.DataFrame,
+                  ratings: pd.DataFrame) -> pd.DataFrame:
+    """Adds phase_name, rating, scored, y_binary, y_three to a window table
+    (subject, session, win_start_s, win_end_s). y = -1 where not scored."""
+    phases, ratings = validate_phases(phases), validate_ratings(ratings)
+    ph = _assign(windows["subject"].to_numpy(), windows["session"].to_numpy(),
+                 windows["win_start_s"].to_numpy(float), windows["win_end_s"].to_numpy(float),
+                 phases)
+    return _attach(windows, ph, ratings)
+
+
+def label_readings(readings: pd.DataFrame, phases: pd.DataFrame,
+                   ratings: pd.DataFrame) -> pd.DataFrame:
+    """Same labels for cuff readings, by the reading's physiological time (inflation
+    midpoint, `reading_time_s`)."""
+    phases, ratings = validate_phases(phases), validate_ratings(ratings)
+    t = readings["reading_time_s"].to_numpy(float)
+    ph = _assign(readings["subject"].to_numpy(), readings["session"].to_numpy(), t, t, phases)
+    return _attach(readings, ph, ratings)
+
+
+def label_counts(labelled: pd.DataFrame) -> pd.Series:
+    """Rows per phase_name, and how many are scored, for the report."""
+    c = labelled["phase_name"].value_counts()
+    c["scored"] = int(labelled["scored"].sum())
+    c["scored_without_rating"] = int((labelled["scored"] & labelled["y_three"].lt(0)).sum())
+    return c

@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from .covariates import SYNTHETIC, set_provenance, validate_readings
+from .geometry import STEP_S, WIN_S
 
 # Protocol timeline in seconds from the session T0 marker.
 # Frozen seven-inflation schedule: FAM (discarded), BL1, BL2, then ONE in-task
@@ -115,12 +116,13 @@ def make_synthetic_readings(
 
 def make_synthetic_windows(
     readings: pd.DataFrame,
-    window_s: float = 30.0,
-    step_s: float = 15.0,
+    window_s: float = WIN_S,
+    step_s: float = STEP_S,
     session_end_s: float = SESSION_END_S,
     seed: int = 11,
 ) -> pd.DataFrame:
-    """Window grid matching the frozen EEG interface, with a self-reported label."""
+    """Window grid matching the frozen EEG interface (geometry from src/preprocess.py),
+    with a self-reported label."""
     rng = np.random.default_rng(seed)
     rows = []
     for subj in readings["subject"].unique():
@@ -147,26 +149,59 @@ def make_synthetic_windows(
     return df
 
 
-def make_synthetic_eeg_posteriors(
-    windows: pd.DataFrame, accuracy: float = 0.55, seed: int = 3
+def make_synthetic_eeg_features(
+    windows: pd.DataFrame, signal: float = 0.6, n_noise: int = 3, seed: int = 3,
+    label_col: str = "label",
 ) -> np.ndarray:
-    """Stand-in for model A's out-of-fold posteriors, so the fusion path can be
-    exercised without the EEG pipeline. A class is first drawn from a confusion
-    matrix with the requested accuracy, then a Dirichlet posterior is peaked on
-    it - so argmax accuracy really is ~`accuracy`, not 1.0.
-    Replace with the real OOF matrix."""
+    """Stand-in EEG feature matrix (n_windows, n_classes + n_noise) so that model A can
+    be FITTED inside each fold, as fusion now requires. Each row is a one-hot of the
+    label scaled by `signal`, plus unit Gaussian noise; `signal` sets how separable
+    the classes are. Code-path proof only."""
     rng = np.random.default_rng(seed)
-    classes = np.unique(windows["label"].to_numpy())
-    k = len(classes)
-    y = windows["label"].to_numpy()
-    out = np.zeros((len(windows), k))
-    for i, lab in enumerate(y):
-        true_j = int(np.where(classes == lab)[0][0])
-        if rng.random() < accuracy:
-            peak = true_j
-        else:
-            peak = int(rng.choice([j for j in range(k) if j != true_j]))
-        alpha = np.ones(k) * 1.5
-        alpha[peak] = 4.0
-        out[i] = rng.dirichlet(alpha)
-    return out
+    y = windows[label_col].to_numpy()
+    classes = np.unique(y)
+    onehot = (y[:, None] == classes[None, :]).astype(float)
+    return np.hstack([signal * onehot, np.zeros((len(y), n_noise))]) + rng.normal(
+        size=(len(y), len(classes) + n_noise))
+
+
+def synthetic_eeg_fit_predict(F: np.ndarray, y: np.ndarray):
+    """Model A on synthetic features: the same StandardScaler + balanced logistic
+    regression as src/evaluation.py, refit on whatever rows fusion passes."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    def fit_predict(train_idx, test_idx):
+        m = make_pipeline(StandardScaler(), LogisticRegression(
+            max_iter=2000, class_weight="balanced", random_state=13))
+        m.fit(F[train_idx], y[train_idx])
+        return m.predict_proba(F[test_idx]), m.classes_
+    return fit_predict
+
+
+def make_synthetic_phases(readings: pd.DataFrame) -> pd.DataFrame:
+    """Phase intervals on the synthetic timeline (rest, task_A, recovery, task_B,
+    recovery split at the schedule constants). Recovery after A and after B is one
+    phase name each in this generator: the second recovery is not represented, so only
+    four intervals are emitted per session."""
+    rows = []
+    for (subj, sess) in readings[["subject", "session"]].drop_duplicates().itertuples(index=False):
+        for ph, a, b in (("rest", 0.0, T_TASK_A_START), ("task_A", T_TASK_A_START, T_TASK_A_END),
+                         ("recovery", T_TASK_A_END, T_TASK_B_START),
+                         ("task_B", T_TASK_B_START, T_TASK_B_END)):
+            rows.append({"subject": subj, "session": sess, "phase": ph,
+                         "start_s": a, "end_s": b})
+    return pd.DataFrame(rows)
+
+
+def make_synthetic_ratings(readings: pd.DataFrame, seed: int = 5) -> pd.DataFrame:
+    """One circled rating per phase, stressors A and B rated separately."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for (subj, sess) in readings[["subject", "session"]].drop_duplicates().itertuples(index=False):
+        for ph, p in (("rest", [0.8, 0.2, 0.0]), ("task_A", [0.15, 0.45, 0.4]),
+                      ("task_B", [0.15, 0.45, 0.4]), ("recovery", [0.6, 0.35, 0.05])):
+            rows.append({"subject": subj, "session": sess, "phase": ph,
+                         "rating": rng.choice(["low", "moderate", "high"], p=p)})
+    return pd.DataFrame(rows)

@@ -1,4 +1,7 @@
-"""Tests for the BP covariate and fusion path. Run: python -m pytest bp/test_bp.py -q"""
+"""Tests for the BP covariate and fusion path. Run: python -m pytest bp/test_bp.py -q
+
+Synthetic data here proves code paths only (CLAUDE.md rule 3); it is tagged and refused
+by covariates.assert_real on every reporting path."""
 
 from __future__ import annotations
 
@@ -8,7 +11,9 @@ import pytest
 
 from bp import covariates as cv
 from bp import fusion as fu
+from bp import labels as lb
 from bp import synthetic as syn
+from bp.geometry import STEP_S, WIN_S
 
 
 @pytest.fixture(scope="module")
@@ -19,6 +24,11 @@ def session():
     w = syn.make_synthetic_windows(r)
     wc = cv.build_window_covariates(w, d)
     return r, b, d, w, wc
+
+
+def eeg_fn(wc, signal=0.6, seed=3):
+    F = syn.make_synthetic_eeg_features(wc, signal=signal, seed=seed)
+    return syn.synthetic_eeg_fit_predict(F, wc["label"].to_numpy())
 
 
 # --- provenance guard -------------------------------------------------------
@@ -124,8 +134,7 @@ def test_bp_missing_alone_is_at_chance_under_the_frozen_schedule(session):
     readings spread across two stressors and two recoveries, missingness no
     longer tracks phase. Regression guard on the schedule, not just the model."""
     wc = session[4]
-    eeg = syn.make_synthetic_eeg_posteriors(wc)
-    res = fu.loso_compare(wc, ["bp_missing"], "label", eeg)
+    res = fu.loso_compare(wc, ["bp_missing"], "label", eeg_fn(wc))
     chance = 1.0 / wc["label"].nunique()
     assert res["bal_acc_B"].mean() < chance + 0.05
 
@@ -264,11 +273,11 @@ def test_cuff_exclusion_cost_is_measurable(session):
 
 def test_loso_runs_and_holds_out_whole_subjects(session):
     _, _, _, _, wc = session
-    eeg = syn.make_synthetic_eeg_posteriors(wc, accuracy=0.55)
-    res = fu.loso_compare(wc, cv.feature_columns(wc), "label", eeg)
+    res = fu.loso_compare(wc, cv.feature_columns(wc), "label", eeg_fn(wc))
     assert len(res) == wc["subject"].nunique()
     assert set(res["subject"]) == set(wc["subject"].unique())
-    for col in ["bal_acc_A", "bal_acc_B", "bal_acc_C"]:
+    for col in ["bal_acc_A", "bal_acc_B", "bal_acc_C",
+                "macro_f1_A", "macro_f1_B", "macro_f1_C"]:
         assert res[col].between(0, 1).all()
 
 
@@ -277,31 +286,94 @@ def test_fusion_beats_a_useless_eeg_branch(session):
     chance-level A, C should track B rather than collapse."""
     _, _, _, _, wc = session
     k = wc["label"].nunique()
-    flat = np.full((len(wc), k), 1.0 / k)
-    res = fu.loso_compare(wc, cv.feature_columns(wc), "label", flat)
+    res = fu.loso_compare(wc, cv.feature_columns(wc), "label", fu.uniform_eeg(k))
     assert res["bal_acc_C"].mean() > res["bal_acc_A"].mean()
 
 
-def test_eeg_posterior_shape_is_checked(session):
+def test_a_leaking_eeg_fit_function_is_refused(session):
+    """The wrapper refuses any model-A fit whose training rows include a test subject."""
     _, _, _, _, wc = session
-    with pytest.raises(ValueError, match="eeg_proba must be"):
-        fu.loso_compare(wc, cv.feature_columns(wc), "label", np.zeros((len(wc), 7)))
+    groups = wc["subject"].to_numpy()
+    call = fu._checked_eeg(fu.uniform_eeg(3), groups, np.array([0, 1, 2]))
+    every = np.arange(len(wc))
+    with pytest.raises(RuntimeError, match="held-out"):
+        call(every, np.flatnonzero(groups == groups[0]))
 
 
-def test_bootstrap_ci_brackets_the_mean(session):
+@pytest.fixture(scope="module")
+def fused(session):
     _, _, _, _, wc = session
-    eeg = syn.make_synthetic_eeg_posteriors(wc)
-    res = fu.loso_compare(wc, cv.feature_columns(wc), "label", eeg)
-    ci = fu.paired_bootstrap_ci(res, n_boot=2000)
+    small = wc[wc["subject"].isin(sorted(wc["subject"].unique())[:8])].reset_index(drop=True)
+    small.attrs.update(wc.attrs)
+    calls = []
+    F = syn.make_synthetic_eeg_features(small)
+    inner = syn.synthetic_eeg_fit_predict(F, small["label"].to_numpy())
+    groups = small["subject"].to_numpy()
+
+    def recording(train_idx, test_idx):
+        calls.append((set(groups[train_idx]), set(groups[test_idx])))
+        return inner(train_idx, test_idx)
+
+    res, oof = fu.loso_compare(small, cv.feature_columns(small), "label", recording,
+                               return_predictions=True)
+    return small, res, oof, calls
+
+
+def test_model_a_is_refit_and_never_sees_the_held_out_subject(fused):
+    """Rule 2: every model-A fit inside outer fold g, outer and inner, excludes g."""
+    small, res, _, calls = fused
+    everyone = set(small["subject"])
+    outer_g = None
+    n_outer = 0
+    for train, test in calls:
+        if train | test == everyone:          # an outer-fold fit: test is the held-out g
+            outer_g = next(iter(test))
+            n_outer += 1
+            continue
+        assert outer_g is not None
+        assert outer_g not in train and outer_g not in test
+    assert n_outer == len(res)
+    # one outer fit plus one inner fit per training subject, per outer fold
+    assert len(calls) == len(res) * len(everyone)
+
+
+def test_alpha_is_the_eeg_weight_on_a_point_one_grid(fused):
+    _, res, _, _ = fused
+    assert fu.ALPHA_GRID == tuple(np.round(np.arange(0, 1.01, 0.1), 2))
+    assert set(res["alpha_eeg"]) <= set(fu.ALPHA_GRID)
+    dist = fu.alpha_distribution(res)
+    assert dist.sum() == len(res) and "weight on EEG" in dist.index.name
+
+
+def test_predictions_cover_each_window_once(fused):
+    small, _, oof, _ = fused
+    assert sorted(oof["position"]) == list(range(len(small)))
+
+
+def test_bootstrap_ci_brackets_the_mean(fused):
+    _, res, _, _ = fused
+    ci = fu._paired_bootstrap(res["delta_CA"].to_numpy())
     assert ci["ci_low"] <= ci["mean"] <= ci["ci_high"]
     assert ci["n_subjects"] == len(res)
 
 
-def test_minimum_detectable_effect_is_positive(session):
-    _, _, _, _, wc = session
-    eeg = syn.make_synthetic_eeg_posteriors(wc)
-    res = fu.loso_compare(wc, cv.feature_columns(wc), "label", eeg)
-    assert fu.minimum_detectable_effect(res) > 0
+def test_bootstrap_matches_evaluation_py_settings():
+    import inspect
+    sig = inspect.signature(fu.paired_bootstrap_ci).parameters
+    assert sig["seed"].default == 13 and sig["n_boot"].default == 2000
+
+
+def test_reporting_functions_refuse_synthetic_results(fused):
+    _, res, _, _ = fused
+    with pytest.raises(cv.ProvenanceError):
+        fu.paired_bootstrap_ci(res)
+    with pytest.raises(cv.ProvenanceError):
+        fu.minimum_detectable_effect(res)
+
+
+def test_minimum_detectable_effect_is_positive(fused):
+    _, res, _, _ = fused
+    assert fu._mde(res["delta_CA"].to_numpy()) > 0
 
 
 def test_clock_only_control_runs(session):
@@ -312,12 +384,143 @@ def test_clock_only_control_runs(session):
     assert len(ctrl) == wc["subject"].nunique()
 
 
+# --- no-baseline sessions --------------------------------------------------
+
+def _no_baseline_session():
+    r = syn.make_synthetic_readings(n_subjects=3, seed=1, missing_rate=0.0)
+    r.loc[(r["subject"] == "S01") & r["checkpoint"].isin(["BL1", "BL2"]), "status"] = "ERR"
+    r = cv.validate_readings(cv.set_provenance(r[cv.READING_COLUMNS], cv.SYNTHETIC))
+    d = cv.compute_deltas(r, cv.compute_baselines(r))
+    return r, d, cv.build_window_covariates(syn.make_synthetic_windows(r), d)
+
+
+def test_no_baseline_session_is_not_zero_filled_as_observed():
+    _, d, wc = _no_baseline_session()
+    s1 = wc[wc["subject"] == "S01"]
+    assert (s1["bp_missing"] == 1).all() and s1["no_baseline"].all()
+    assert not cv.observed_only(wc)["subject"].eq("S01").any()
+    assert d.loc[d["subject"] == "S01", "d_map"].isna().all()
+
+
+def test_no_baseline_sessions_are_counted():
+    _, d, _ = _no_baseline_session()
+    nb = cv.no_baseline_sessions(d)
+    assert list(nb["subject"]) == ["S01"]
+
+
+def test_reading_level_refuses_no_baseline_readings():
+    _, d, _ = _no_baseline_session()
+    d = d.assign(label=0)
+    with pytest.raises(ValueError, match="baseline"):
+        fu.loso_reading_level(d[d["usable"]], ["d_map", "d_pp", "d_pulse"], "label")
+
+
+# --- RPT readings -----------------------------------------------------------
+
+def _sheet_with(rows):
+    r = syn.make_synthetic_readings(n_subjects=1, seed=6, missing_rate=0.0)
+    r = r[cv.READING_COLUMNS].copy()
+    for ckpt, status, sbp in rows:
+        base = r[r["checkpoint"] == ckpt].iloc[0].copy()
+        base["status"], base["systolic"] = status, sbp
+        base["cuff_start_s"] += 60
+        base["display_s"] += 60
+        r = pd.concat([r, base.to_frame().T], ignore_index=True)
+    num = ["cuff_start_s", "display_s", "systolic", "diastolic", "pulse"]
+    r[num] = r[num].astype(float)
+    return r
+
+
+def test_rpt_replaces_a_failed_original():
+    r = _sheet_with([("BL1", "RPT", 115)])
+    r.loc[r.index[r["checkpoint"].eq("BL1")][0], "status"] = "ERR"
+    v = cv.validate_readings(cv.set_provenance(r, cv.SYNTHETIC))
+    rpt = v[v["is_repeat"]].iloc[0]
+    assert rpt["usable"] and not rpt["rpt_conflict"]
+    assert v.loc[(v["checkpoint"] == "BL1") & ~v["is_repeat"], "superseded"].all()
+    b = cv.compute_baselines(v)
+    assert b.loc[0, "n_baseline"] == 2          # the RPT stands in for BL1
+
+
+def test_rpt_after_a_good_reading_is_a_conflict_not_a_silent_drop():
+    v = cv.validate_readings(cv.set_provenance(_sheet_with([("BL2", "RPT", 140)]),
+                                               cv.SYNTHETIC))
+    rpt = v[v["is_repeat"]].iloc[0]
+    assert not rpt["usable"] and rpt["rpt_conflict"]
+    assert cv.reading_status_counts(v)["rpt_conflict"] == 1
+
+
+def test_rpt_without_a_named_checkpoint_is_unresolved():
+    r = _sheet_with([("A1", "RPT", 120)])
+    r.loc[r["status"] == "RPT", "checkpoint"] = "EXTRA"
+    v = cv.validate_readings(cv.set_provenance(r, cv.SYNTHETIC))
+    assert v.loc[v["is_repeat"], "rpt_unresolved"].all()
+    assert cv.reading_status_counts(v)["rpt_unresolved"] == 1
+
+
+# --- labels -------------------------------------------------------------------
+
+def test_phase_labels_and_recovery_exclusion(session):
+    r, _, _, w, _ = session
+    lw = lb.label_windows(w, syn.make_synthetic_phases(r), syn.make_synthetic_ratings(r))
+    rec = lw[lw["phase_name"] == "recovery"]
+    assert len(rec) and (~rec["scored"]).all() and rec["rating"].notna().all()
+    assert (rec["y_binary"] == -1).all() and (rec["y_three"] == -1).all()
+    assert set(lw.loc[lw["phase_name"] == "rest", "y_binary"]) == {0}
+    assert set(lw.loc[lw["phase_name"].isin(["task_A", "task_B"]), "y_binary"]) == {1}
+    strad = lw[lw["phase_name"] == "straddle"]
+    assert len(strad) and (~strad["scored"]).all()
+
+
+def test_stressors_a_and_b_are_rated_separately(session):
+    r, _, _, w, _ = session
+    ratings = syn.make_synthetic_ratings(r)
+    lw = lb.label_windows(w, syn.make_synthetic_phases(r), ratings)
+    for subj in lw["subject"].unique():
+        for ph in ("task_A", "task_B"):
+            want = ratings[(ratings["subject"] == subj) & (ratings["phase"] == ph)]["rating"].iloc[0]
+            got = lw.loc[(lw["subject"] == subj) & (lw["phase_name"] == ph), "rating"]
+            assert (got == want).all()
+
+
+def test_reading_level_b_is_one_observation_per_reading(session):
+    r, _, d, _, _ = session
+    lr = lb.label_readings(d, syn.make_synthetic_phases(r), syn.make_synthetic_ratings(r))
+    keep = lr[lr["usable"] & lr["has_baseline"] & lr["scored"]]
+    res, oof = fu.loso_reading_level(keep, ["d_map", "d_pp", "d_pulse"], "y_binary",
+                                     return_predictions=True)
+    assert res["n_readings"].sum() == len(keep) == len(oof)
+    assert {"bal_acc_B", "macro_f1_B"} <= set(res.columns)
+
+
+# --- geometry and the npz window table -----------------------------------------
+
+def test_synthetic_grid_uses_the_repo_geometry(session):
+    w = session[3]
+    g = w[w["subject"] == w["subject"].iloc[0]]
+    assert np.allclose(g["win_end_s"] - g["win_start_s"], WIN_S)
+    assert np.allclose(np.diff(g["win_start_s"]), STEP_S)
+
+
+def test_window_table_from_npz(tmp_path):
+    from bp.windows import windows_from_npz
+    p = tmp_path / "w.npz"
+    np.savez(p, subject=np.array([1, 1, 2]), t_start=np.array([0.0, 12.5, 0.0]),
+             labelled=False)
+    w = windows_from_npz(str(p))
+    assert list(w["row"]) == [0, 1, 2]
+    assert np.allclose(w["win_end_s"], w["win_start_s"] + WIN_S)
+    np.savez(p, subject=np.array([1, 1]), t_start=np.array([0.0, 0.0]))
+    with pytest.raises(ValueError, match="share"):
+        windows_from_npz(str(p))
+
+
 # --- sheet transcription ----------------------------------------------------
-
-from bp import sheet as sh  # noqa: E402
-
+# bp/sheet.py has not arrived yet. The import is inside each test so that these six
+# fail on their own while every other test still runs.
 
 def test_parse_mmss():
+    from bp import sheet as sh
     assert sh.parse_mmss("12:30") == 750
     assert sh.parse_mmss(" 0:05 ") == 5
     assert np.isnan(sh.parse_mmss("-"))
@@ -328,6 +531,7 @@ def test_parse_mmss():
 
 
 def test_two_anchor_map_removes_drift():
+    from bp import sheet as sh
     # stopwatch ran 1260 s while the GDF ran 1261.5 s -> ~1.5 s drift
     a = sh.Anchors(sheet_start_s=0, gdf_start_s=4.2, sheet_end_s=1260, gdf_end_s=1265.7)
     assert a.to_gdf(0) == pytest.approx(4.2)
@@ -338,6 +542,7 @@ def test_two_anchor_map_removes_drift():
 
 
 def test_single_anchor_is_offset_only_and_flagged():
+    from bp import sheet as sh
     a = sh.Anchors(sheet_start_s=0, gdf_start_s=4.2)
     assert a.scale == 1.0
     assert a.to_gdf(100) == pytest.approx(104.2)
@@ -345,11 +550,13 @@ def test_single_anchor_is_offset_only_and_flagged():
 
 
 def test_excess_drift_is_rejected():
+    from bp import sheet as sh
     a = sh.Anchors(0, 0, 1200, 1215)
     assert not sh.anchor_report(a, max_drift_s=2.0)["accept"]
 
 
 def test_transcribe_sheet_produces_loadable_readings():
+    from bp import sheet as sh
     raw = pd.DataFrame(
         {
             "subject": ["P01"] * 3,
@@ -374,6 +581,7 @@ def test_transcribe_sheet_produces_loadable_readings():
 
 
 def test_missing_time_marks_the_reading_unusable():
+    from bp import sheet as sh
     raw = pd.DataFrame(
         {
             "subject": ["P01"], "session": [1], "checkpoint": ["S1"],

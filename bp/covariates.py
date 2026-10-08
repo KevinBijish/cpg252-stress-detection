@@ -2,8 +2,9 @@
 BP covariate extraction for CPG 252 (multimodal physiological stress detection).
 
 Turns a sheet of hand-recorded cuff readings into per-window covariates aligned
-to the frozen EEG interface (Fp1 @ 200 Hz, 30 s windows, 15 s step, LOSO on
-`subject`).
+to the frozen EEG interface (Fp1 @ 200 Hz, LOSO on `subject`; window length and step
+come from src/preprocess.py via bp.geometry, currently 25 s / 12.5 s). This module
+never assumes a window size: it reads `win_start_s` / `win_end_s` from the table.
 
 Design notes that matter:
 
@@ -150,16 +151,78 @@ def validate_readings(df: pd.DataFrame) -> pd.DataFrame:
 
     status = out["status"].astype(str).str.strip().str.upper()
     out["status_missing"] = status.isin(["", "NAN", "NONE"])
-    out["usable"] = (
-        status.isin(["OK"])
-        & ~out["implausible"]
+    valid = (
+        ~out["implausible"]
         & ~out["time_order_bad"]
         & out[["systolic", "diastolic"]].notna().all(axis=1)
     )
+    out["usable"] = status.isin(["OK"]) & valid
+    _resolve_repeats(out, status, valid)
 
     out["map"] = (out["systolic"] + 2.0 * out["diastolic"]) / 3.0
     out["pp"] = out["systolic"] - out["diastolic"]
     return out
+
+
+def _resolve_repeats(out: pd.DataFrame, status: pd.Series, valid: pd.Series) -> None:
+    """Explicit handling of status RPT (a retaken reading), in place.
+
+    The RPT row's `checkpoint` must name the checkpoint it retakes (e.g. "BL1"); the
+    original is the earlier non-RPT row of that subject/session/checkpoint.
+      - original unusable, RPT valid  -> RPT is usable and stands in for the checkpoint;
+                                         the original is marked `superseded`
+      - original usable               -> `rpt_conflict`: the original is kept and the
+                                         RPT row is not used (the sheet forbids
+                                         re-measuring a reading that succeeded)
+      - no original found (e.g. checkpoint "EXTRA") -> `rpt_unresolved`, not used
+    Nothing is dropped silently: every RPT row ends with exactly one of
+    usable / rpt_conflict / rpt_unresolved / invalid, and reading_status_counts()
+    reports them.
+    """
+    out["is_repeat"] = status.eq("RPT")
+    out["superseded"] = False
+    out["rpt_conflict"] = False
+    out["rpt_unresolved"] = False
+    rpt = out.index[out["is_repeat"]]
+    order = out.loc[rpt].sort_values("cuff_start_s", kind="stable").index
+    for i in order:
+        key = (out.at[i, "subject"], out.at[i, "session"], out.at[i, "checkpoint"])
+        same = (
+            (out["subject"] == key[0]) & (out["session"] == key[1])
+            & (out["checkpoint"] == key[2]) & ~out["is_repeat"]
+        )
+        orig = out.index[same]
+        if len(orig) == 0:
+            out.at[i, "rpt_unresolved"] = True
+            continue
+        # the checkpoint is already covered by a usable original or an earlier RPT
+        covered = out.loc[orig, "usable"].any() or (
+            out.loc[out["is_repeat"] & (out["subject"] == key[0])
+                    & (out["session"] == key[1]) & (out["checkpoint"] == key[2]),
+                    "usable"].any()
+        )
+        if covered:
+            out.at[i, "rpt_conflict"] = True
+            continue
+        if bool(valid.at[i]):
+            out.at[i, "usable"] = True
+            out.loc[orig, "superseded"] = True
+
+
+def reading_status_counts(readings: pd.DataFrame) -> pd.Series:
+    """How every row of a validated sheet was handled, for the report."""
+    st = readings["status"].astype(str).str.strip().str.upper()
+    return pd.Series({
+        "rows": len(readings),
+        "usable": int(readings["usable"].sum()),
+        "usable_from_rpt": int((readings["usable"] & readings["is_repeat"]).sum()),
+        "superseded_by_rpt": int(readings["superseded"].sum()),
+        "rpt_conflict": int(readings["rpt_conflict"].sum()),
+        "rpt_unresolved": int(readings["rpt_unresolved"].sum()),
+        "implausible": int(readings["implausible"].sum()),
+        "time_order_bad": int(readings["time_order_bad"].sum()),
+        **{f"status_{k}": int(v) for k, v in st.value_counts().items()},
+    })
 
 
 # --------------------------------------------------------------------------- #
@@ -206,9 +269,18 @@ def compute_deltas(
     df = readings.merge(baselines, on=["subject", "session"], how="left", validate="m:1")
     for m in MEASURES:
         df[f"d_{m}"] = _delta(df[m], df[f"{m}_base"], cfg.delta_mode)
-    df = df.rename(columns={"d_systolic": "d_systolic", "d_diastolic": "d_diastolic"})
+    # A session with no usable BL1/BL2 has no baseline: its deltas are NaN and stay NaN.
+    # It is excluded from models B and C (never zero-filled as if observed) and counted
+    # by no_baseline_sessions(); model A keeps its windows.
+    df["has_baseline"] = df["systolic_base"].notna()
     df.attrs.update(readings.attrs)
     return df
+
+
+def no_baseline_sessions(readings_with_deltas: pd.DataFrame) -> pd.DataFrame:
+    """(subject, session) pairs with no usable baseline: excluded from B and C, counted."""
+    s = readings_with_deltas.groupby(["subject", "session"])["has_baseline"].any()
+    return s[~s].reset_index()[["subject", "session"]]
 
 
 # --------------------------------------------------------------------------- #
@@ -276,8 +348,14 @@ def build_window_covariates(
         out[c] = np.nan
     out["reading_age_s"] = np.nan
     out["bp_missing"] = 1.0
+    no_bl = no_baseline_sessions(readings_with_deltas)
+    out["no_baseline"] = pd.MultiIndex.from_frame(out[["subject", "session"]]).isin(
+        pd.MultiIndex.from_frame(no_bl)) if len(no_bl) else False
 
-    usable = readings_with_deltas[readings_with_deltas["usable"]]
+    # Readings of a session without a baseline have NaN deltas: they are not usable
+    # covariates, so those windows stay bp_missing = 1 and observed_only() drops them.
+    usable = readings_with_deltas[readings_with_deltas["usable"]
+                                  & readings_with_deltas["has_baseline"]]
 
     for (subj, sess), w in out.groupby(["subject", "session"], sort=False):
         r = usable[(usable["subject"] == subj) & (usable["session"] == sess)]

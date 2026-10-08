@@ -16,7 +16,8 @@ modalities: single-channel EEG and intermittent cuff blood pressure.
 ## Project history that matters
 Mid-semester evaluation failed on three counts: too few references, no real
 datasets, and a prototype running entirely on synthetic data. All three are being
-remediated. Do not reintroduce synthetic data anywhere in the pipeline.
+remediated. Do not reintroduce synthetic data into any analysis path; the only
+permitted use is code-path verification behind the provenance gate (rule 3).
 
 ## Non-negotiable methodology rules
 1. **Leave-one-subject-out (LOSO) evaluation only.** Never a random train/test
@@ -33,6 +34,12 @@ remediated. Do not reintroduce synthetic data anywhere in the pipeline.
      permitted.
 3. **No synthetic or augmented data in reported results.** If a figure uses
    synthetic data for illustration, its caption must say so.
+   - **Exception (amended 2026-10-08): code-path verification only.** Synthetic data may
+     be generated (`bp/synthetic.py`) to test that code runs, behind the provenance gate:
+     every frame carries `attrs["provenance"]`, and `bp.covariates.assert_real` raises
+     on anything synthetic. **`assert_real` must be called before any reported result**
+     (the BP reporting functions call it). A synthetic number never appears in the
+     README, a figure or a table.
 4. **Macro-F1 and balanced accuracy are the headline metrics**, not accuracy.
    Classes are imbalanced.
 5. **Report negative results as findings.** If blood pressure does not improve
@@ -72,8 +79,8 @@ z-scoring, attention-pooled 512-dim).
 All models read `data/processed/*_windows.npz` with these arrays:
 - `X` float32 (n_windows, 5000) — Fp1 at 200 Hz, 25 s windows, 12.5 s step.
   (Changed from 30 s / 15 s: SAM 40 trials are 25 s long and cannot hold a 30 s
-  window, and 25 s divides our own 75 s rating interval into three. Window geometry
-  lives in `src/preprocess.py`.)
+  window, and 25 s divided the then-planned 75 s rating interval into three; own-data
+  labels are now per phase, see Datasets. Window geometry lives in `src/preprocess.py`.)
 - `y_binary` int — 0 rest, 1 stress
 - `y_three` int — 0 low, 1 moderate, 2 high
 - `subject` int — LOSO grouping key
@@ -105,46 +112,63 @@ second format.
 - **Mendeley NeuroSky** (gy4sbnn389) — **unusable**: a short row every ~3 s leaves
   2 gap-free windows in 45 subjects, and joining failed rule 6. Loader kept for the
   record; do not report results from it.
-- Our own collection: 30 participants, 0-10 rating every 75 s. NeuroSky GDF via
+- Our own collection: 30 participants. **Labels (decided 2026-10-08): one circled
+  rating per phase** (low / moderate / high) on the BP recording sheet, with stressors
+  A and B rated separately (`bp/labels.py`). y_binary: rest 0, task A/B 1; y_three: the
+  phase's rating. **Recovery windows are excluded from scoring**; their rating is still
+  recorded. Windows straddling a phase boundary are not scored. NeuroSky GDF via
   `mne.io.read_raw_gdf`. The header sample count cannot reveal dropouts (the software
   pads gaps by repeating values); check the held-sample fraction with
   `src/inspect_gdf.py`. Never reuse a recording filename: `test01.gdf` was overwritten
   once and its first version is lost.
 
-## Blood pressure branch (frozen 2026-10-07; supersedes all earlier versions)
+## Blood pressure branch (frozen 2026-10-07, amended 2026-10-08; supersedes all earlier versions)
 BP is NOT a learned branch. It is participant-normalised covariates fused at the
-decision level. Do not change any item below after BP data has been seen.
+decision level, implemented in `bp/` (see `bp/README.md`). Do not change any item below
+after BP data has been seen. The 2026-10-08 amendment was made before any BP data
+existed, to reconcile the spec with the `bp/` package (README, BP pre-registration).
 - **Features:** `d_map, d_pp, d_pulse`, in absolute units (mmHg, bpm), relative to that
-  participant's baseline = mean(BL1, BL2). Percentage change is a declared sensitivity
-  check only.
+  participant's baseline = mean of the usable BL1/BL2 readings (one usable reading is
+  enough; the session is flagged `baseline_single`). Percentage change is a declared
+  sensitivity check only.
   - **Excluded:** `d_systolic` and `d_diastolic`, which are linearly redundant with
     `d_map`/`d_pp`.
   - **Also excluded from model features:** `reading_age_s`, `bp_missing`, protocol timing
     and phase. They correlate with condition by protocol design and would leak the label.
-- **Window-to-reading mapping:** the nearest reading within the same phase, never across
-  a phase boundary. Windows within ±10 s of any cuff inflation are excluded (see below).
-- **Fusion:** single-alpha log-linear, p_fused ∝ p_EEG^(1−α) · p_BP^α.
-  - α is selected by inner LOSO within each training fold, on the grid 0 to 1 in steps
-    of 0.05, fixed in advance.
-  - The per-fold α distribution is reported.
+- **Window-to-reading mapping:** the most recent reading already displayed when the
+  window ends, if it is at most 180 s old (`max_staleness_s`); no phase check. Windows
+  within ±10 s of any cuff inflation are excluded (see below).
+- **Fusion:** single-weight log-linear, **p_fused ∝ p_EEG^α · p_BP^(1−α), where α is the
+  weight on EEG** (α = 1 is EEG only). Reported as `alpha_eeg`, and the convention is
+  stated wherever the per-fold α distribution is reported.
+  - α is selected by inner LOSO within each training fold, grid 0 to 1 in steps of 0.1,
+    by mean per-subject balanced accuracy; ties go to the larger α (toward EEG only).
+  - **Model A is refit inside every outer and inner fold** (a fitting function, never
+    precomputed out-of-fold posteriors, which come from models that saw the held-out
+    subject).
 - **Models, under identical LOSO folds:**
-  - A = EEG only (band-power logistic regression)
-  - B = BP + cuff pulse
+  - A = EEG only (band-power logistic regression, `evaluation.bandpower_fit_predict`)
+  - B = BP + cuff pulse: StandardScaler + L2 multinomial logistic regression, C = 1.0,
+    balanced class weights
   - C = fused
   - C − A is the reported contribution, scored on the intersection of windows all three
-    models can score.
+    models can score (`covariates.observed_only`). Balanced accuracy and macro-F1, per
+    subject; subject bootstrap with seed 13 and 2000 resamples.
 - **Model B is reported at reading level** (one observation per reading) as the primary
-  BP result. Window-level B is machinery for the fusion only, and is flagged as
-  replicated: roughly 4 distinct feature vectors per subject.
-- **Sessions with no usable baseline** are excluded from B and C, kept in A, and counted.
+  BP result (`fusion.loso_reading_level`). Window-level B is machinery for the fusion
+  only, and is flagged as replicated: roughly 4 distinct feature vectors per subject.
+- **Sessions with no usable baseline** are excluded from B and C, kept in A, and counted
+  (`covariates.no_baseline_sessions`); their deltas are never zero-filled.
+- **Retaken readings (status RPT)** name the checkpoint they repeat. They replace a failed
+  original; after a usable original they are a conflict and unused; with no matching
+  checkpoint they are unresolved and unused. All cases are counted, none silently dropped.
 - **Pre-registered expectation:** BP improves binary task-versus-rest and does not
   improve three-class self-reported stress.
-- **Not yet specified (fix before any BP data is analysed, and record in the README):**
-  - the inner-LOSO metric used to pick α, and the tie-break;
-  - B's classifier;
-  - the label assigned to each reading for reading-level B;
-  - what counts as a "usable" baseline (e.g. whether one of BL1/BL2 is enough);
-  - how BL1 and BL2 are kept out of scoring.
+- **Still open (fix before any BP data is analysed, and record in the README):**
+  - how BL1/BL2, and the windows that carry them, are kept out of scoring (see README:
+    without them the binary rest class has no BP observations);
+  - the source of phase start/end times on the GDF timeline;
+  - whether status LATE readings are usable (currently they are not).
 
 ## EEG windows overlapping cuff inflation
 Cuff inflation causes EMG contamination at FP1. Exclude every window overlapping
@@ -162,13 +186,18 @@ reports/           # figures and tables generated for the report
 ```
 
 ## Commands
-No test suite, linter or build. Everything is a script run **from the repo root** with
-the venv's Python (Windows; `.venv\Scripts\python.exe`). `src/` is not a package:
-scripts import siblings (`import manifest`, `from preprocess import ...`) because the
-script's own directory is on `sys.path`, so always run them as `python src/<name>.py`.
+No linter or build. Everything is run **from the repo root** with the venv's Python
+(Windows; `.venv\Scripts\python.exe`). `src/` is not a package: scripts import siblings
+(`import manifest`, `from preprocess import ...`) because the script's own directory is
+on `sys.path`, so always run them as `python src/<name>.py`. `bp/` IS a package (run its
+modules with `python -m bp.<name>`); it reaches `src/preprocess.py` through
+`bp/geometry.py`. pytest is a dev dependency (`requirements-dev.txt`) used by
+`bp/test_bp.py`; `tests/test_load_gdf.py` is a plain script.
 
 ```
-python -m venv .venv && .venv\Scripts\python.exe -m pip install -r requirements.txt
+python -m venv .venv && .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+python -m pytest bp/test_bp.py -q  # BP package tests (synthetic, code-path only; ~2 min)
+python -m bp.demo_synthetic        # BP code-path demo; prints nothing reportable
 python src/load_eegmat.py          # also (re)hashes EEGMAT into manifest.csv
 python src/load_nirabi.py          # writes reports/nirabi2025_recordings.csv
 python src/load_sam40.py

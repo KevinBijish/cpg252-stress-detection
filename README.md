@@ -1353,6 +1353,82 @@ analysed:
 The own-data labels (rating format, 0–10 → class mapping) and cuff-inflation timestamps
 are also still missing. See the loader notes below.
 
+### Amendment (2026-10-08): reconciliation with the `bp/` package
+
+Made before any BP data existed. A separately developed BP package (`bp/`) was audited
+against the 2026-10-07 specification above. Where the two conflicted, one side was named
+as governing. CLAUDE.md holds the amended specification in full.
+
+**Where the package governs (specification amended)**
+
+| Item | 2026-10-07 | Amended |
+|---|---|---|
+| Window → reading | nearest reading within the same phase, never across a boundary | most recent reading already displayed when the window ends, at most 180 s old, no phase check |
+| α | weight on BP, grid step 0.05 | **weight on EEG** (`alpha_eeg`; 1.0 = EEG only), grid step 0.1 |
+| α selection metric, tie-break | not specified | mean per-subject balanced accuracy; ties toward EEG only |
+| Model B classifier | not specified | StandardScaler + L2 multinomial logistic regression, C = 1.0, balanced weights |
+| Usable baseline | not specified | mean of the usable BL1/BL2 (one is enough; flagged `baseline_single`) |
+| Own-data labels | 0–10 rating every 75 s (CLAUDE.md) | one circled rating per phase, stressors A and B separate; recovery recorded, not scored |
+| Rule 3 | no synthetic data anywhere in the pipeline | synthetic data allowed for code-path verification only, behind `assert_real`, which must run before any reported result |
+
+**Where the specification governs (package changed)**
+- **Model A is refit inside every fold.** The package took precomputed out-of-fold A
+  posteriors and chose α from them. The model behind training subject *j*'s posterior had
+  been trained on every other subject, including the held-out one, which breaks rule 2 and
+  would have invalidated C − A. Fusion now takes a fitting function and refits A for every
+  outer fold and for every inner fold used to choose α. A test checks that no fit within
+  outer fold *g* ever trains on *g*.
+- **Reading-level Model B** (`fusion.loso_reading_level`) is implemented as the primary BP
+  result.
+- **No-baseline sessions.** These were given zero deltas that counted as observed
+  readings (confirmed on the package's own code: one test session got 51 windows with
+  `d_map = 0`). They are now excluded from B and C and counted
+  (`covariates.no_baseline_sessions`).
+- **Macro-F1** is reported next to balanced accuracy, and the bootstrap uses seed 13 with
+  2000 resamples, matching `src/evaluation.py`.
+- **Retaken readings (status RPT)** are handled explicitly rather than silently dropped.
+  The recording sheet now has RETAKE rows that name the checkpoint they repeat, and
+  separate Task A and Task B ratings.
+
+**Interface changes:**
+- Window geometry comes from `src/preprocess.py`.
+- `evaluation.evaluate` can write out-of-fold probabilities (`proba=True`) and row keys
+  (`keys=`). Both are off by default; the band-power prediction files were regenerated
+  and are byte-identical.
+- `evaluation.bandpower_fit_predict` is model A. On EEGMAT binary it reproduces the
+  committed seed-13 predictions exactly.
+- The window table is built from the npz (`bp/windows.py`).
+
+**Tests:** `python -m pytest bp/test_bp.py`: 54 pass. All synthetic data in the tests is
+tagged and refused by the reporting functions.
+
+**Still unresolved. These need a design decision before the BP analysis can run.**
+1. **Baseline readings cannot be both the baseline and scored.** Under the frozen
+   seven-inflation schedule, the readings in scored phases are BL1 and BL2 (rest) and A1
+   and B1 (task). FAM is discarded, and A2/B2 fall after the task ends, so they are
+   recovery and excluded.
+   - **If BL1/BL2 are scored,** the rest class consists of the baseline's own readings,
+     whose deltas are ±half their spread by construction. That is the same circularity
+     rule 2 forbids for EEG calibration windows.
+   - **If they are excluded,** reading-level binary B has no rest observations at all, and
+     neither do window-level B and C on rest windows. The pre-registered binary
+     hypothesis then cannot be tested.
+   - **Reading-level three-class B** would rest on two readings (A1, B1) per subject.
+   - `fusion.loso_reading_level` scores whatever readings it is given. Which readings
+     those are is not decided.
+2. **Phase boundaries have no source.** Labels need phase start and end times on the GDF
+   timeline. The sheet records cuff times and the two anchors, not phase boundaries, and
+   the GDF files carry no phase markers (only the acquisition server's drift-correction
+   codes). `bp/labels.py` takes a phase table as input.
+3. **Windows that straddle a phase boundary** are not scored (implementation choice: a
+   window must lie wholly inside one phase, as `load_gdf.py` requires windows to lie
+   wholly inside a hold-free run).
+4. **Status LATE readings** are still unusable, which the sheet does not intend ("taken
+   more than 30 s off the planned time" is not an invalid reading). This was not covered
+   by the decisions, so it is unchanged.
+5. **`load_gdf.py` writes no `session` array.** `bp/windows.py` assumes one recording per
+   subject and refuses an npz in which two recordings collide.
+
 ## Own data: pilot recordings
 
 ### Loader: `src/load_gdf.py` (held-sample gate)

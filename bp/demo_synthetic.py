@@ -51,17 +51,25 @@ def main() -> None:
     print("condition number of emitted deltas: "
           f"{np.linalg.cond(obs.to_numpy()):.1f}")
 
-    eeg = syn.make_synthetic_eeg_posteriors(wc, accuracy=0.55)
-    res = fu.loso_compare(wc, cols, "label", eeg)
-    print("\nper-subject balanced accuracy (mean over LOSO folds):")
+    # Model A is refit inside every outer and inner fold from (synthetic) EEG features.
+    obs = cv.observed_only(wc)
+    F = syn.make_synthetic_eeg_features(obs)
+    eeg = syn.synthetic_eeg_fit_predict(F, obs["label"].to_numpy())
+    res = fu.loso_compare(obs, cols, "label", eeg)
+    print(f"\nscored on {len(obs)} windows with a fresh BP reading (observed_only)")
+    print("per-subject balanced accuracy / macro-F1 (mean over LOSO folds):")
     for m in "ABC":
-        print(f"  model {m}: {res[f'bal_acc_{m}'].mean():.3f}")
-    ci = fu.paired_bootstrap_ci(res)
+        print(f"  model {m}: {res[f'bal_acc_{m}'].mean():.3f} / {res[f'macro_f1_{m}'].mean():.3f}")
+    # The reporting functions (paired_bootstrap_ci, minimum_detectable_effect) refuse
+    # synthetic input; the demo calls their internals to show the code path only.
+    ci = fu._paired_bootstrap(res["delta_CA"].to_numpy())
     print(f"  C - A    : {ci['mean']:+.3f}  "
           f"95% CI [{ci['ci_low']:+.3f}, {ci['ci_high']:+.3f}]  "
           f"({ci['sign_test_positive']}/{ci['n_subjects']} subjects positive)")
     print(f"  minimum detectable effect at n={ci['n_subjects']}, 80% power: "
-          f"{fu.minimum_detectable_effect(res):.3f}")
+          f"{fu._mde(res['delta_CA'].to_numpy()):.3f}")
+    print("alpha_eeg per fold (weight on EEG; 1.0 = EEG only):")
+    print("  " + ", ".join(f"{a:g}: {n}" for a, n in fu.alpha_distribution(res).items()))
 
     ctrl = fu.clock_only_control(wc, "label")
     print(f"\nclock-only leakage control (reading_age_s + bp_missing alone): "
@@ -70,7 +78,7 @@ def main() -> None:
           "  measurement schedule, not physiology, is carrying the label.")
 
     try:
-        cv.assert_real(wc)
+        fu.paired_bootstrap_ci(res)
     except cv.ProvenanceError as e:
         print(f"\nprovenance guard fired as intended:\n  {e}")
 

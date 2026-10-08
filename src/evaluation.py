@@ -21,6 +21,14 @@ compared like for like:
   - per-window predictions written to reports/predictions/<tag>.csv
     (row, subject, y_true, pred_13, pred_29, pred_47); src/degenerate_subjects.py
     --predictions reads these files.
+    - evaluate(..., keys={"t_start": ..., ...}) adds row-key columns, so the file can be
+      joined to a window table on (subject, t_start) rather than on position only.
+    - evaluate(..., proba=True) adds out-of-fold class probabilities,
+      proba_<seed>_<class index>, from the same fitted models (default and PCA paths;
+      not available with fit_predict). Their argmax is checked against pred_<seed>.
+    Both are off by default, so existing prediction files are unchanged.
+  - bandpower_fit_predict(F, y): model A for the BP fusion (bp/fusion.py), the same
+    StandardScaler + balanced logistic regression, refit on whatever rows fusion passes.
 
 Conditions (CONDITIONS) are defined on the scored window set, i.e. after dropping the
 windows that overlap each subject's calibration stretch (baseline_bandpower.calibration_split),
@@ -75,6 +83,37 @@ def loso_pca(F, y, groups, seed, n_components):
     return pred, per_subject
 
 
+def _model(seed, pca=None):
+    steps = [StandardScaler()]
+    if pca is not None:
+        steps.append(PCA(n_components=pca, random_state=seed))
+    steps.append(LogisticRegression(max_iter=2000, class_weight="balanced", random_state=seed))
+    return make_pipeline(*steps)
+
+
+def loso_proba(F, y, groups, seed, pca=None):
+    """Out-of-fold class probabilities, same folds and model as loso / loso_pca.
+    Columns follow the sorted classes of y; a class missing from a training fold
+    gets probability 0."""
+    classes = np.unique(y)
+    out = np.zeros((len(y), len(classes)))
+    for tr, te in LeaveOneGroupOut().split(F, y, groups):
+        m = _model(seed, pca).fit(F[tr], y[tr])
+        p = m.predict_proba(F[te])
+        for j, c in enumerate(m.classes_):
+            out[te, np.searchsorted(classes, c)] = p[:, j]
+    return out, classes
+
+
+def bandpower_fit_predict(F, y, seed=SEEDS[0]):
+    """Model A for bp/fusion.py: fit_predict(train_idx, test_idx) -> (proba, classes),
+    refitting the evaluation model on exactly the rows it is given."""
+    def fit_predict(train_idx, test_idx):
+        m = _model(seed).fit(F[train_idx], y[train_idx])
+        return m.predict_proba(F[test_idx]), m.classes_
+    return fit_predict
+
+
 def loso_custom(F, y, groups, seed, fit_predict):
     """Same folds as baseline_bandpower.loso, model supplied by fit_predict."""
     pred = np.empty_like(y)
@@ -98,10 +137,15 @@ def bootstrap_ci(y, pred, groups, seed=13, n=N_BOOT):
     return np.percentile(vals, [2.5, 97.5])
 
 
-def evaluate(F, y, groups, class_names, title, tag, verbose=True, pca=None, fit_predict=None):
+def evaluate(F, y, groups, class_names, title, tag, verbose=True, pca=None, fit_predict=None,
+             keys=None, proba=False):
     """LOSO over SEEDS on feature matrix F; prints a report, writes predictions, returns a summary.
-    pca: optional component count for the in-fold PCA sensitivity check."""
-    preds, bal, mf1 = {}, [], []
+    pca: optional component count for the in-fold PCA sensitivity check.
+    keys: optional {name: array} row keys written next to the predictions.
+    proba: also write out-of-fold class probabilities (not with fit_predict)."""
+    if proba and fit_predict is not None:
+        raise ValueError("proba=True needs an sklearn model; fit_predict returns labels only")
+    preds, bal, mf1, probas = {}, [], [], {}
     for seed in SEEDS:
         if fit_predict is not None:
             pred, _ = loso_custom(F, y, groups, seed, fit_predict)
@@ -110,6 +154,10 @@ def evaluate(F, y, groups, class_names, title, tag, verbose=True, pca=None, fit_
         else:
             pred, _ = loso(F, y, groups, seed)
         preds[seed] = pred
+        if proba:
+            P, classes = loso_proba(F, y, groups, seed, pca)
+            assert np.array_equal(classes[P.argmax(1)], pred), "proba argmax != predictions"
+            probas.update({f"proba_{seed}_{c}": P[:, j] for j, c in enumerate(classes)})
         bal.append(balanced_accuracy_score(y, pred))
         mf1.append(f1_score(y, pred, average="macro"))
     p0 = preds[SEEDS[0]]
@@ -125,8 +173,8 @@ def evaluate(F, y, groups, class_names, title, tag, verbose=True, pca=None, fit_
     chance = 1 / len(class_names)
 
     os.makedirs(PRED_DIR, exist_ok=True)
-    pd.DataFrame({"row": np.arange(len(y)), "subject": groups, "y_true": y,
-                  **{f"pred_{s}": preds[s] for s in SEEDS}}).to_csv(
+    pd.DataFrame({"row": np.arange(len(y)), "subject": groups, **(keys or {}), "y_true": y,
+                  **{f"pred_{s}": preds[s] for s in SEEDS}, **probas}).to_csv(
         os.path.join(PRED_DIR, f"{tag}.csv"), index=False)
 
     if verbose:

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPG 252 Pipeline Demo</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>CPG 252 pipeline demo</h1>
+    <p class="sub">Offline viewer over the tested pipeline. Nothing here is computed by the app:
+      every number comes from an existing function or a committed report, listed under each screen.</p>
+  </div>
+  <div class="picker">
+    <label>Dataset
+      <select id="ds">
+        <option value="eegmat">EEGMAT</option>
+        <option value="sam40">SAM 40</option>
+        <option value="gdf">GDF file (own)</option>
+      </select>
+    </label>
+    <label id="subjWrap">Subject <select id="subj"></select></label>
+    <label id="gdfWrap" hidden>File <select id="gdf"></select></label>
+    <span id="head" class="mono muted"></span>
+  </div>
+  <nav id="tabs">
+    <button data-tab="signal" class="active">1 Signal</button>
+    <button data-tab="pre">2 Preprocessing</button>
+    <button data-tab="feat">3 Features</button>
+    <button data-tab="results">4 Results</button>
+    <button data-tab="bp">5 BP</button>
+  </nav>
+  <div id="demoBar" hidden>Demo mode: fixed known-good selections; every screen loads in order.</div>
+</header>
+
+<main>
+  <section id="signal" class="screen active"></section>
+  <section id="pre" class="screen"></section>
+  <section id="feat" class="screen"></section>
+  <section id="results" class="screen"></section>
+  <section id="bp" class="screen">
+    <form id="bpForm" class="row">
+      <label>Session CSV <input id="bpCsv" size="34"></label>
+      <label>Sheet start s <input id="a1" size="6"></label>
+      <label>GDF start s <input id="a2" size="6"></label>
+      <label>Sheet end s <input id="a3" size="6"></label>
+      <label>GDF end s <input id="a4" size="6"></label>
+      <button type="submit">Load session</button>
+    </form>
+    <div id="bpOut"></div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

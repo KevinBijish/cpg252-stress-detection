@@ -43,6 +43,68 @@ python -m venv .venv
 
 ---
 
+## Demo application (`app/`)
+
+A local, offline viewer over the tested pipeline, for the capstone demonstration.
+
+```
+.venv\Scripts\python.exe -m pip install -r requirements-app.txt   # Flask; one-time
+python app/server.py --demo        # http://127.0.0.1:8252, fixed known-good selections
+python app/server.py               # pick dataset / subject / GDF file yourself
+python tests/test_app.py           # acceptance test
+```
+
+**The app computes nothing.** Every number it shows comes from a call to existing,
+tested code, or is read verbatim from a committed report:
+- `src/` loaders, `preprocess.py`, `evaluation.py`, `baseline_bandpower.py`,
+  `load_gdf` and `inspect_gdf`;
+- `bp/` covariates, sheet, fusion, labels and synthetic.
+
+The frontend only draws. Each screen lists its sources:
+- the code files called, with the commit that last changed each, and a flag if the
+  working copy differs;
+- the raw data files, with their SHA-256 from `manifest.csv`;
+- the report files, with their commit.
+
+**Values the existing code does not return** are shown as "not available" rather than
+computed:
+- the native-rate raw trace and native sample rate for EEGMAT and SAM 40 (their
+  loaders return the high-passed 200 Hz signal);
+- durations in seconds;
+- the REVE patch count, which `reve_features.extract` only prints. The app reads it
+  from the committed extraction log and never loads the REVE model.
+
+**Screens**
+
+| Screen | What it shows | Source |
+|---|---|---|
+| 1 Signal | Fp1 trace, sample rate, sample count. For GDF: the quality report (held fraction overall and per 10 s segment, rail fraction, gate result with the measured figure) | loaders; `reports/gdf_quality/*.json` written by `load_gdf.load_recording` |
+| 2 Preprocessing | 200 Hz trace with the 25 s / 12.5 s windows; calibration window and excluded windows marked. A GDF that fails the gate shows the refusal and no windows | `evaluation.load_dataset` and `scored_split` |
+| 3 Features | Band power for a selected window, raw and calibration-normalised; REVE embedding dimensions and that window's pooled embedding | `band_features`, `baseline_normalise`; committed embedding files |
+| 4 Results | The primary comparison table with intervals, and the chance line on every condition. Nirabi is not included | `reports/bandpower_scored_output.txt`, `reve_probe_summary.csv`, `eegnet_summary.csv` |
+| 5 BP | Session CSV through `sheet.py`, readings and status codes, two-anchor drift correction, covariates, observed vs unobserved windows, and the A vs C comparison with the α selected per fold | `bp/` |
+
+**Synthetic input is labelled.**
+- **The BP sheet:** a sheet that is not hashed in `manifest.csv` is tagged synthetic by
+  the provenance rule. The shipped template (`bp/bp_sheet_template.csv`) is one.
+- **Window grid and A vs C cohort:** no own EEG recording has passed the gate yet, so
+  both are synthetic.
+- **The BP screen** therefore carries a SYNTHETIC banner, and shows the reporting
+  functions' provenance gate refusing to produce an interval.
+
+**`--demo` selections:** EEGMAT subject 0, SAM 40 subject 1, `test01.gdf` (refused by
+the gate), and the BP template with example anchors. Every screen loads in order.
+Add `#pre`, `#feat`, `#results` or `#bp` to the URL to open a screen directly.
+
+**Offline:**
+- The server binds to 127.0.0.1.
+- The page loads no external resource; the test checks this.
+- Nothing downloads at run time.
+
+**Side effect:** "Run gate" on an ungated GDF calls `load_gdf.load_recording`. That
+writes the quality report and manifest row exactly as the pipeline does. Nothing else
+writes to the repo.
+
 ## Known issues and limitations
 
 - **Resampling differs between loaders** (logged 2026-10-09; no loader changed). All

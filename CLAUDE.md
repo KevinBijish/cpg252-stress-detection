@@ -255,6 +255,8 @@ python src/extract_reve.py --datasets nirabi   # one dataset only
 python src/reve_probe.py [--datasets nirabi]   # REVE linear probe, same protocol (~20 min CPU for all)
 python src/eegnet_probe.py [--conditions ...]  # EEGNet; summary rows for other conditions are kept
 python src/degenerate_subjects.py --predictions reports/predictions/<tag>.csv --names ...
+python app/server.py [--demo]      # offline demo app, 127.0.0.1:8252 (pip install -r requirements-app.txt)
+python tests/test_app.py           # app acceptance test
 ```
 When redirecting script output to a file (e.g. `reports/*.txt`), set
 `PYTHONIOENCODING=utf-8`; the Windows console encoding mangles `±`. The canonical
@@ -313,6 +315,12 @@ commands for every dataset, including the Nirabi subject list, are in the README
   "recording" uses task windows for its statistics, violates rule 2, and is marked
   `"reportable": false` in manifest `meta`; never report it. All modes drop the windows
   that overlap the calibration stretch, so they share identical rows.
+- **`app/` (demo application) computes nothing.** `app/server.py` only calls existing
+  functions in `src/` and `bp/`, selects rows, and reads committed reports. The frontend
+  (`app/static/`) only draws. Never add analysis logic there. If a value isn't returned
+  by existing code, show it as unavailable rather than computing it. Every response
+  lists its sources (code commit, manifest hash, report commit). Synthetic BP input
+  stays behind the provenance gate. No external URLs (`tests/test_app.py` checks this).
 - `notebooks/eegmat_fp1_pipeline.py` is the original single-file reference script the
   `src/` modules were ported from; nothing imports it.
 

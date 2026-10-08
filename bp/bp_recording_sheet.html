@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPG 252 — BP recording sheet</title>
+<style>
+  /* Print-first instrument. Every choice below is about transcription error,
+     not appearance: pre-printed rows, one box per digit group, elapsed time
+     rather than wall clock, and a mandatory anchor block that cannot be
+     skipped without leaving a visibly empty field. */
+  @page { size: A4 portrait; margin: 12mm 10mm; }
+  html { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt; color: #000; }
+  body { margin: 0; background: #fff; }
+  h1 { font-size: 13pt; margin: 0 0 1mm; letter-spacing: 0.2px; }
+  .sub { font-size: 8.5pt; margin: 0 0 3mm; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 0.6pt solid #000; padding: 1.6mm 1.2mm; vertical-align: middle; }
+  th { font-size: 8pt; font-weight: 700; text-align: left; background: #ececec; }
+  .grid td { height: 10mm; }
+  .grid td.fill { background: #f6f6f6; font-size: 8pt; }
+  .hdr td { height: 7mm; font-size: 8.5pt; }
+  .hdr .lab { width: 26mm; background: #ececec; font-weight: 700; font-size: 8pt; }
+  .anchor { border: 1.6pt solid #000; padding: 2mm; margin: 3mm 0; }
+  .anchor h2 { font-size: 9.5pt; margin: 0 0 1.5mm; }
+  .anchor ol { margin: 0 0 0 5mm; padding: 0; font-size: 8.5pt; line-height: 1.45; }
+  .note { font-size: 8pt; line-height: 1.4; }
+  .two { display: flex; gap: 4mm; }
+  .two > * { flex: 1; }
+  .sig { margin-top: 3mm; font-size: 8.5pt; }
+  .tick { font-size: 12pt; letter-spacing: 2mm; }
+  section { break-inside: avoid; }
+  .mt { margin-top: 3mm; }
+</style>
+</head>
+<body>
+
+<h1>CPG 252 — Blood pressure recording sheet</h1>
+<p class="sub">One sheet per participant session. Write <strong>elapsed time from T0 as mm:ss</strong>, never wall-clock time.
+Fill every box; use a dash for anything genuinely not applicable. Do not erase — strike through and rewrite.</p>
+
+<table class="hdr">
+  <tr>
+    <td class="lab">Participant ID</td><td style="width:22mm"></td>
+    <td class="lab">Session date</td><td style="width:26mm"></td>
+    <td class="lab">Operator</td><td></td>
+  </tr>
+  <tr>
+    <td class="lab">Cuff arm</td><td>L &nbsp;/&nbsp; R</td>
+    <td class="lab">Cuff size</td><td>S / M / L</td>
+    <td class="lab">Monitor ID</td><td></td>
+  </tr>
+  <tr>
+    <td class="lab">Posture</td><td>seated, feet flat</td>
+    <td class="lab">Timer device</td><td></td>
+    <td class="lab">EEG file name</td><td></td>
+  </tr>
+</table>
+
+<div class="anchor">
+  <h2>T0 anchor — do this before anything else</h2>
+  <ol>
+    <li>Start the OpenViBE recording. Fire the <strong>session-start stimulation marker</strong>.</li>
+    <li>At that same instant, start the stopwatch and write the wall-clock time here:
+      <strong>T0 wall clock __ __ : __ __ : __ __</strong> &nbsp; marker fired <span class="tick">☐</span></li>
+    <li>At the end of the session, fire the <strong>session-end marker</strong> and write:
+      <strong>T_end stopwatch __ __ : __ __</strong> &nbsp; wall clock __ __ : __ __ : __ __ &nbsp; marker fired <span class="tick">☐</span></li>
+  </ol>
+  <p class="note" style="margin:1.5mm 0 0">The two anchors give a linear map from sheet time to GDF time and expose stopwatch drift.
+  If either anchor box is empty, the whole session's BP data is unusable — check both before the participant leaves.</p>
+</div>
+
+<section>
+<table class="grid">
+  <tr>
+    <th style="width:14mm">Checkpoint</th>
+    <th style="width:17mm">Planned<br>mm:ss</th>
+    <th style="width:19mm">Cuff START<br>mm:ss</th>
+    <th style="width:19mm">Reading SHOWN<br>mm:ss</th>
+    <th style="width:16mm">SYS</th>
+    <th style="width:16mm">DIA</th>
+    <th style="width:16mm">PULSE</th>
+    <th style="width:14mm">Status<br><span style="font-weight:normal">OK / ERR / MOVE / DISCARD</span></th>
+    <th>Notes (movement, talking, discomfort, repeat)</th>
+  </tr>
+  <tr><td class="fill"><strong>FAM</strong><br>familiarisation — discarded</td><td class="fill">01:00</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="fill"><strong>BL1</strong><br>baseline</td><td class="fill">03:00</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="fill"><strong>BL2</strong><br>baseline</td><td class="fill">08:00</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="fill"><strong>A1</strong><br>task A +90 s</td><td class="fill">12:08</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="fill"><strong>A2</strong><br>task A end +60 s</td><td class="fill">16:38</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="fill"><strong>B1</strong><br>task B +90 s</td><td class="fill">23:08</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="fill"><strong>B2</strong><br>task B end +60 s</td><td class="fill">27:38</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="fill">EXTRA</td><td class="fill">&mdash;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="fill">EXTRA</td><td class="fill">&mdash;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<p class="note">Planned times are targets, not records. <strong>Always write the real cuff START and the real time the number appeared</strong> —
+the analysis uses the midpoint of those two, because a cuff reading is an average over the whole deflation, not an instant.
+If a reading is retaken, fill a new row (EXTRA) rather than overwriting the failed one. Seven inflations only — do not add unscheduled readings, and do not re-measure a baseline that looks wrong.</p>
+</section>
+
+<section class="mt">
+<div class="two">
+  <table>
+    <tr><th colspan="4">Self-reported stress after each phase (circle one)</th></tr>
+    <tr><td style="width:30mm">Baseline / rest</td><td>low</td><td>moderate</td><td>high</td></tr>
+    <tr><td>Task</td><td>low</td><td>moderate</td><td>high</td></tr>
+    <tr><td>Recovery</td><td>low</td><td>moderate</td><td>high</td></tr>
+    <tr><td>Time asked (mm:ss)</td><td colspan="3"></td></tr>
+  </table>
+  <table>
+    <tr><th colspan="2">Status codes — write one per reading</th></tr>
+    <tr><td style="width:14mm"><strong>OK</strong></td><td>clean reading, participant still and quiet</td></tr>
+    <tr><td><strong>MOVE</strong></td><td>arm moved, participant spoke, or cuff shifted</td></tr>
+    <tr><td><strong>ERR</strong></td><td>monitor showed an error symbol or no number</td></tr>
+    <tr><td><strong>RPT</strong></td><td>this row is a repeat of the row above</td></tr>
+    <tr><td><strong>LATE</strong></td><td>taken more than 30 s off the planned time</td></tr>
+  </table>
+</div>
+</section>
+
+<section class="mt">
+<p class="note"><strong>End-of-session checklist</strong> — tick each: <span class="tick">☐</span> both anchors written
+<span class="tick">☐</span> every row has cuff START and SHOWN times <span class="tick">☐</span> every row has a status code
+<span class="tick">☐</span> self-reports circled for all three phases <span class="tick">☐</span> EEG file name written above
+<span class="tick">☐</span> photo of this sheet taken <span class="tick">☐</span> sheet number written on the photo</p>
+<p class="sig">Operator signature ______________________________ &nbsp;&nbsp; Sheet __ of __ &nbsp;&nbsp; Entered into CSV by ______________ on __ / __ / ____</p>
+</section>
+
+</body>
+</html>

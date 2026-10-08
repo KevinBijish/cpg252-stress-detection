@@ -1,0 +1,386 @@
+"""Tests for the BP covariate and fusion path. Run: python -m pytest bp/test_bp.py -q"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from bp import covariates as cv
+from bp import fusion as fu
+from bp import synthetic as syn
+
+
+@pytest.fixture(scope="module")
+def session():
+    r = syn.make_synthetic_readings(n_subjects=20, seed=7)
+    b = cv.compute_baselines(r)
+    d = cv.compute_deltas(r, b)
+    w = syn.make_synthetic_windows(r)
+    wc = cv.build_window_covariates(w, d)
+    return r, b, d, w, wc
+
+
+# --- provenance guard -------------------------------------------------------
+
+def test_synthetic_cannot_reach_reporting(session):
+    r = session[0]
+    assert cv.get_provenance(r) == cv.SYNTHETIC
+    with pytest.raises(cv.ProvenanceError):
+        cv.assert_real(r)
+
+
+def test_provenance_survives_the_pipeline(session):
+    _, _, d, _, wc = session
+    assert cv.get_provenance(d) == cv.SYNTHETIC
+    assert cv.get_provenance(wc) == cv.SYNTHETIC
+
+
+def test_unlabelled_frame_is_refused():
+    with pytest.raises(cv.ProvenanceError):
+        cv.assert_real(pd.DataFrame({"a": [1]}))
+
+
+# --- reading-level correctness ---------------------------------------------
+
+def test_reading_time_is_inflation_midpoint(session):
+    r = session[0]
+    expected = (r["cuff_start_s"] + r["display_s"]) / 2
+    assert np.allclose(r["reading_time_s"], expected)
+    # and is strictly earlier than the displayed number
+    assert (r["reading_time_s"] < r["display_s"]).all()
+
+
+def test_derived_values_match_the_report_formulas(session):
+    r = session[0]
+    assert np.allclose(r["map"], (r["systolic"] + 2 * r["diastolic"]) / 3)
+    assert np.allclose(r["pp"], r["systolic"] - r["diastolic"])
+
+
+def test_implausible_rows_are_not_usable():
+    r = syn.make_synthetic_readings(n_subjects=2, seed=1, missing_rate=0.0)
+    r.loc[0, "systolic"] = 40          # out of range
+    r.loc[1, "diastolic"] = 200        # dbp > sbp
+    r = cv.validate_readings(cv.set_provenance(r.drop(columns=[
+        c for c in ["reading_time_s", "cuff_duration_s", "implausible", "usable", "map", "pp"]
+        if c in r], errors="ignore"), cv.SYNTHETIC))
+    assert not r.loc[0, "usable"]
+    assert not r.loc[1, "usable"]
+
+
+def test_reversed_times_flag_the_row_not_the_session():
+    """One transcription typo must not block the whole batch: the row is marked
+    unusable and the remaining readings still process."""
+    r = syn.make_synthetic_readings(n_subjects=2, seed=2, missing_rate=0.0)
+    bad = r[["subject", "session", "checkpoint", "cuff_start_s", "display_s",
+             "systolic", "diastolic", "pulse", "arm", "posture", "status"]].copy()
+    bad.loc[0, "display_s"] = bad.loc[0, "cuff_start_s"] - 5
+    out = cv.validate_readings(cv.set_provenance(bad, cv.SYNTHETIC))
+    assert bool(out.loc[0, "time_order_bad"])
+    assert not bool(out.loc[0, "usable"])
+    assert out.loc[1:, "usable"].any()
+
+
+def test_missing_pulse_does_not_invalidate_a_good_bp_reading():
+    r = syn.make_synthetic_readings(n_subjects=1, seed=3, missing_rate=0.0)
+    bad = r[["subject", "session", "checkpoint", "cuff_start_s", "display_s",
+             "systolic", "diastolic", "pulse", "arm", "posture", "status"]].copy()
+    row = bad.index[bad["status"] == "OK"][0]
+    bad.loc[row, "pulse"] = np.nan
+    out = cv.validate_readings(cv.set_provenance(bad, cv.SYNTHETIC))
+    assert bool(out.loc[row, "usable"])
+
+
+def test_clock_columns_are_not_model_features(session):
+    wc = session[4]
+    feats = cv.feature_columns(wc)
+    assert "reading_age_s" not in feats
+    assert "bp_missing" not in feats
+    for c in ("reading_age_s", "bp_missing"):
+        assert c in wc.columns
+
+
+def test_no_window_uses_a_reading_that_had_not_finished(session):
+    """Availability is governed by display time; a window may not use a cuff
+    reading whose inflation was still running when the window ended."""
+    _, _, d, _, wc = session
+    usable = d[d["usable"]]
+    obs = wc[wc["bp_missing"] == 0]
+    for (subj, sess), g in obs.groupby(["subject", "session"]):
+        r = usable[(usable["subject"] == subj) & (usable["session"] == sess)]
+        assert (g["win_end_s"] >= r["display_s"].min()).all()
+
+
+def test_observed_only_drops_missing_rows(session):
+    wc = session[4]
+    obs = cv.observed_only(wc)
+    assert (obs["bp_missing"] == 0).all()
+    assert cv.feature_columns(obs) == cv.feature_columns(wc)
+
+
+def test_bp_missing_alone_is_at_chance_under_the_frozen_schedule(session):
+    """bp_missing stays out of the feature set on principle, and under the
+    frozen seven-inflation schedule it also carries no label information: with
+    readings spread across two stressors and two recoveries, missingness no
+    longer tracks phase. Regression guard on the schedule, not just the model."""
+    wc = session[4]
+    eeg = syn.make_synthetic_eeg_posteriors(wc)
+    res = fu.loso_compare(wc, ["bp_missing"], "label", eeg)
+    chance = 1.0 / wc["label"].nunique()
+    assert res["bal_acc_B"].mean() < chance + 0.05
+
+
+def test_alpha_one_is_eeg_only():
+    rng = np.random.default_rng(2)
+    pa, pb = rng.dirichlet([2, 2, 2], 20), rng.dirichlet([2, 2, 2], 20)
+    assert np.allclose(fu.log_pool(pa, pb, 1.0), pa, atol=1e-6)
+
+
+def test_alpha_selection_prefers_the_informative_branch():
+    rng = np.random.default_rng(4)
+    y = rng.integers(0, 3, 300)
+    groups = rng.integers(0, 10, 300)
+    flat = np.full((300, 3), 1 / 3)
+    sharp = np.full((300, 3), 0.05)
+    sharp[np.arange(300), y] = 0.9
+    # BP branch uninformative -> weight pinned at the EEG end.
+    assert fu.select_alpha(sharp, flat, y, groups) == 1.0
+    # EEG branch uninformative -> weight must come off 1.0. It need not go near
+    # 0: pooling against a uniform branch leaves the argmax unchanged for every
+    # alpha < 1, so the tie-break keeps the largest such weight.
+    assert fu.select_alpha(flat, sharp, y, groups) < 1.0
+
+
+# --- baselines and deltas ---------------------------------------------------
+
+def test_baseline_is_mean_of_usable_bl_checkpoints(session):
+    r, b, _, _, _ = session
+    subj = b.loc[0, "subject"]
+    bl = r[(r["subject"] == subj) & r["checkpoint"].isin(["BL1", "BL2"]) & r["usable"]]
+    assert b.loc[0, "systolic_base"] == pytest.approx(bl["systolic"].mean())
+
+
+def test_baseline_delta_is_zero_at_baseline(session):
+    _, _, d, _, _ = session
+    bl = d[(d["checkpoint"] == "BL1") & (d["n_baseline"] == 1) & d["usable"]]
+    if len(bl):
+        assert np.allclose(bl["d_systolic"], 0.0)
+
+
+def test_absolute_vs_percent_delta_modes():
+    r = syn.make_synthetic_readings(n_subjects=5, seed=4, missing_rate=0.0)
+    b = cv.compute_baselines(r)
+    d_abs = cv.compute_deltas(r, b, cv.BPConfig(delta_mode="absolute"))
+    d_pct = cv.compute_deltas(r, b, cv.BPConfig(delta_mode="percent"))
+    ratio = d_pct["d_systolic"] / d_abs["d_systolic"]
+    assert np.allclose(ratio.dropna(), 100.0 / d_abs["systolic_base"][ratio.notna()])
+
+
+def test_task_readings_rise_by_a_realistic_amount(session):
+    """Sanity check on the synthetic magnitudes themselves: ~112 -> ~127 SBP."""
+    _, _, d, _, _ = session
+    task = d[(d["checkpoint"] == "A1") & d["usable"]]
+    assert 8.0 < task["d_systolic"].mean() < 22.0
+    base = d[d["checkpoint"] == "BL1"]["systolic"].mean()
+    assert 104 < base < 120
+
+
+# --- collinearity -----------------------------------------------------------
+
+def test_absolute_deltas_of_all_four_measures_are_rank_two(session):
+    """The reason feature_set never emits sbp, dbp, map and pp together."""
+    _, _, d, _, _ = session
+    M = d[["d_systolic", "d_diastolic", "d_map", "d_pp"]].dropna().to_numpy()
+    assert np.linalg.matrix_rank(M, tol=1e-8) == 2
+
+
+def test_emitted_feature_set_is_full_rank(session):
+    _, _, _, _, wc = session
+    cols = [c for c in cv.feature_columns(wc) if c.startswith("d_")]
+    M = wc.loc[wc["bp_missing"] == 0, cols].to_numpy()
+    assert np.linalg.matrix_rank(M, tol=1e-8) == len(cols)
+
+
+# --- window alignment -------------------------------------------------------
+
+def test_no_covariate_sees_the_future(session):
+    _, _, d, _, wc = session
+    usable = d[d["usable"]]
+    for subj, w in wc[wc["bp_missing"] == 0].groupby("subject"):
+        first_reading = usable[usable["subject"] == subj]["reading_time_s"].min()
+        assert (w["win_end_s"] >= first_reading).all()
+
+
+def test_reading_age_is_consistent(session):
+    _, _, _, _, wc = session
+    obs = wc[wc["bp_missing"] == 0]
+    assert (obs["reading_age_s"] >= 0).all()
+    assert (obs["reading_age_s"] <= cv.BPConfig().max_staleness_s).all()
+
+
+def test_stale_readings_become_missing():
+    r = syn.make_synthetic_readings(n_subjects=3, seed=5, missing_rate=0.0)
+    b = cv.compute_baselines(r)
+    d = cv.compute_deltas(r, b)
+    w = syn.make_synthetic_windows(r)
+    tight = cv.build_window_covariates(w, d, cv.BPConfig(max_staleness_s=45.0))
+    loose = cv.build_window_covariates(w, d, cv.BPConfig(max_staleness_s=600.0))
+    assert tight["bp_missing"].sum() > loose["bp_missing"].sum()
+
+
+def test_missing_rows_are_zero_filled_and_flagged(session):
+    _, _, _, _, wc = session
+    miss = wc[wc["bp_missing"] == 1]
+    for c in [c for c in cv.feature_columns(wc) if c.startswith("d_")]:
+        assert (miss[c] == 0).all()
+    assert wc[[c for c in cv.feature_columns(wc)]].notna().all().all()
+
+
+def test_cuff_overlap_windows_are_identified(session):
+    r, _, _, w, _ = session
+    flag = cv.mark_cuff_overlap(w, r)
+    assert flag.any()
+    # a window entirely inside an inflation interval must be flagged
+    row = r.iloc[0]
+    inside = (
+        (w["subject"] == row["subject"])
+        & (w["win_start_s"] >= row["cuff_start_s"])
+        & (w["win_end_s"] <= row["display_s"])
+    )
+    if inside.any():
+        assert flag[inside].all()
+
+
+def test_cuff_exclusion_cost_is_measurable(session):
+    r, _, _, w, _ = session
+    flag = cv.mark_cuff_overlap(w, r)
+    task = w["phase"] == "task"
+    lost = flag[task].mean()
+    # Report it rather than assert a tight bound; it must be non-trivial.
+    assert 0.05 < lost < 0.6, f"task windows lost to cuff: {lost:.1%}"
+
+
+# --- fusion -----------------------------------------------------------------
+
+def test_loso_runs_and_holds_out_whole_subjects(session):
+    _, _, _, _, wc = session
+    eeg = syn.make_synthetic_eeg_posteriors(wc, accuracy=0.55)
+    res = fu.loso_compare(wc, cv.feature_columns(wc), "label", eeg)
+    assert len(res) == wc["subject"].nunique()
+    assert set(res["subject"]) == set(wc["subject"].unique())
+    for col in ["bal_acc_A", "bal_acc_B", "bal_acc_C"]:
+        assert res[col].between(0, 1).all()
+
+
+def test_fusion_beats_a_useless_eeg_branch(session):
+    """Smoke test of the fusion wiring, not a claim about real data: with a
+    chance-level A, C should track B rather than collapse."""
+    _, _, _, _, wc = session
+    k = wc["label"].nunique()
+    flat = np.full((len(wc), k), 1.0 / k)
+    res = fu.loso_compare(wc, cv.feature_columns(wc), "label", flat)
+    assert res["bal_acc_C"].mean() > res["bal_acc_A"].mean()
+
+
+def test_eeg_posterior_shape_is_checked(session):
+    _, _, _, _, wc = session
+    with pytest.raises(ValueError, match="eeg_proba must be"):
+        fu.loso_compare(wc, cv.feature_columns(wc), "label", np.zeros((len(wc), 7)))
+
+
+def test_bootstrap_ci_brackets_the_mean(session):
+    _, _, _, _, wc = session
+    eeg = syn.make_synthetic_eeg_posteriors(wc)
+    res = fu.loso_compare(wc, cv.feature_columns(wc), "label", eeg)
+    ci = fu.paired_bootstrap_ci(res, n_boot=2000)
+    assert ci["ci_low"] <= ci["mean"] <= ci["ci_high"]
+    assert ci["n_subjects"] == len(res)
+
+
+def test_minimum_detectable_effect_is_positive(session):
+    _, _, _, _, wc = session
+    eeg = syn.make_synthetic_eeg_posteriors(wc)
+    res = fu.loso_compare(wc, cv.feature_columns(wc), "label", eeg)
+    assert fu.minimum_detectable_effect(res) > 0
+
+
+def test_clock_only_control_runs(session):
+    """On a schedule this regular the control is EXPECTED to score above chance -
+    that is the warning the control exists to raise."""
+    _, _, _, _, wc = session
+    ctrl = fu.clock_only_control(wc, "label")
+    assert len(ctrl) == wc["subject"].nunique()
+
+
+# --- sheet transcription ----------------------------------------------------
+
+from bp import sheet as sh  # noqa: E402
+
+
+def test_parse_mmss():
+    assert sh.parse_mmss("12:30") == 750
+    assert sh.parse_mmss(" 0:05 ") == 5
+    assert np.isnan(sh.parse_mmss("-"))
+    with pytest.raises(ValueError):
+        sh.parse_mmss("12:75")
+    with pytest.raises(ValueError):
+        sh.parse_mmss("1230")
+
+
+def test_two_anchor_map_removes_drift():
+    # stopwatch ran 1260 s while the GDF ran 1261.5 s -> ~1.5 s drift
+    a = sh.Anchors(sheet_start_s=0, gdf_start_s=4.2, sheet_end_s=1260, gdf_end_s=1265.7)
+    assert a.to_gdf(0) == pytest.approx(4.2)
+    assert a.to_gdf(1260) == pytest.approx(1265.7)
+    rep = sh.anchor_report(a)
+    assert rep["drift_s"] == pytest.approx(1.5)
+    assert rep["accept"]
+
+
+def test_single_anchor_is_offset_only_and_flagged():
+    a = sh.Anchors(sheet_start_s=0, gdf_start_s=4.2)
+    assert a.scale == 1.0
+    assert a.to_gdf(100) == pytest.approx(104.2)
+    assert sh.anchor_report(a)["single_anchor"]
+
+
+def test_excess_drift_is_rejected():
+    a = sh.Anchors(0, 0, 1200, 1215)
+    assert not sh.anchor_report(a, max_drift_s=2.0)["accept"]
+
+
+def test_transcribe_sheet_produces_loadable_readings():
+    raw = pd.DataFrame(
+        {
+            "subject": ["P01"] * 3,
+            "session": [1, 1, 1],
+            "checkpoint": ["BL1", "BL2", "S1"],
+            "cuff_start_mmss": ["00:22", "05:22", "12:52"],
+            "display_mmss": ["01:00", "06:00", "13:30"],
+            "systolic": [113, 111, 128],
+            "diastolic": [73, 71, 81],
+            "pulse": [70, 69, 83],
+            "arm": ["left"] * 3,
+            "posture": ["seated"] * 3,
+            "status": ["OK", "OK", "OK"],
+        }
+    )
+    a = sh.Anchors(0, 3.0, 1260, 1263.0)
+    tr = sh.transcribe_sheet(raw, a)
+    r = cv.validate_readings(cv.set_provenance(tr, cv.SYNTHETIC))
+    assert r["usable"].all()
+    assert r.loc[0, "reading_time_s"] == pytest.approx((22 + 60) / 2 + 3.0, abs=0.1)
+    assert (r["cuff_duration_s"] > 30).all()
+
+
+def test_missing_time_marks_the_reading_unusable():
+    raw = pd.DataFrame(
+        {
+            "subject": ["P01"], "session": [1], "checkpoint": ["S1"],
+            "cuff_start_mmss": ["-"], "display_mmss": ["13:30"],
+            "systolic": [128], "diastolic": [81], "pulse": [83],
+            "arm": ["left"], "posture": ["seated"], "status": ["OK"],
+        }
+    )
+    tr = sh.transcribe_sheet(raw, sh.Anchors(0, 0))
+    assert tr.loc[0, "status"] == "ERR"

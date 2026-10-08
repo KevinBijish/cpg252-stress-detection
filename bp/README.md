@@ -6,7 +6,7 @@
     bp/windows.py      window table from a frozen-interface npz (win_end_s = t_start + WIN_S)
     bp/geometry.py     WIN_S / STEP_S from src/preprocess.py (nothing here hard-codes them)
     bp/sheet.py        mm:ss transcription + two-anchor GDF drift correction
-    bp/fusion.py       LOSO models A/B/C (A refit in every fold), reading-level B, bootstrap
+    bp/fusion.py       LOSO models A/B/C (A refit in every fold), subject bootstrap; reading-level B utility (not reported)
     bp/synthetic.py    SYNTHETIC generator — code-path proof only
     bp/demo_synthetic.py
     bp/test_bp.py

@@ -138,6 +138,11 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
 - **Window-to-reading mapping:** the most recent reading already displayed when the
   window ends, if it is at most 180 s old (`max_staleness_s`); no phase check. Windows
   within ±10 s of any cuff inflation are excluded (see below).
+  - **A window whose most recent reading is BL1 or BL2 has no BP observation** (flagged
+    `bl_carried`, `bp_missing = 1`). Its deltas are taken against the mean of BL1 and
+    BL2, so they are near zero by construction: half the within-baseline spread, which
+    varies by subject. `observed_only` drops these windows; model A keeps them and C
+    gates to A there. In practice every rest window is unobserved.
 - **Fusion:** single-weight log-linear, **p_fused ∝ p_EEG^α · p_BP^(1−α), where α is the
   weight on EEG** (α = 1 is EEG only). Reported as `alpha_eeg`, and the convention is
   stated wherever the per-fold α distribution is reported.
@@ -146,24 +151,35 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   - **Model A is refit inside every outer and inner fold** (a fitting function, never
     precomputed out-of-fold posteriors, which come from models that saw the held-out
     subject).
-- **Models, under identical LOSO folds:**
+- **Models, under identical LOSO folds. Reported: A and C only.**
   - A = EEG only (band-power logistic regression, `evaluation.bandpower_fit_predict`)
-  - B = BP + cuff pulse: StandardScaler + L2 multinomial logistic regression, C = 1.0,
-    balanced class weights
-  - C = fused
-  - C − A is the reported contribution, scored on the intersection of windows all three
-    models can score (`covariates.observed_only`). Balanced accuracy and macro-F1, per
-    subject; subject bootstrap with seed 13 and 2000 resamples.
-- **Model B is window level only** (amended 2026-10-09). It is reported per subject with
-  the subject-level bootstrap only, never a window-level confidence interval anywhere,
-  and always with its replication stated: roughly 4 distinct feature vectors per subject
-  (`fusion.replication_note`).
-  - **Protocol limitation: reading-level inference is not estimable under the
-    seven-inflation schedule.** The only readings in the rest phase are BL1 and BL2, the
-    baseline pair the deltas are computed from, so a reading-level rest class would be
-    the baseline itself. (The task-phase readings are A1 and B1; A2 and B2 fall in
-    recovery.) `fusion.loso_reading_level` is kept as a utility marked not reported, and
-    the reporting functions refuse its output.
+  - C = fused. **A and C are compared on the full scored window set**; C − A is the
+    reported contribution: balanced accuracy and macro-F1 per subject, subject bootstrap
+    with seed 13 and 2000 resamples, never a window-level confidence interval anywhere,
+    always with `fusion.replication_note`.
+  - B = BP + cuff pulse (StandardScaler + L2 multinomial logistic regression, C = 1.0,
+    balanced class weights) is **a component of C, not a standalone reported model**. It
+    is fitted only on observed windows of the training subjects, acts only on observed
+    windows, and is never fitted on a single class: if the observed training windows
+    hold fewer than two classes, B is unidentified in that fold and C == A there.
+  - Observed windows are task windows, carrying about 2 distinct BP vectors per subject
+    (A1 and B1), so they are replicated.
+- **Protocol limitation (2026-10-09): the seven-inflation schedule provides no rest
+  reading independent of the baseline definition, so no unconfounded rest observation
+  exists at either reading or window level.**
+  - The only rest-phase readings are BL1 and BL2, the pair the deltas are computed from.
+    (The task-phase readings are A1 and B1; A2 and B2 fall in recovery.)
+  - **Reading level:** a rest class would be the baseline itself, so reading-level
+    inference is not estimable. `fusion.loso_reading_level` is kept as a utility marked
+    not reported, and the reporting functions refuse its output.
+  - **Window level:** rest windows carry BL1/BL2 and are unobserved, so among observed
+    windows B has only one class on binary task-versus-rest. **On binary, B is
+    unidentified, C == A, and C − A is 0 by construction**: the pre-registered binary
+    expectation below cannot be tested with this protocol. On three-class, B is fitted
+    on task windows (rated low / moderate / high) and C − A is estimable.
+  - **Considered and rejected: an eighth inflation** (a rest reading outside the baseline
+    pair, e.g. a third rest reading not used for the baseline). Rejected to keep the
+    protocol frozen before collection.
 - **Sessions with no usable baseline** are excluded from B and C, kept in A, and counted
   (`covariates.no_baseline_sessions`); their deltas are never zero-filled.
 - **Status LATE** (taken more than 30 s off the planned time) is usable and flagged
@@ -172,7 +188,8 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   original; after a usable original they are a conflict and unused; with no matching
   checkpoint they are unresolved and unused. All cases are counted, none silently dropped.
 - **Pre-registered expectation:** BP improves binary task-versus-rest and does not
-  improve three-class self-reported stress.
+  improve three-class self-reported stress. (Unchanged as registered. The binary half is
+  untestable under the protocol limitation above, and is reported as such.)
 - **Phase boundaries come from OpenViBE stimulation markers**, like cuff inflations.
   Marker scheme (`bp/markers.py`, printed on the recording sheet): anchors 0x8001/0x8002;
   rest 0x8007/0x8008; task A 0x8101/0x8102; recovery A 0x8103/0x8104; task B
@@ -180,9 +197,6 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   times still come from the sheet). A session whose markers break the scheme is refused,
   not repaired. A phase table is real only if its GDF is hashed in manifest.csv; until
   recordings carry the markers, phase tables are synthetic, behind the provenance gate.
-- **Still open (fix before any BP data is analysed, and record in the README):**
-  - window-level B and C on rest windows: those windows carry the BL1/BL2 deltas, so the
-    same baseline circularity applies to them (README, 2026-10-09 amendment).
 
 ## EEG windows overlapping cuff inflation
 Cuff inflation causes EMG contamination at FP1. Exclude every window overlapping

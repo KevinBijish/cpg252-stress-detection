@@ -1288,6 +1288,11 @@ below the mean:
 
 ## Blood pressure branch: pre-registration (frozen 2026-10-07)
 
+> **Current specification:** CLAUDE.md, "Blood pressure branch". The text below is kept
+> as the dated record; later amendments supersede parts of it. In particular, Model B is
+> no longer reported at all, at reading or window level. See the second 2026-10-09
+> amendment.
+
 This specification was fixed before any blood pressure data was collected. It
 supersedes all earlier versions, including the six-covariate design in earlier commits
 of CLAUDE.md (`d_systolic, d_diastolic, d_map, d_pulse_pressure, reading_age_s,
@@ -1378,7 +1383,8 @@ as governing. CLAUDE.md holds the amended specification in full.
   would have invalidated C − A. Fusion now takes a fitting function and refits A for every
   outer fold and for every inner fold used to choose α. A test checks that no fit within
   outer fold *g* ever trains on *g*.
-- **Reading-level Model B** (`fusion.loso_reading_level`) is implemented as the primary BP
+- **Reading-level Model B** (*superseded on 2026-10-09: dropped, not estimable*)
+  (`fusion.loso_reading_level`) is implemented as the primary BP
   result.
 - **No-baseline sessions.** These were given zero deltas that counted as observed
   readings (confirmed on the package's own code: one test session got 51 windows with
@@ -1430,6 +1436,9 @@ tagged and refused by the reporting functions.
    subject and refuses an npz in which two recordings collide.
 
 ### Amendment (2026-10-09): window-level B only; LATE readings; phase markers
+
+> Its treatment of Model B, and its open item, are superseded by the second 2026-10-09
+> amendment below. The LATE and phase-marker decisions stand.
 
 Made before any BP data existed.
 
@@ -1491,6 +1500,46 @@ windows also score the baseline against itself. The binary task-versus-rest comp
 therefore still depends on how BL-carrying windows are handled.
 
 **Tests:** 67 pass (`python -m pytest bp/test_bp.py`).
+
+### Amendment (2026-10-09, second): rest windows unobserved; B is not a reported model
+
+Made before any BP data existed. This amendment supersedes the earlier 2026-10-09
+amendment's treatment of Model B, and it resolves that amendment's open item.
+
+**Rest windows get no BP observation.** A window whose most recent reading is BL1 or BL2
+is marked unobserved (`bl_carried`, `bp_missing = 1`).
+- **Why:** its deltas are taken against the mean of BL1 and BL2, so they are near zero by
+  construction. Their size is half the within-baseline spread, which varies by subject.
+- **Effect:** `observed_only` drops these windows. Model A keeps them, and C gates to A on
+  them.
+
+**Model B is no longer a reported model.** It is a component of C.
+- **Reported models are A and C,** compared on the full scored window set. C − A remains
+  the reported contribution: subject-level bootstrap only, with
+  `fusion.replication_note`. No window-level confidence interval is produced anywhere.
+- **B acts only on observed windows.** It is fitted only on observed training windows,
+  and never on a single class.
+- **Observed windows are task windows** carrying about 2 distinct BP vectors per subject
+  (A1 and B1). On a synthetic session with the decided labels: 488 of 1,840 scored
+  windows were observed, with a median of 2 vectors per subject.
+
+**Protocol limitation.** The seven-inflation schedule provides no rest reading
+independent of the baseline definition, so no unconfounded rest observation exists at
+either reading or window level. The only rest-phase readings are BL1 and BL2.
+- **Binary task-versus-rest:** B has one class among observed windows, so it is
+  unidentified and C == A.
+  - **C − A is 0 by construction,** and the pre-registered binary expectation cannot be
+    tested.
+  - Letting a one-class B act would be worse than useless. Whether a window has a BP
+    observation is set by the schedule. `fusion.clock_only_control`, a diagnostic that
+    uses only `reading_age_s` and `bp_missing`, scores about 0.77 balanced accuracy on
+    synthetic binary sessions, from observability alone.
+- **Three-class self-reported stress:** B is fitted on task windows (rated low, moderate
+  or high), so it is identified and C − A is estimable.
+- **Considered and rejected:** an eighth inflation, meaning a rest reading taken outside
+  the baseline pair. It was rejected to keep the protocol frozen before collection.
+
+**Tests:** 70 pass.
 
 ## Own data: pilot recordings
 

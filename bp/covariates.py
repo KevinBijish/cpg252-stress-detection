@@ -352,6 +352,11 @@ def build_window_covariates(
         out[c] = np.nan
     out["reading_age_s"] = np.nan
     out["bp_missing"] = 1.0
+    # A window whose most recent reading is BL1 or BL2 has NO BP observation: its deltas
+    # are taken against the mean of BL1 and BL2, so they are near zero by construction
+    # (half the within-baseline spread, which varies by subject). Flagged here, left
+    # bp_missing = 1, dropped by observed_only(); model A keeps it and C gates to A.
+    out["bl_carried"] = False
     no_bl = no_baseline_sessions(readings_with_deltas)
     out["no_baseline"] = pd.MultiIndex.from_frame(out[["subject", "session"]]).isin(
         pd.MultiIndex.from_frame(no_bl)) if len(no_bl) else False
@@ -379,7 +384,11 @@ def build_window_covariates(
         has = idx >= 0
         age = np.full(len(w), np.nan)
         age[has] = ref[has] - r["reading_time_s"].to_numpy(dtype=float)[idx[has]]
-        fresh = has & (age <= cfg.max_staleness_s)
+        carried = np.full(len(w), "", dtype=object)
+        carried[has] = r["checkpoint"].to_numpy()[idx[has]]
+        is_bl = np.isin(carried, BASELINE_CHECKPOINTS)
+        out.loc[w.index[has & is_bl], "bl_carried"] = True
+        fresh = has & (age <= cfg.max_staleness_s) & ~is_bl
 
         if fresh.any():
             src = r.iloc[idx[fresh]]
@@ -409,7 +418,8 @@ def feature_columns(window_covariates: pd.DataFrame) -> list[str]:
 
 
 def observed_only(window_covariates: pd.DataFrame) -> pd.DataFrame:
-    """Windows carrying a fresh BP reading.
+    """Windows carrying a fresh, non-baseline BP reading (BL1/BL2-carrying windows are
+    unobserved; see build_window_covariates).
 
     Model B is defined on these rows only. Keeping the missing rows with
     zero-filled deltas leaves the measurement schedule visible to the model

@@ -129,15 +129,51 @@ def test_observed_only_drops_missing_rows(session):
     assert cv.feature_columns(obs) == cv.feature_columns(wc)
 
 
-def test_bp_missing_alone_is_at_chance_under_the_frozen_schedule(session):
-    """bp_missing stays out of the feature set on principle, and under the
-    frozen seven-inflation schedule it also carries no label information: with
-    readings spread across two stressors and two recoveries, missingness no
-    longer tracks phase. Regression guard on the schedule, not just the model."""
-    wc = session[4]
-    res = fu.loso_compare(wc, ["bp_missing"], "label", eeg_fn(wc))
-    chance = 1.0 / wc["label"].nunique()
-    assert res["bal_acc_B"].mean() < chance + 0.05
+def test_baseline_carrying_windows_have_no_bp_observation(session):
+    """A window whose most recent reading is BL1 or BL2 is unobserved: its deltas are
+    near zero by construction. No observed window carries a baseline reading."""
+    _, _, d, _, wc = session
+    assert wc["bl_carried"].any()
+    assert (wc.loc[wc["bl_carried"], "bp_missing"] == 1).all()
+    usable = d[d["usable"]]
+    for subj, g in cv.observed_only(wc).groupby("subject"):
+        first_task = usable[(usable["subject"] == subj)
+                            & ~usable["checkpoint"].isin(cv.BASELINE_CHECKPOINTS)]["display_s"].min()
+        assert (g["win_end_s"] >= first_task).all()
+
+
+def _binary_table(session):
+    r, _, d, w, _ = session
+    lw = lb.label_windows(w, syn.make_synthetic_phases(r), syn.make_synthetic_ratings(r))
+    lw = lw[lw["scored"]].reset_index(drop=True)
+    lw.attrs["provenance"] = cv.SYNTHETIC
+    return cv.build_window_covariates(lw, d)
+
+
+def test_binary_task_vs_rest_leaves_b_unidentified_and_c_equals_a(session):
+    """Protocol limitation: rest windows are unobserved, so B sees one class on binary
+    task-versus-rest. It is never fitted on it, and C == A on every window."""
+    wc = _binary_table(session)
+    obs = cv.observed_only(wc)
+    assert set(obs["y_binary"]) == {1}
+    small = wc[wc["subject"].isin(sorted(wc["subject"].unique())[:6])].reset_index(drop=True)
+    small.attrs.update(wc.attrs)
+    F = syn.make_synthetic_eeg_features(small, label_col="y_binary")
+    res, oof = fu.loso_compare(small, cv.feature_columns(small), "y_binary",
+                               syn.synthetic_eeg_fit_predict(F, small["y_binary"].to_numpy()),
+                               return_predictions=True)
+    assert not res["b_identified"].any()
+    assert (res["delta_CA"] == 0).all() and (res["alpha_eeg"] == 1.0).all()
+    assert (oof["pred_C"] == oof["pred_A"]).all()
+
+
+def test_clock_only_control_flags_the_binary_schedule_leak(session):
+    """Diagnostic: on binary task-versus-rest the schedule alone (bp_missing) separates
+    the classes. This is why B never acts on unobserved windows."""
+    wc = _binary_table(session)
+    ctrl = fu.clock_only_control(wc, "y_binary")
+    # not 1.0: the start of each task, before A1/B1 is displayed, is unobserved too
+    assert ctrl["bal_acc_clock_only"].mean() > 0.7
 
 
 def test_alpha_one_is_eeg_only():
@@ -277,9 +313,10 @@ def test_loso_runs_and_holds_out_whole_subjects(session):
     res = fu.loso_compare(wc, cv.feature_columns(wc), "label", eeg_fn(wc))
     assert len(res) == wc["subject"].nunique()
     assert set(res["subject"]) == set(wc["subject"].unique())
-    for col in ["bal_acc_A", "bal_acc_B", "bal_acc_C",
-                "macro_f1_A", "macro_f1_B", "macro_f1_C"]:
+    for col in ["bal_acc_A", "bal_acc_C", "macro_f1_A", "macro_f1_C"]:
         assert res[col].between(0, 1).all()
+    # B is a component of C, never a reported model
+    assert not [c for c in res.columns if c.endswith("_B")]
 
 
 def test_fusion_beats_a_useless_eeg_branch(session):
@@ -510,9 +547,16 @@ def test_rest_readings_are_only_the_baseline_pair(session):
 def test_window_level_b_states_its_replication(fused):
     _, res, _, _ = fused
     assert (res["n_distinct_bp_vectors"] <= res["n_bp_observed"]).all()
-    assert res["n_distinct_bp_vectors"].median() <= 6
+    # baseline readings never count: at most A1, A2, B1, B2 under this synthetic label
+    assert res["n_distinct_bp_vectors"].max() <= 4
     note = fu.replication_note(res)
-    assert "replicated" in note and "subject level" in note
+    assert "replicated" in note and "not reported alone" in note and "subject level" in note
+
+
+def test_c_gates_to_a_on_unobserved_windows(fused):
+    _, _, oof, _ = fused
+    un = oof[~oof["bp_observed"]]
+    assert len(un) and (un["pred_C"] == un["pred_A"]).all()
 
 
 def test_synthetic_phases_make_labels_synthetic(session):

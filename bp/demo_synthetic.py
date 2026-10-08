@@ -52,13 +52,14 @@ def main() -> None:
           f"{np.linalg.cond(obs.to_numpy()):.1f}")
 
     # Model A is refit inside every outer and inner fold from (synthetic) EEG features.
-    obs = cv.observed_only(wc)
-    F = syn.make_synthetic_eeg_features(obs)
-    eeg = syn.synthetic_eeg_fit_predict(F, obs["label"].to_numpy())
-    res = fu.loso_compare(obs, cols, "label", eeg)
-    print(f"\nscored on {len(obs)} windows with a fresh BP reading (observed_only)")
+    # A and C are scored on every window; the BP branch acts only where observed.
+    F = syn.make_synthetic_eeg_features(wc)
+    eeg = syn.synthetic_eeg_fit_predict(F, wc["label"].to_numpy())
+    res = fu.loso_compare(wc, cols, "label", eeg)
+    print(f"\nA and C scored on all {len(wc)} windows; BP branch acts on "
+          f"{int(res['n_bp_observed'].sum())} (B is a component of C, not reported)")
     print("per-subject balanced accuracy / macro-F1 (mean over LOSO folds):")
-    for m in "ABC":
+    for m in "AC":
         print(f"  model {m}: {res[f'bal_acc_{m}'].mean():.3f} / {res[f'macro_f1_{m}'].mean():.3f}")
     # The reporting functions (paired_bootstrap_ci, minimum_detectable_effect) refuse
     # synthetic input; the demo calls their internals to show the code path only.

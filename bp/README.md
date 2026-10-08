@@ -30,8 +30,8 @@ Real-data path:
       -> drop windows with covariates.mark_cuff_overlap(...)
       -> markers.phase_table_from_gdf(gdf, subject, session)   # GDF must be in manifest.csv
       -> labels.label_windows(windows, phases, ratings) # keep `scored` rows
-      -> build_window_covariates(windows, deltas) -> observed_only(...)
-      -> fusion.loso_compare(wc, feature_columns(wc), "y_binary",
+      -> build_window_covariates(windows, deltas)       # full scored table, not observed_only
+      -> fusion.loso_compare(wc, feature_columns(wc), "y_three",
                              evaluation.bandpower_fit_predict(F[wc.row], y))
 
 Model A is passed as a FITTING FUNCTION, `fit_predict(train_idx, test_idx) ->
@@ -43,13 +43,20 @@ Fusion: p_C proportional to p_A^alpha * p_B^(1 - alpha). **alpha is the weight o
 (1.0 = EEG only), grid 0 to 1 step 0.1, chosen by mean per-subject balanced accuracy
 over inner-LOSO posteriors, ties toward 1.0. Reported per fold as `alpha_eeg`.
 
-Model B is window level only, reported per subject with the subject-level bootstrap
-(`paired_bootstrap_ci(res, col="bal_acc_B")`), never with a window-level interval, and
-always with `replication_note(res)`: scored windows carry about 4 distinct BP vectors
-per subject (BL1, BL2, A1, B1). Reading-level inference is not estimable under the
-seven-inflation schedule (the only rest readings are the baseline pair), so
-`loso_reading_level` is a NOT-REPORTED utility; its output is refused by the reporting
-functions.
+Reported models are A and C only, compared on the full scored window set; C - A is the
+reported contribution (`paired_bootstrap_ci(res)`, subject-level, never a window-level
+interval), always with `replication_note(res)`. B is a component of C, not a reported
+model: it is fitted on, and acts on, observed windows only, and is never fitted on one
+class.
+
+Windows whose most recent reading is BL1 or BL2 are unobserved (`bl_carried`): their
+deltas are near zero by construction. So every rest window is unobserved, the observed
+windows are task windows carrying about 2 distinct BP vectors per subject (A1, B1), and
+on binary task-versus-rest B is unidentified and C == A (C - A = 0 by construction).
+This is a protocol limitation (CLAUDE.md): the seven-inflation schedule has no rest
+reading independent of the baseline. `loso_reading_level` is a NOT-REPORTED utility;
+its output is refused by the reporting functions. `clock_only_control` is a leakage
+diagnostic showing that observability alone separates task from rest.
 
 Phase boundaries come from OpenViBE stimulation markers (scheme in `bp/markers.py`,
 also printed on the recording sheet):

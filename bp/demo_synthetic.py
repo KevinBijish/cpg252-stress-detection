@@ -68,6 +68,7 @@ def main() -> None:
           f"({ci['sign_test_positive']}/{ci['n_subjects']} subjects positive)")
     print(f"  minimum detectable effect at n={ci['n_subjects']}, 80% power: "
           f"{fu._mde(res['delta_CA'].to_numpy()):.3f}")
+    print("  " + fu.replication_note(res))
     print("alpha_eeg per fold (weight on EEG; 1.0 = EEG only):")
     print("  " + ", ".join(f"{a:g}: {n}" for a, n in fu.alpha_distribution(res).items()))
 

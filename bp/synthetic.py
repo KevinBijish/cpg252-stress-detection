@@ -180,23 +180,36 @@ def synthetic_eeg_fit_predict(F: np.ndarray, y: np.ndarray):
     return fit_predict
 
 
+def make_synthetic_markers(readings: pd.DataFrame) -> dict:
+    """{(subject, session): markers frame (onset_s, code)} on the synthetic schedule,
+    using the marker scheme in bp/markers.py, so the real parser builds the phase
+    table. Each phase ends where the next begins."""
+    from .markers import ANCHOR_CODES, PHASE_CODES
+    bounds = [("rest", 0.0, T_TASK_A_START), ("task_A", T_TASK_A_START, T_TASK_A_END),
+              ("recovery_A", T_TASK_A_END, T_TASK_B_START),
+              ("task_B", T_TASK_B_START, T_TASK_B_END),
+              ("recovery_B", T_TASK_B_END, SESSION_END_S)]
+    out = {}
+    for key in readings[["subject", "session"]].drop_duplicates().itertuples(index=False):
+        rows = [(0.0, ANCHOR_CODES[0]), (SESSION_END_S, ANCHOR_CODES[1])]
+        for ph, a, b in bounds:
+            rows += [(a, PHASE_CODES[ph][0]), (b, PHASE_CODES[ph][1])]
+        out[tuple(key)] = pd.DataFrame(rows, columns=["onset_s", "code"])
+    return out
+
+
 def make_synthetic_phases(readings: pd.DataFrame) -> pd.DataFrame:
-    """Phase intervals on the synthetic timeline (rest, task_A, recovery, task_B,
-    recovery split at the schedule constants). Recovery after A and after B is one
-    phase name each in this generator: the second recovery is not represented, so only
-    four intervals are emitted per session."""
-    rows = []
-    for (subj, sess) in readings[["subject", "session"]].drop_duplicates().itertuples(index=False):
-        for ph, a, b in (("rest", 0.0, T_TASK_A_START), ("task_A", T_TASK_A_START, T_TASK_A_END),
-                         ("recovery", T_TASK_A_END, T_TASK_B_START),
-                         ("task_B", T_TASK_B_START, T_TASK_B_END)):
-            rows.append({"subject": subj, "session": sess, "phase": ph,
-                         "start_s": a, "end_s": b})
-    return pd.DataFrame(rows)
+    """Phase table built from synthetic markers by markers.phases_from_markers; tagged
+    synthetic, so nothing labelled from it can be reported."""
+    from .markers import phases_from_markers
+    parts = [phases_from_markers(m, subj, sess, SYNTHETIC)
+             for (subj, sess), m in make_synthetic_markers(readings).items()]
+    return set_provenance(pd.concat(parts, ignore_index=True), SYNTHETIC)
 
 
 def make_synthetic_ratings(readings: pd.DataFrame, seed: int = 5) -> pd.DataFrame:
-    """One circled rating per phase, stressors A and B rated separately."""
+    """One circled rating per rated phase (rest, task_A, task_B, recovery), stressors
+    A and B rated separately; tagged synthetic."""
     rng = np.random.default_rng(seed)
     rows = []
     for (subj, sess) in readings[["subject", "session"]].drop_duplicates().itertuples(index=False):
@@ -204,4 +217,4 @@ def make_synthetic_ratings(readings: pd.DataFrame, seed: int = 5) -> pd.DataFram
                       ("task_B", [0.15, 0.45, 0.4]), ("recovery", [0.6, 0.35, 0.05])):
             rows.append({"subject": subj, "session": sess, "phase": ph,
                          "rating": rng.choice(["low", "moderate", "high"], p=p)})
-    return pd.DataFrame(rows)
+    return set_provenance(pd.DataFrame(rows), SYNTHETIC)

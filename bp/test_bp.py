@@ -12,6 +12,7 @@ import pytest
 from bp import covariates as cv
 from bp import fusion as fu
 from bp import labels as lb
+from bp import markers as mk
 from bp import synthetic as syn
 from bp.geometry import STEP_S, WIN_S
 
@@ -463,7 +464,8 @@ def test_rpt_without_a_named_checkpoint_is_unresolved():
 def test_phase_labels_and_recovery_exclusion(session):
     r, _, _, w, _ = session
     lw = lb.label_windows(w, syn.make_synthetic_phases(r), syn.make_synthetic_ratings(r))
-    rec = lw[lw["phase_name"] == "recovery"]
+    rec = lw[lw["phase_name"].isin(["recovery_A", "recovery_B"])]
+    assert set(rec["phase_name"]) == {"recovery_A", "recovery_B"}
     assert len(rec) and (~rec["scored"]).all() and rec["rating"].notna().all()
     assert (rec["y_binary"] == -1).all() and (rec["y_three"] == -1).all()
     assert set(lw.loc[lw["phase_name"] == "rest", "y_binary"]) == {0}
@@ -483,14 +485,112 @@ def test_stressors_a_and_b_are_rated_separately(session):
             assert (got == want).all()
 
 
-def test_reading_level_b_is_one_observation_per_reading(session):
+def test_reading_level_b_is_a_not_reported_utility(session):
     r, _, d, _, _ = session
     lr = lb.label_readings(d, syn.make_synthetic_phases(r), syn.make_synthetic_ratings(r))
     keep = lr[lr["usable"] & lr["has_baseline"] & lr["scored"]]
-    res, oof = fu.loso_reading_level(keep, ["d_map", "d_pp", "d_pulse"], "y_binary",
-                                     return_predictions=True)
-    assert res["n_readings"].sum() == len(keep) == len(oof)
-    assert {"bal_acc_B", "macro_f1_B"} <= set(res.columns)
+    res = fu.loso_reading_level(keep, ["d_map", "d_pp", "d_pulse"], "y_binary")
+    assert res.attrs["reportable"] is False
+    # even if it were real, the reporting functions refuse it
+    real = cv.set_provenance(pd.DataFrame({"delta_CA": [0.1, 0.2]}), cv.REAL)
+    real.attrs["reportable"] = False
+    with pytest.raises(ValueError, match="not reportable"):
+        fu.paired_bootstrap_ci(real)
+
+
+def test_rest_readings_are_only_the_baseline_pair(session):
+    """The protocol limitation behind dropping reading-level B: under the seven-
+    inflation schedule the usable rest-phase readings are exactly BL1 and BL2."""
+    r, _, d, _, _ = session
+    lr = lb.label_readings(d, syn.make_synthetic_phases(r), syn.make_synthetic_ratings(r))
+    rest = lr[lr["usable"] & (lr["phase_name"] == "rest")]
+    assert set(rest["checkpoint"]) <= {"BL1", "BL2"}
+
+
+def test_window_level_b_states_its_replication(fused):
+    _, res, _, _ = fused
+    assert (res["n_distinct_bp_vectors"] <= res["n_bp_observed"]).all()
+    assert res["n_distinct_bp_vectors"].median() <= 6
+    note = fu.replication_note(res)
+    assert "replicated" in note and "subject level" in note
+
+
+def test_synthetic_phases_make_labels_synthetic(session):
+    r, _, _, w, _ = session
+    real_w = cv.set_provenance(w, cv.REAL)
+    lw = lb.label_windows(real_w, syn.make_synthetic_phases(r), syn.make_synthetic_ratings(r))
+    assert cv.get_provenance(lw) == cv.SYNTHETIC
+
+
+# --- markers -> phase table ---------------------------------------------------
+
+def _mk(rows):
+    return pd.DataFrame(rows, columns=["onset_s", "code"])
+
+
+def test_marker_scheme_builds_the_phase_table():
+    m = _mk([(0, 0x8001), (5, 0x8007), (300, 0x8008), (300, 0x8101), (600, 0x8102),
+             (400, 0x8310), (401, 0x8311), (401, 0x8312),          # drift codes ignored
+             (600, 0x8103), (900, 0x8104), (900, 0x8105), (1200, 0x8106),
+             (1200, 0x8107), (1500, 0x8108), (1500, 0x8002)])
+    ph = mk.phases_from_markers(m, "P01", 1, cv.SYNTHETIC)
+    assert list(ph["phase"]) == ["rest", "task_A", "recovery_A", "task_B", "recovery_B"]
+    assert ph.loc[ph["phase"] == "task_A", ["start_s", "end_s"]].values.tolist() == [[300, 600]]
+    assert cv.get_provenance(ph) == cv.SYNTHETIC
+    lb.validate_phases(ph)
+
+
+def test_duplicate_markers_are_collapsed():
+    m = _mk([(5, 0x8007), (5, 0x8007), (300, 0x8008)])
+    assert len(mk.phases_from_markers(m, "P01", 1, cv.SYNTHETIC)) == 1
+
+
+@pytest.mark.parametrize("rows,msg", [
+    ([(5, 0x8007)], "never ended"),
+    ([(5, 0x8008)], "without its start"),
+    ([(5, 0x8007), (10, 0x8101), (20, 0x8008)], "is open"),
+    ([(5, 0x8007), (9, 0x8008), (10, 0x8007), (20, 0x8008)], "twice"),
+])
+def test_broken_marker_sequences_are_refused(rows, msg):
+    with pytest.raises(mk.MarkerError, match=msg):
+        mk.phases_from_markers(_mk(rows), "P01", 1, cv.SYNTHETIC)
+
+
+def test_marker_codes_do_not_collide():
+    codes = [c for pair in mk.PHASE_CODES.values() for c in pair]
+    codes += list(mk.ANCHOR_CODES) + list(mk.CUFF_CODES)
+    assert len(codes) == len(set(codes))
+    assert not set(codes) & {0x8301, 0x8302, 0x8310, 0x8311, 0x8312}
+
+
+def test_real_pilot_gdf_has_no_phase_markers_yet():
+    """Real data: test01.gdf is hashed in manifest.csv and carries only the acquisition
+    server's drift codes, so its phase table is empty and tagged real."""
+    from bp.geometry import ROOT
+    import os
+    ph = mk.phase_table_from_gdf(os.path.join(ROOT, "data", "raw", "own", "test01.gdf"), 0, 1)
+    assert len(ph) == 0 and cv.get_provenance(ph) == cv.REAL
+
+
+def test_unhashed_gdf_is_refused(tmp_path):
+    from bp.geometry import ROOT
+    import os, shutil
+    dst = tmp_path / "copy.gdf"
+    shutil.copy(os.path.join(ROOT, "data", "raw", "own", "test01.gdf"), dst)
+    with pytest.raises(mk.MarkerError, match="manifest"):
+        mk.phase_table_from_gdf(str(dst), 0, 1)
+
+
+# --- LATE readings ------------------------------------------------------------
+
+def test_late_readings_are_usable_and_flagged():
+    r = syn.make_synthetic_readings(n_subjects=1, seed=6, missing_rate=0.0)[cv.READING_COLUMNS]
+    r = r.copy()
+    i = r.index[r["checkpoint"] == "A1"][0]
+    r.loc[i, "status"] = "LATE"
+    v = cv.validate_readings(cv.set_provenance(r, cv.SYNTHETIC))
+    assert v.loc[i, "usable"] and v.loc[i, "late"]
+    assert cv.reading_status_counts(v)["usable_late"] == 1
 
 
 # --- geometry and the npz window table -----------------------------------------

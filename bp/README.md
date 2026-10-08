@@ -2,6 +2,7 @@
 
     bp/covariates.py   reading validation (incl. RPT retakes), baselines, deltas, window alignment
     bp/labels.py       per-phase ratings -> y_binary / y_three; recovery recorded, not scored
+    bp/markers.py      phase table from OpenViBE stimulation markers (marker scheme)
     bp/windows.py      window table from a frozen-interface npz (win_end_s = t_start + WIN_S)
     bp/geometry.py     WIN_S / STEP_S from src/preprocess.py (nothing here hard-codes them)
     bp/sheet.py        mm:ss transcription + two-anchor GDF drift correction
@@ -27,6 +28,7 @@ Real-data path:
       -> compute_baselines -> compute_deltas            # no_baseline_sessions(): counted
       -> windows.windows_from_npz(npz)                  # row, subject, session, win_*_s
       -> drop windows with covariates.mark_cuff_overlap(...)
+      -> markers.phase_table_from_gdf(gdf, subject, session)   # GDF must be in manifest.csv
       -> labels.label_windows(windows, phases, ratings) # keep `scored` rows
       -> build_window_covariates(windows, deltas) -> observed_only(...)
       -> fusion.loso_compare(wc, feature_columns(wc), "y_binary",
@@ -41,9 +43,31 @@ Fusion: p_C proportional to p_A^alpha * p_B^(1 - alpha). **alpha is the weight o
 (1.0 = EEG only), grid 0 to 1 step 0.1, chosen by mean per-subject balanced accuracy
 over inner-LOSO posteriors, ties toward 1.0. Reported per fold as `alpha_eeg`.
 
-Model B's primary result is reading level: `fusion.loso_reading_level` on labelled,
-usable readings with a baseline (`labels.label_readings`). Window-level B exists only
-for the fusion and is replicated (about 4 distinct feature vectors per subject).
+Model B is window level only, reported per subject with the subject-level bootstrap
+(`paired_bootstrap_ci(res, col="bal_acc_B")`), never with a window-level interval, and
+always with `replication_note(res)`: scored windows carry about 4 distinct BP vectors
+per subject (BL1, BL2, A1, B1). Reading-level inference is not estimable under the
+seven-inflation schedule (the only rest readings are the baseline pair), so
+`loso_reading_level` is a NOT-REPORTED utility; its output is refused by the reporting
+functions.
+
+Phase boundaries come from OpenViBE stimulation markers (scheme in `bp/markers.py`,
+also printed on the recording sheet):
+
+| Event | Start | End |
+|---|---|---|
+| Session anchors | 0x8001 ExperimentStart | 0x8002 ExperimentStop |
+| Rest (baseline) | 0x8007 BaselineStart | 0x8008 BaselineStop |
+| Task A | 0x8101 Label_01 | 0x8102 Label_02 |
+| Recovery after A | 0x8103 Label_03 | 0x8104 Label_04 |
+| Task B | 0x8105 Label_05 | 0x8106 Label_06 |
+| Recovery after B | 0x8107 Label_07 | 0x8108 Label_08 |
+| Cuff inflation (reserved) | 0x8110 Label_10 | 0x8111 Label_11 |
+
+No recording carries these yet; phase tables are synthetic and behind the provenance
+gate until one does.
+
+Status LATE is usable and flagged (`late`); `reading_status_counts` reports it.
 
 Status RPT: the row's `checkpoint` names the reading it retakes. It replaces a failed
 original; after a good original it is a conflict and is not used; without a matching

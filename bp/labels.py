@@ -1,7 +1,10 @@
 """Labels for our own sessions: one circled rating per phase (recording sheet).
 
-Phases are rest (baseline), task_A, task_B and recovery. Each has one self-reported
-rating, low / moderate / high, with stressors A and B rated separately. Labels:
+Phase table (where each phase starts and ends on the GDF timeline): rest, task_A,
+recovery_A, task_B, recovery_B, built from OpenViBE stimulation markers by
+bp/markers.py (scheme and rules there). Ratings (recording sheet): one circled rating,
+low / moderate / high, for each of rest, task_A, task_B and recovery; stressors A and B
+are rated separately and the one recovery rating covers both recovery phases. Labels:
 
   y_binary  rest -> 0, task_A / task_B -> 1
   y_three   the rating of the window's (or reading's) phase: low 0, moderate 1, high 2
@@ -10,16 +13,21 @@ Recovery windows and readings are NOT scored; their rating is still recorded and
 in the frame. A window is assigned a phase only if it lies wholly inside that phase's
 interval; a window straddling a boundary is not scored (`phase == "straddle"`).
 
-Phase intervals (start_s, end_s on the GDF timeline) are an INPUT here. Their source is
-not yet defined: the sheet records cuff times and anchors, not phase boundaries, and the
-GDF files carry no phase markers. See the README (BP branch, open items).
+Every input frame must carry a provenance tag; the output is REAL only if windows,
+phases and ratings all are. No recording carries the phase markers yet, so every phase
+table so far is synthetic and cannot reach a reported number.
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-PHASES = ("rest", "task_A", "task_B", "recovery")
+from .covariates import REAL, SYNTHETIC, get_provenance
+
+PHASES = ("rest", "task_A", "recovery_A", "task_B", "recovery_B")   # phase table (markers)
+RATED_PHASES = ("rest", "task_A", "task_B", "recovery")             # ratings (sheet)
+RATING_PHASE = {"rest": "rest", "task_A": "task_A", "task_B": "task_B",
+                "recovery_A": "recovery", "recovery_B": "recovery"}
 SCORED_PHASES = ("rest", "task_A", "task_B")
 RATINGS = {"low": 0, "moderate": 1, "high": 2}
 BINARY = {"rest": 0, "task_A": 1, "task_B": 1}
@@ -54,8 +62,8 @@ def validate_ratings(ratings: pd.DataFrame) -> pd.DataFrame:
     bad = set(r["rating"]) - set(RATINGS)
     if bad:
         raise ValueError(f"unknown ratings {sorted(bad)}; expected {list(RATINGS)}")
-    if set(r["phase"]) - set(PHASES):
-        raise ValueError(f"unknown phase names in ratings; expected {PHASES}")
+    if set(r["phase"]) - set(RATED_PHASES):
+        raise ValueError(f"unknown phase names in ratings; expected {RATED_PHASES}")
     if r.duplicated(["subject", "session", "phase"]).any():
         raise ValueError("more than one rating for a subject/session/phase")
     return r
@@ -74,12 +82,18 @@ def _assign(subject, session, lo, hi, phases):
     return out
 
 
-def _attach(frame, phase, ratings):
+def _combined_provenance(*frames) -> str:
+    return REAL if all(get_provenance(f) == REAL for f in frames) else SYNTHETIC
+
+
+def _attach(frame, phase, ratings, provenance):
     out = frame.copy()
     out.attrs.update(frame.attrs)
+    out.attrs["provenance"] = provenance
     out["phase_name"] = phase
     key = ratings.set_index(["subject", "session", "phase"])["rating"]
-    idx = pd.MultiIndex.from_arrays([out["subject"], out["session"], out["phase_name"]])
+    rated = pd.Series(phase).map(RATING_PHASE).to_numpy()
+    idx = pd.MultiIndex.from_arrays([out["subject"], out["session"], rated])
     out["rating"] = key.reindex(idx).to_numpy()
     out["scored"] = out["phase_name"].isin(SCORED_PHASES)
     out["y_binary"] = out["phase_name"].map(BINARY).fillna(-1).astype(int)
@@ -92,21 +106,23 @@ def label_windows(windows: pd.DataFrame, phases: pd.DataFrame,
                   ratings: pd.DataFrame) -> pd.DataFrame:
     """Adds phase_name, rating, scored, y_binary, y_three to a window table
     (subject, session, win_start_s, win_end_s). y = -1 where not scored."""
+    prov = _combined_provenance(windows, phases, ratings)
     phases, ratings = validate_phases(phases), validate_ratings(ratings)
     ph = _assign(windows["subject"].to_numpy(), windows["session"].to_numpy(),
                  windows["win_start_s"].to_numpy(float), windows["win_end_s"].to_numpy(float),
                  phases)
-    return _attach(windows, ph, ratings)
+    return _attach(windows, ph, ratings, prov)
 
 
 def label_readings(readings: pd.DataFrame, phases: pd.DataFrame,
                    ratings: pd.DataFrame) -> pd.DataFrame:
     """Same labels for cuff readings, by the reading's physiological time (inflation
-    midpoint, `reading_time_s`)."""
+    midpoint, `reading_time_s`). Used only by the NOT-REPORTED reading-level utility."""
+    prov = _combined_provenance(readings, phases, ratings)
     phases, ratings = validate_phases(phases), validate_ratings(ratings)
     t = readings["reading_time_s"].to_numpy(float)
     ph = _assign(readings["subject"].to_numpy(), readings["session"].to_numpy(), t, t, phases)
-    return _attach(readings, ph, ratings)
+    return _attach(readings, ph, ratings, prov)
 
 
 def label_counts(labelled: pd.DataFrame) -> pd.Series:

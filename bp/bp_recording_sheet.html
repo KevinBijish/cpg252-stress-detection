@@ -60,14 +60,30 @@ Fill every box; use a dash for anything genuinely not applicable. Do not erase �
 <div class="anchor">
   <h2>T0 anchor — do this before anything else</h2>
   <ol>
-    <li>Start the OpenViBE recording. Fire the <strong>session-start stimulation marker</strong>.</li>
+    <li>Start the OpenViBE recording. Fire the <strong>session-start stimulation marker</strong> (0x8001 ExperimentStart).</li>
     <li>At that same instant, start the stopwatch and write the wall-clock time here:
       <strong>T0 wall clock __ __ : __ __ : __ __</strong> &nbsp; marker fired <span class="tick">☐</span></li>
-    <li>At the end of the session, fire the <strong>session-end marker</strong> and write:
+    <li>At the end of the session, fire the <strong>session-end marker</strong> (0x8002 ExperimentStop) and write:
       <strong>T_end stopwatch __ __ : __ __</strong> &nbsp; wall clock __ __ : __ __ : __ __ &nbsp; marker fired <span class="tick">☐</span></li>
   </ol>
   <p class="note" style="margin:1.5mm 0 0">The two anchors give a linear map from sheet time to GDF time and expose stopwatch drift.
   If either anchor box is empty, the whole session's BP data is unusable — check both before the participant leaves.</p>
+</div>
+
+<div class="anchor">
+  <h2>Phase markers — fire each at the instant the phase starts and ends</h2>
+  <table class="hdr">
+    <tr><th>Phase</th><th>Start marker</th><th>End marker</th><th>Start fired</th><th>End fired</th></tr>
+    <tr><td>Rest (baseline)</td><td>0x8007 BaselineStart</td><td>0x8008 BaselineStop</td><td class="tick">☐</td><td class="tick">☐</td></tr>
+    <tr><td>Task A</td><td>0x8101 Label_01</td><td>0x8102 Label_02</td><td class="tick">☐</td><td class="tick">☐</td></tr>
+    <tr><td>Recovery after A</td><td>0x8103 Label_03</td><td>0x8104 Label_04</td><td class="tick">☐</td><td class="tick">☐</td></tr>
+    <tr><td>Task B</td><td>0x8105 Label_05</td><td>0x8106 Label_06</td><td class="tick">☐</td><td class="tick">☐</td></tr>
+    <tr><td>Recovery after B</td><td>0x8107 Label_07</td><td>0x8108 Label_08</td><td class="tick">☐</td><td class="tick">☐</td></tr>
+    <tr><td>Each cuff inflation</td><td>0x8110 Label_10 (cuff start)</td><td>0x8111 Label_11 (number shown)</td><td colspan="2">every inflation</td></tr>
+  </table>
+  <p class="note" style="margin:1.5mm 0 0">Every phase needs both its start and its end marker, once each, in this order; a phase with a
+  missing or repeated marker cannot be labelled and its windows are not scored. Phases must not overlap: fire the end
+  of one phase before the start of the next (the same instant is fine).</p>
 </div>
 
 <section>

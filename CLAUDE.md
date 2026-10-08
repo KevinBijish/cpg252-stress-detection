@@ -122,7 +122,7 @@ second format.
   `src/inspect_gdf.py`. Never reuse a recording filename: `test01.gdf` was overwritten
   once and its first version is lost.
 
-## Blood pressure branch (frozen 2026-10-07, amended 2026-10-08; supersedes all earlier versions)
+## Blood pressure branch (frozen 2026-10-07, amended 2026-10-08 and 2026-10-09; supersedes all earlier versions)
 BP is NOT a learned branch. It is participant-normalised covariates fused at the
 decision level, implemented in `bp/` (see `bp/README.md`). Do not change any item below
 after BP data has been seen. The 2026-10-08 amendment was made before any BP data
@@ -154,21 +154,35 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   - C − A is the reported contribution, scored on the intersection of windows all three
     models can score (`covariates.observed_only`). Balanced accuracy and macro-F1, per
     subject; subject bootstrap with seed 13 and 2000 resamples.
-- **Model B is reported at reading level** (one observation per reading) as the primary
-  BP result (`fusion.loso_reading_level`). Window-level B is machinery for the fusion
-  only, and is flagged as replicated: roughly 4 distinct feature vectors per subject.
+- **Model B is window level only** (amended 2026-10-09). It is reported per subject with
+  the subject-level bootstrap only, never a window-level confidence interval anywhere,
+  and always with its replication stated: roughly 4 distinct feature vectors per subject
+  (`fusion.replication_note`).
+  - **Protocol limitation: reading-level inference is not estimable under the
+    seven-inflation schedule.** The only readings in the rest phase are BL1 and BL2, the
+    baseline pair the deltas are computed from, so a reading-level rest class would be
+    the baseline itself. (The task-phase readings are A1 and B1; A2 and B2 fall in
+    recovery.) `fusion.loso_reading_level` is kept as a utility marked not reported, and
+    the reporting functions refuse its output.
 - **Sessions with no usable baseline** are excluded from B and C, kept in A, and counted
   (`covariates.no_baseline_sessions`); their deltas are never zero-filled.
+- **Status LATE** (taken more than 30 s off the planned time) is usable and flagged
+  (`late`), and counted in `reading_status_counts()`.
 - **Retaken readings (status RPT)** name the checkpoint they repeat. They replace a failed
   original; after a usable original they are a conflict and unused; with no matching
   checkpoint they are unresolved and unused. All cases are counted, none silently dropped.
 - **Pre-registered expectation:** BP improves binary task-versus-rest and does not
   improve three-class self-reported stress.
+- **Phase boundaries come from OpenViBE stimulation markers**, like cuff inflations.
+  Marker scheme (`bp/markers.py`, printed on the recording sheet): anchors 0x8001/0x8002;
+  rest 0x8007/0x8008; task A 0x8101/0x8102; recovery A 0x8103/0x8104; task B
+  0x8105/0x8106; recovery B 0x8107/0x8108; cuff inflation 0x8110/0x8111 (reserved; cuff
+  times still come from the sheet). A session whose markers break the scheme is refused,
+  not repaired. A phase table is real only if its GDF is hashed in manifest.csv; until
+  recordings carry the markers, phase tables are synthetic, behind the provenance gate.
 - **Still open (fix before any BP data is analysed, and record in the README):**
-  - how BL1/BL2, and the windows that carry them, are kept out of scoring (see README:
-    without them the binary rest class has no BP observations);
-  - the source of phase start/end times on the GDF timeline;
-  - whether status LATE readings are usable (currently they are not).
+  - window-level B and C on rest windows: those windows carry the BL1/BL2 deltas, so the
+    same baseline circularity applies to them (README, 2026-10-09 amendment).
 
 ## EEG windows overlapping cuff inflation
 Cuff inflation causes EMG contamination at FP1. Exclude every window overlapping

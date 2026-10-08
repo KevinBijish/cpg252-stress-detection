@@ -156,7 +156,10 @@ def validate_readings(df: pd.DataFrame) -> pd.DataFrame:
         & ~out["time_order_bad"]
         & out[["systolic", "diastolic"]].notna().all(axis=1)
     )
-    out["usable"] = status.isin(["OK"]) & valid
+    # LATE (taken more than 30 s off the planned time) is a valid reading: usable,
+    # flagged in `late`, and counted by reading_status_counts().
+    out["late"] = status.eq("LATE")
+    out["usable"] = status.isin(["OK", "LATE"]) & valid
     _resolve_repeats(out, status, valid)
 
     out["map"] = (out["systolic"] + 2.0 * out["diastolic"]) / 3.0
@@ -216,6 +219,7 @@ def reading_status_counts(readings: pd.DataFrame) -> pd.Series:
         "rows": len(readings),
         "usable": int(readings["usable"].sum()),
         "usable_from_rpt": int((readings["usable"] & readings["is_repeat"]).sum()),
+        "usable_late": int((readings["usable"] & readings["late"]).sum()),
         "superseded_by_rpt": int(readings["superseded"].sum()),
         "rpt_conflict": int(readings["rpt_conflict"].sum()),
         "rpt_unresolved": int(readings["rpt_unresolved"].sum()),

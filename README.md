@@ -1429,6 +1429,69 @@ tagged and refused by the reporting functions.
 5. **`load_gdf.py` writes no `session` array.** `bp/windows.py` assumes one recording per
    subject and refuses an npz in which two recordings collide.
 
+### Amendment (2026-10-09): window-level B only; LATE readings; phase markers
+
+Made before any BP data existed.
+
+**Reading-level Model B is dropped as the primary result. This is a protocol limitation.**
+Under the seven-inflation schedule:
+- **The usable rest-phase readings are BL1 and BL2,** the pair the deltas are computed
+  from, so a reading-level rest class would be the baseline itself.
+- **The task-phase readings are A1 and B1.** FAM is discarded, and A2/B2 fall after the
+  task ends, so they are recovery.
+
+So reading-level inference is not estimable. Model B is now **window level only**:
+- **Inference is per subject,** with the subject-level bootstrap only (seed 13, 2000
+  resamples). No window-level confidence interval is produced anywhere.
+- **The replication is stated with every result** (`fusion.replication_note`). Scored
+  windows carry roughly 4 distinct BP feature vectors per subject: BL1, BL2, A1 and B1.
+  - In the synthetic demo it is 6 per subject, because the demo's label also scores
+    recovery windows, which carry A2 and B2.
+- **`fusion.loso_reading_level` remains as a utility marked not reported.** The reporting
+  functions refuse its output.
+
+**Status LATE** readings are usable and flagged, and counted in `reading_status_counts()`.
+
+**Phase boundaries come from OpenViBE stimulation markers,** as cuff inflations do. The
+scheme was fixed before any recording carries it, and it is printed on the recording
+sheet. Every code is a documented OpenViBE 3.7.0 stimulation, and none overlaps the
+acquisition server's own codes (0x8301/0x8302, 0x8310–0x8312).
+
+| Event | Start | End |
+|---|---|---|
+| Session anchors | 0x8001 ExperimentStart | 0x8002 ExperimentStop |
+| Rest (baseline) | 0x8007 BaselineStart | 0x8008 BaselineStop |
+| Task A | 0x8101 Label_01 | 0x8102 Label_02 |
+| Recovery after A | 0x8103 Label_03 | 0x8104 Label_04 |
+| Task B | 0x8105 Label_05 | 0x8106 Label_06 |
+| Recovery after B | 0x8107 Label_07 | 0x8108 Label_08 |
+| Cuff inflation (reserved) | 0x8110 Label_10 | 0x8111 Label_11 |
+
+**How the parser treats the markers** (`bp/markers.py`):
+- **Refused, not repaired:** a missing, repeated, unpaired or overlapping phase marker
+  refuses the session.
+- **Exact duplicates are collapsed.** The pilot files contained them.
+- **Same-instant handoffs parse in order,** because each phase's end code is numerically
+  lower than the next phase's start code.
+- **Cuff times** still come from the transcribed sheet. The cuff codes are reserved so
+  nothing else uses them.
+
+**Provenance**
+- **A phase table built from a GDF is tagged real** only if the file is hashed in
+  `manifest.csv` with a matching SHA-256.
+- **Labels are tagged real** only if the windows, phases and ratings all are.
+- **No recording carries the phase markers yet.**
+  - `test01.gdf` gives an empty phase table; this is the real-data test.
+  - Every phase table so far is synthetic, built from synthetic markers through the same
+    parser, and stays behind the provenance gate.
+
+**Still unresolved.** The baseline circularity does not go away at window level. Rest
+windows take the most recent reading, which is BL1 or BL2, so window-level B and C on rest
+windows also score the baseline against itself. The binary task-versus-rest comparison
+therefore still depends on how BL-carrying windows are handled.
+
+**Tests:** 67 pass (`python -m pytest bp/test_bp.py`).
+
 ## Own data: pilot recordings
 
 ### Loader: `src/load_gdf.py` (held-sample gate)

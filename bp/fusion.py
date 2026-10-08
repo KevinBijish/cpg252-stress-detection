@@ -17,9 +17,13 @@ The ablation of record is C - A, per subject, with a subject bootstrap CI and a 
 detectable effect. Pass `covariates.observed_only(...)` as the window table so A, B and
 C are scored on the same windows (the intersection all three can score).
 
-Model B's primary result is READING level (`loso_reading_level`): one observation per
-cuff reading. Window-level B (inside `loso_compare`) is fusion machinery only and is
-replicated: many overlapping windows share one reading.
+Model B is WINDOW level only (inside `loso_compare`), reported per subject with a
+subject-level bootstrap and never with a window-level confidence interval. It is
+replicated: overlapping windows share a reading, leaving roughly 4 distinct BP feature
+vectors per subject; `n_distinct_bp_vectors` and `replication_note` state it.
+Reading-level inference is not estimable under the seven-inflation schedule (CLAUDE.md,
+protocol limitation); `loso_reading_level` is kept as a NOT-REPORTED utility and the
+reporting functions refuse its output.
 
 Leakage rules this module enforces:
 
@@ -212,10 +216,12 @@ def loso_compare(
             "B": classes[pb_te.argmax(1)],
             "C": classes[pc_te.argmax(1)],
         }
+        obs_te = te[~gate[te]]
         row = {
             "subject": g,
             "n_windows": len(te),
-            "n_bp_observed": int((~gate[te]).sum()),
+            "n_bp_observed": len(obs_te),
+            "n_distinct_bp_vectors": int(len(np.unique(X[obs_te], axis=0))) if len(obs_te) else 0,
             "alpha_eeg": alpha,
         }
         for k, v in pred.items():
@@ -236,6 +242,15 @@ def loso_compare(
     return out
 
 
+def replication_note(per_subject: pd.DataFrame) -> str:
+    """The replication statement that must accompany any window-level B or C result."""
+    k = per_subject["n_distinct_bp_vectors"]
+    return (f"Window-level model B is replicated: {int(per_subject['n_bp_observed'].sum())} "
+            f"scored windows carry {int(k.sum())} distinct BP feature vectors across "
+            f"{len(per_subject)} subjects (median {k.median():g} per subject, range "
+            f"{k.min()}-{k.max()}). Inference is at subject level only.")
+
+
 def alpha_distribution(per_subject: pd.DataFrame) -> pd.Series:
     """Per-fold alpha counts. alpha is the weight on EEG: 1.0 means C == A."""
     s = per_subject["alpha_eeg"].value_counts().sort_index()
@@ -251,12 +266,13 @@ def loso_reading_level(
     C: float = 1.0,
     return_predictions: bool = False,
 ):
-    """Model B at READING level, the primary BP result: one observation per cuff
-    reading, LOSO on subjects, same classifier as window-level B.
+    """NOT REPORTED. Model B at reading level, one observation per cuff reading.
 
-    `readings` must already be restricted to the readings to score (usable, with a
-    baseline, labelled, scored phases); see bp.README for which readings that is.
-    Returns per-subject balanced accuracy and macro-F1, with n_readings.
+    Reading-level inference is not estimable under the seven-inflation schedule: the
+    only rest-phase readings are BL1/BL2, the pair the deltas are computed from, so the
+    rest class would be the baseline itself (CLAUDE.md, protocol limitation). Kept as a
+    utility for inspecting a schedule; the output is marked reportable=False and
+    paired_bootstrap_ci / minimum_detectable_effect refuse it.
     """
     if readings[feature_cols].isna().any().any():
         raise ValueError("reading features contain NaN: sessions without a baseline must "
@@ -277,6 +293,7 @@ def loso_reading_level(
                                  "y_true": y[te], "pred_B": pred}))
     out = pd.DataFrame(rows)
     out.attrs.update(readings.attrs)
+    out.attrs["reportable"] = False
     if return_predictions:
         p = pd.concat(oof, ignore_index=True)
         p.attrs.update(readings.attrs)
@@ -299,6 +316,13 @@ def _paired_bootstrap(v: np.ndarray, n_boot: int = N_BOOT, alpha: float = 0.05,
     }
 
 
+def _assert_reportable(per_subject: pd.DataFrame) -> None:
+    assert_real(per_subject)
+    if per_subject.attrs.get("reportable") is False:
+        raise ValueError("this result is marked not reportable (reading-level model B is "
+                         "not estimable under the seven-inflation schedule)")
+
+
 def paired_bootstrap_ci(
     per_subject: pd.DataFrame,
     col: str = "delta_CA",
@@ -306,8 +330,10 @@ def paired_bootstrap_ci(
     alpha: float = 0.05,
     seed: int = BOOT_SEED,
 ) -> dict:
-    """Resample SUBJECTS, not windows. Reporting path: refuses synthetic input."""
-    assert_real(per_subject)
+    """Subject-level bootstrap: resample SUBJECTS, never windows, of any per-subject
+    column (delta_CA, bal_acc_B, macro_f1_B, ...). The only confidence interval this
+    package produces. Reporting path: refuses synthetic or not-reportable input."""
+    _assert_reportable(per_subject)
     return _paired_bootstrap(per_subject[col].to_numpy(dtype=float), n_boot, alpha, seed)
 
 
@@ -327,9 +353,9 @@ def minimum_detectable_effect(
     Smallest mean paired difference this sample could have detected, given the
     observed between-subject SD of the difference. Report this next to a null
     result - it is what turns "no effect" into "no effect larger than X".
-    Reporting path: refuses synthetic input.
+    Reporting path: refuses synthetic or not-reportable input.
     """
-    assert_real(per_subject)
+    _assert_reportable(per_subject)
     return _mde(per_subject[col].to_numpy(dtype=float), power, alpha)
 
 

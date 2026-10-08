@@ -33,6 +33,15 @@ compared like for like:
 Conditions (CONDITIONS) are defined on the scored window set, i.e. after dropping the
 windows that overlap each subject's calibration stretch (baseline_bandpower.calibration_split),
 so every feature set is evaluated on identical rows.
+
+Datasets: load_dataset() applies a dataset's declared subject restriction
+(DATASET_SUBJECTS; Nirabi: the 8 subjects with every class, CLAUDE.md) and
+scored_split() returns (calib, scored, calibrated) for every consumer (band power, REVE
+extraction, EEGNet), so they all use the same rows. `calibrated` marks subjects that
+have a calibration window: calibration-mode analyses are restricted to them (the
+stretch is fixed by protocol and never moved to a later window), while window-mode and
+un-normalised analyses use every scored row. EEGMAT and SAM 40 have a calibration window
+for every subject, so for them calibrated is all True.
 """
 import os, warnings
 import numpy as np
@@ -50,13 +59,45 @@ PRED_DIR = os.path.join(ROOT, "reports", "predictions")
 N_BOOT = 2000
 
 # name: (dataset, label array, row filter on the scored set, class names)
+# Nirabi is SECONDARY only (CLAUDE.md): never a headline result; labels are task load,
+# not self-reported stress, and load level is confounded with time on task.
+#   nirabi_binary: level natural (baseline) -> 0; low, mid, high (either task) -> 1
+#   nirabi_four:   the `level` array: natural 0, low 1, mid 2, high 3 (Arithmetic and
+#                  Stroop pooled at each level)
 CONDITIONS = {
     "eegmat_binary":       ("eegmat", "y_binary", None, ["rest", "task"]),
     "eegmat_three":        ("eegmat", "y_three", None, ["low", "moderate", "high"]),
     "sam40_binary":        ("sam40", "y_binary", None, ["Relax", "task"]),
     "sam40_tertiles_task": ("sam40", "y_three", "task_only", ["low", "moderate", "high"]),
+    "nirabi_binary":       ("nirabi", "y_binary", None, ["baseline", "task"]),
+    "nirabi_four":         ("nirabi", "level", None, ["baseline", "low", "mid", "high"]),
 }
-DATASET_NPZ = {"eegmat": "eegmat_fp1_windows.npz", "sam40": "sam40_windows.npz"}
+DATASET_NPZ = {"eegmat": "eegmat_fp1_windows.npz", "sam40": "sam40_windows.npz",
+               "nirabi": "nirabi2025_windows.npz"}
+# Declared subject restrictions (fixed before these analyses; CLAUDE.md, Datasets).
+DATASET_SUBJECTS = {"nirabi": (2, 5, 8, 9, 10, 11, 13, 15)}
+
+
+def load_dataset(dataset):
+    """The dataset's npz as a dict, restricted to its declared subjects."""
+    d = dict(np.load(os.path.join(ROOT, "data", "processed", DATASET_NPZ[dataset])))
+    keep = DATASET_SUBJECTS.get(dataset)
+    if keep is not None:
+        m = np.isin(d["subject"], keep)
+        n = len(m)
+        d = {k: (v[m] if np.ndim(v) and len(v) == n else v) for k, v in d.items()}
+    return d
+
+
+def scored_split(d):
+    """(calib, scored, calibrated) row masks over d: calibration windows, windows not
+    overlapping the calibration stretch, and rows whose subject has a calibration window."""
+    from baseline_bandpower import calibration_split
+    subj = d["subject"]
+    calib, scored = calibration_split(d["phase"], d["t_start"], d["X"].shape[1] / int(d["fs"]),
+                                      subj, d.get("trial"))
+    calibrated = np.isin(subj, np.unique(subj[calib]))
+    return calib, scored, calibrated
 
 
 def condition_rows(d, row_filter):

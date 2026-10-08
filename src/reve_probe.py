@@ -65,6 +65,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pooling", nargs="+", default=["pooled", "flat"], choices=["pooled", "flat"])
     ap.add_argument("--modes", nargs="+", default=MODES, choices=MODES)
+    ap.add_argument("--datasets", nargs="+", help="restrict to these datasets (default: all)")
     ap.add_argument("--pca", type=int, nargs="+",
                     help="post hoc sensitivity: in-fold PCA component counts (calibration, pooled)")
     args = ap.parse_args()
@@ -74,6 +75,8 @@ def main():
         print(f"\n===== POST HOC SENSITIVITY CHECK: in-fold PCA to {n} components "
               f"(calibration mode, pooled) =====")
         for cname, (ds, ycol, filt, names) in CONDITIONS.items():
+            if args.datasets and ds not in args.datasets:
+                continue
             d, meta = load_checked(os.path.join(EMB_DIR, f"{ds}_pooled_calibration.npz"))
             r = condition_rows(d, filt)
             res = evaluate(d["features"][r], d[ycol][r], d["subject"][r], names,
@@ -86,6 +89,8 @@ def main():
     for pooling in ([] if args.pca else args.pooling):
         for mode in args.modes:
             for cname, (ds, ycol, filt, names) in CONDITIONS.items():
+                if args.datasets and ds not in args.datasets:
+                    continue
                 d, meta = load_checked(os.path.join(EMB_DIR, f"{ds}_{pooling}_{mode}.npz"))
                 reportable = bool(meta["reportable"])
                 r = condition_rows(d, filt)

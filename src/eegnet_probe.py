@@ -32,7 +32,7 @@ import torch
 from torch import nn
 
 from baseline_bandpower import ROOT, calibration_split
-from evaluation import CONDITIONS, DATASET_NPZ, condition_rows, evaluate
+from evaluation import CONDITIONS, condition_rows, evaluate, load_dataset, scored_split
 from reve_features import calibration_stats, normalise
 
 EPOCHS, LR, BATCH = 30, 1e-3, 32
@@ -66,10 +66,14 @@ def fit_predict_factory(n_classes):
 
 
 def load_scored(dataset):
-    d = dict(np.load(os.path.join(ROOT, "data", "processed", DATASET_NPZ[dataset])))
+    """Calibration-normalised scored windows; subjects without a calibration window are
+    excluded (all subjects have one in EEGMAT and SAM 40)."""
+    d = load_dataset(dataset)
+    calib, scored, calibrated = scored_split(d)
+    d = {k: (v[calibrated] if np.ndim(v) and len(v) == len(calibrated) else v)
+         for k, v in d.items()}
+    calib, scored = calib[calibrated], scored[calibrated]
     subj = d["subject"]
-    calib, scored = calibration_split(d["phase"], d["t_start"], d["X"].shape[1] / int(d["fs"]),
-                                      subj, d.get("trial"))
     X = d.pop("X")[:, None, :].astype(np.float32)
     Z = normalise(X, calibration_stats(X, subj, calib))[scored]
     d = {k: (v[scored] if np.ndim(v) and len(v) == len(scored) else v) for k, v in d.items()}
@@ -97,7 +101,11 @@ def main():
                         **{k: v for k, v in res.items() if k not in ("tag", "deg")},
                         "degenerate_subjects": " ".join(map(str, res["deg"]))})
         out = os.path.join(ROOT, "reports", "eegnet_summary.csv")
-        pd.DataFrame(summary).to_csv(out, index=False, float_format="%.4f")
+        new = pd.DataFrame(summary)
+        old = pd.read_csv(out) if os.path.exists(out) else pd.DataFrame()
+        if len(old):                     # keep other conditions' rows from earlier runs
+            old = old[~old["condition"].isin(new["condition"])]
+        pd.concat([old, new], ignore_index=True).to_csv(out, index=False, float_format="%.4f")
 
 
 if __name__ == "__main__":

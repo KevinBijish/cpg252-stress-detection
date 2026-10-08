@@ -526,6 +526,12 @@ across datasets remain unreliable.
 
 ### Results: band-power baseline, 8 complete subjects only
 
+> Superseded for comparison purposes by "Nirabi through the full comparison
+> (secondary)" (2026-10-09), which runs band power, REVE and EEGNet on the scored set
+> with a binary and a four-level condition. The numbers below are kept as the earlier
+> record. They use all 229 windows (no calibration-overlap exclusion) and a three-class
+> grouping.
+
 **Every number in this section is restricted to the 8 subjects with windows in all
 three classes:** S2, S5, S8, S9, S10, S11, S13 and S15. That is 229 windows (57 rest, 172
 task). It is **not** the published 15-subject cohort, and it is a **secondary** result
@@ -1222,6 +1228,10 @@ per-window predictions (`reports/predictions/eegnet_calibration_<condition>.csv`
 
 All three use the primary protocol: calibration-mode normalisation, the scored window
 sets, the four conditions, and the shared `src/evaluation.py`.
+- **Nirabi rows (added 2026-10-09) are SECONDARY, not part of the primary analysis.**
+  They use the same protocol, but only the 4 subjects with a calibration window count,
+  and load is confounded with time on task. See "Nirabi through the full comparison"
+  below before reading them.
 - **Band power:** calibrated features.
 - **REVE:** pooled, calibration mode (the primary).
 - **EEGNet:** from scratch, as declared above.
@@ -1238,6 +1248,8 @@ then macro-F1:
 | EEGMAT three-class | 0.333 | **0.561** ± 0.000 [0.455–0.674] / 0.519 | 0.455 ± 0.000 [0.381–0.540] / 0.437 | 0.337 ± 0.016 [0.273–0.361] / 0.334 |
 | SAM 40 binary | 0.500 | **0.753** ± 0.000 [0.702–0.799] / 0.659 | 0.619 ± 0.000 [0.553–0.680] / 0.596 | 0.591 ± 0.023 [0.508–0.619] / 0.585 |
 | SAM 40 tertiles (task only) | 0.333 | 0.353 ± 0.000 [0.294–0.413] / 0.343 | 0.288 ± 0.000 [0.237–0.339] / 0.288 | 0.346 ± 0.010 [0.284–0.392] / 0.342 |
+| *Nirabi binary (secondary, 4 subj)* | 0.500 | 0.816 ± 0.000 [0.696–0.969] / 0.725 | 0.371 ± 0.000 [0.171–0.534] / 0.386 | 0.522 ± 0.050 [0.406–0.630] / 0.508 |
+| *Nirabi four-level (secondary, 4 subj)* | 0.250 | 0.381 ± 0.000 [0.267–0.541] / 0.326 | 0.155 ± 0.000 [0.085–0.240] / 0.160 | 0.251 ± 0.016 [0.223–0.285] / 0.235 |
 
 **How to read the intervals for EEGNet.** The intervals are built around the seed-13
 predictions (`src/evaluation.py`). For band power and REVE that equals the mean, because
@@ -1250,6 +1262,8 @@ below the mean:
 | EEGMAT three-class | 0.315 | 0.348 | 0.349 |
 | SAM 40 binary | 0.563 | 0.590 | 0.619 |
 | SAM 40 tertiles | 0.336 | 0.359 | 0.343 |
+| *Nirabi binary* | 0.513 | 0.586 | 0.466 |
+| *Nirabi four-level* | 0.264 | 0.261 | 0.228 |
 
 **Per-subject balanced accuracy** (mean ± SD across participants, seed 13):
 
@@ -1259,6 +1273,8 @@ below the mean:
 | EEGMAT three-class | 0.614 ± 0.213 | 0.534 ± 0.150 | 0.436 ± 0.151 |
 | SAM 40 binary | 0.753 ± 0.156 | 0.619 ± 0.209 | 0.563 ± 0.180 |
 | SAM 40 tertiles | 0.339 ± 0.188 | 0.284 ± 0.174 | 0.335 ± 0.192 |
+| *Nirabi binary* | 0.850 ± 0.139 | 0.395 ± 0.188 | 0.518 ± 0.078 |
+| *Nirabi four-level* | 0.422 ± 0.145 | 0.168 ± 0.078 | 0.250 ± 0.035 |
 
 **Degenerate subjects** (seed 13):
 
@@ -1268,6 +1284,8 @@ below the mean:
 | EEGMAT three-class | 5/36 | 2/36 | 3/36 |
 | SAM 40 binary | 1/40 | 1/40 | 10/40 |
 | SAM 40 tertiles | 1/38 | 0/38 | 0/38 |
+| *Nirabi binary* | 0/4 | 1/4 | 1/4 |
+| *Nirabi four-level* | 0/4 | 0/4 | 0/4 |
 
 **What it shows (reported as found; nothing was tuned)**
 1. **Ranking: band power > frozen REVE > EEGNet from scratch,** on every condition that
@@ -1285,6 +1303,155 @@ below the mean:
    budget or setting was tried, and none will be adjusted to change this result. EEGNet
    stays a declared sensitivity check, and the primary comparison stands.
 5. **No hypothesis tests were added;** the comparisons are descriptive with intervals.
+6. **Nirabi (secondary) does not repeat the ranking under the primary protocol.** On its
+   4 calibrated subjects, band power is above chance and REVE falls below it. In the
+   fold-safe analysis on 8 subjects, band power is again above REVE. See the section
+   below.
+
+### Nirabi through the full comparison (secondary)
+
+> **Secondary only, never a headline.** Read the caveats first; they bound everything
+> below.
+> - **8 usable subjects at most, and only 4 under the primary protocol.**
+> - **The labels are task load, not stress.**
+> - **Load level is confounded with time on task:** a fixed order, with the baseline
+>   always first and high always last within each task.
+> - **The intervals are wide.** Nothing was tuned.
+
+Run on 2026-10-09 with exactly the protocol EEGMAT and SAM 40 received: the scored
+window set, `src/evaluation.py`, the same LOSO folds on `subject`, seeds 13/29/47,
+balanced accuracy and macro-F1, a subject-level bootstrap (seed 13, 2000 resamples), and
+per-window predictions in `reports/predictions/`.
+
+**Commands**
+```
+python src/load_nirabi.py
+python src/baseline_bandpower.py --scored nirabi
+python src/extract_reve.py --datasets nirabi
+python src/reve_probe.py --datasets nirabi
+python src/eegnet_probe.py --conditions nirabi_binary nirabi_four
+```
+
+**Outputs**
+- [reports/nirabi_bandpower_scored_output.txt](reports/nirabi_bandpower_scored_output.txt)
+- [reports/nirabi_reve_extract_output.txt](reports/nirabi_reve_extract_output.txt)
+- [reports/nirabi_reve_probe_output.txt](reports/nirabi_reve_probe_output.txt)
+- [reports/nirabi_eegnet_output.txt](reports/nirabi_eegnet_output.txt)
+- Nirabi rows have been added to
+  [reports/reve_probe_summary.csv](reports/reve_probe_summary.csv) and
+  [reports/eegnet_summary.csv](reports/eegnet_summary.csv).
+
+**Interface.** `load_nirabi.py` was rerun through the current pipeline. Its npz is
+identical, array for array, to the previous one, and it emits the same contract as the
+other loaders: `X` float32 (n, 5000), Fp1 at 200 Hz, 25 s windows with a 12.5 s step,
+plus `y_binary`, `y_three`, `subject`, `t_start`, `fs = 200` and `phase`. Its extras are
+`task` and `level`.
+- **Fp1 is column 1 of the 8-channel Cyton file.** This is inferred, not labelled (caveat
+  3 above).
+
+**Resampling does not follow exactly the same path in all three datasets:**
+
+| | High-pass | Resampling to 200 Hz | Per-window mean removed |
+|---|---|---|---|
+| EEGMAT | 500 Hz, whole recording | `mne` `raw.resample` (FFT) on the continuous recording, then windowed | no |
+| SAM 40 | 128 Hz, per trial (one window) | `resample_poly(25, 16)`, default padding | yes |
+| Nirabi | 250 Hz, per gap-free run | windowed, then `resample_poly(4, 5, padtype="line")` | yes |
+
+All three high-pass at the native rate on continuous data only, and all three resample
+with an anti-aliasing filter. The differences in resampler, padding and DC removal are
+recorded here and were not changed, because changing any of them would alter published
+numbers. For band power, relative features do not depend on the DC level.
+
+**Subjects.** The declared restriction (CLAUDE.md) is the 8 subjects with every class:
+S2, S5, S8, S9, S10, S11, S13 and S15. It is now applied in
+`evaluation.DATASET_SUBJECTS` for every consumer.
+
+**Labels.** The mapping is from the `level` of the file each window comes from:
+
+| Condition | Mapping | Chance |
+|---|---|---:|
+| `nirabi_binary` | natural (baseline) → 0; low, mid, high (Arithmetic or Stroop) → 1 | 0.500 |
+| `nirabi_four` | natural → 0, low → 1, mid → 2, high → 3 (both tasks pooled at each level) | 0.250 |
+
+- **This replaces the earlier three-class grouping** (natural / low+mid / high) used in
+  the band-power-only section above.
+- **Two subjects have only three of the four levels:** S9 has no mid-level window and S11
+  no low-level window. Per-subject balanced accuracy counts only the classes a subject
+  has.
+
+**Calibration unit.** The calibration unit is the first 25 s of the subject's baseline
+(`natural`) recording, which is the only rest recording. In practice that is the window
+at t = 0, if it survived the gap rule. Windows overlapping that stretch are dropped from
+the scored set.
+
+| | Windows | Subjects |
+|---|---:|---:|
+| 8 subjects, before the exclusion | 229 | 8 |
+| Scored set (overlap dropped) | **220** (48 baseline, 172 task) | 8 |
+| Calibration mode (subjects with a calibration window) | **110** (16 baseline, 94 task) | **4** |
+
+- **S2, S8, S9 and S11 lost the t = 0 window to counter gaps,** so they have no
+  calibration window.
+- **The stretch is fixed by protocol.** It was not moved to a later window, so these four
+  subjects are absent from every calibration-mode analysis: band power, calibrated REVE,
+  and EEGNet, which uses calibration normalisation.
+- **Window mode and un-normalised band power use all 220 windows** from 8 subjects.
+- `extract_reve.py` records the excluded subjects in the manifest `meta` of the
+  calibration-mode files.
+
+**Results.** Balanced accuracy [95% subject-bootstrap CI] / macro-F1. Logistic regression
+is deterministic (SD across seeds is 0); EEGNet's spread is shown.
+
+| Condition | n subj | Band power | REVE pooled | REVE flat | EEGNet |
+|---|---:|---|---|---|---|
+| **Calibration mode** (the protocol of record) | | | | | |
+| Binary | 4 | 0.816 [0.696–0.969] / 0.725 | 0.371 [0.171–0.534] / 0.386 | 0.430 [0.396–0.500] / 0.435 | 0.522 ± 0.050 [0.406–0.630] / 0.508 |
+| Four-level | 4 | 0.381 [0.267–0.541] / 0.326 | 0.155 [0.085–0.240] / 0.160 | 0.194 [0.140–0.284] / 0.206 | 0.251 ± 0.016 [0.223–0.285] / 0.235 |
+| **Fold-safe** (band power un-normalised; REVE window mode) | | | | | |
+| Binary | 8 | 0.838 [0.760–0.914] / 0.794 | 0.642 [0.547–0.748] / 0.628 | 0.631 [0.554–0.720] / 0.637 | — |
+| Four-level | 8 | 0.479 [0.391–0.551] / 0.473 | 0.349 [0.290–0.412] / 0.351 | 0.362 [0.307–0.414] / 0.343 | — |
+
+- **EEGNet per seed:**
+  - binary: 0.513, 0.586 and 0.466 for seeds 13, 29 and 47;
+  - four-level: 0.264, 0.261 and 0.228.
+- **REVE recording mode is non-reportable (rule 2)** and is not shown. It is in the probe
+  output, fenced.
+
+**Per-subject balanced accuracy, calibration mode** (mean ± SD over the 4 subjects; seed
+13 for EEGNet):
+
+| Condition | Band power | REVE pooled | EEGNet |
+|---|---|---|---|
+| Binary | 0.850 ± 0.139 | 0.395 ± 0.188 | 0.518 ± 0.078 |
+| Four-level | 0.422 ± 0.145 | 0.168 ± 0.078 | 0.250 ± 0.035 |
+
+- **Degenerate subjects** (all windows predicted as one class, seed 13): band power 0/4
+  for both conditions; REVE pooled 1/4 binary and 0/4 four-level; EEGNet 1/4 and 0/4. In
+  window mode: band power 0/8, and REVE pooled 1/8 binary.
+
+**What it shows (reported as found; nothing tuned)**
+1. **The protocol of record rests on 4 subjects.** With 16 baseline windows, single
+   subjects move the result a long way; the intervals are up to 0.36 wide.
+2. **Band power is the only feature set clearly above chance in calibration mode.** It
+   scores 0.816 on binary and 0.381 on four-level. Both are higher than EEGMAT's, but the
+   binary contrast is "first recording vs every later recording". The order confound
+   (caveat 2) can produce that from electrode drift alone, so this is not evidence of a
+   cognitive-load signal.
+3. **Calibrated REVE falls below chance.** Binary scores 0.371, and four-level scores
+   0.155, with an interval (0.085–0.240) entirely below 0.25.
+   - Below-chance LOSO scores with only 4 subjects usually mean the decision rule learned
+     from 3 subjects is reversed in the fourth. Here, that means calibration-relative
+     embedding shifts that do not transfer between subjects.
+   - This is reported as found, not interpreted as a signal. Calibrated REVE flat (0.430
+     and 0.194) and EEGNet (0.522 and 0.251) are at or near chance.
+4. **In the fold-safe analysis on all 8 subjects, the ordering matches EEGMAT and SAM
+   40:** band power (0.838 / 0.479) above REVE window mode (0.642 / 0.349). Four-level
+   band power is clearly above its 0.25 chance line. Most of that comes from baseline vs
+   task again: 40 of 48 baseline windows are recognised, while low, mid and high are
+   largely confused with each other.
+5. **Nothing here can separate load from time on task.** Within each task, low, mid and
+   high were always recorded in that order.
+
 
 ## Blood pressure branch: pre-registration (frozen 2026-10-07)
 

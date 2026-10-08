@@ -1,0 +1,57 @@
+nirabi: 220 scored windows (9 overlapping the calibration stretch dropped), 8 subjects; no calibration window (excluded from calibration mode): [2, 8, 9, 11], leaving 110 windows
+
+BAND POWER  nirabi_binary  [calibration]  (chance balanced acc = 0.500)
+  Windows / subjects : 110 / 4 | class counts [16, 94]
+  Balanced accuracy  : 0.816 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.696–0.969
+  Macro-F1           : 0.725 ± 0.000  (across seeds)
+  Per-subject acc    : 0.836 ± 0.137  (n = 4)
+  Per-subject bal acc: 0.850 ± 0.139  (n = 4 with >1 class)
+  Degenerate subjects: 0/4
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+              baseline      task
+    baseline        13         3
+        task        17        77
+  Predictions -> reports/predictions/bandpower_nirabi_binary_calibration.csv
+
+BAND POWER  nirabi_binary  [none]  (chance balanced acc = 0.500)
+  Windows / subjects : 220 / 8 | class counts [48, 172]
+  Balanced accuracy  : 0.838 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.760–0.914
+  Macro-F1           : 0.794 ± 0.000  (across seeds)
+  Per-subject acc    : 0.855 ± 0.088  (n = 8)
+  Per-subject bal acc: 0.860 ± 0.083  (n = 8 with >1 class)
+  Degenerate subjects: 0/8
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+              baseline      task
+    baseline        40         8
+        task        27       145
+  Predictions -> reports/predictions/bandpower_nirabi_binary_none.csv
+
+BAND POWER  nirabi_four  [calibration]  (chance balanced acc = 0.250)
+  Windows / subjects : 110 / 4 | class counts [16, 27, 31, 36]
+  Balanced accuracy  : 0.381 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.267–0.541
+  Macro-F1           : 0.326 ± 0.000  (across seeds)
+  Per-subject acc    : 0.345 ± 0.138  (n = 4)
+  Per-subject bal acc: 0.422 ± 0.145  (n = 4 with >1 class)
+  Degenerate subjects: 0/4
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+              baseline       low       mid      high
+    baseline        13         1         1         1
+         low         6         8         9         4
+         mid         7        12         6         6
+        high         7        10        11         8
+  Predictions -> reports/predictions/bandpower_nirabi_four_calibration.csv
+
+BAND POWER  nirabi_four  [none]  (chance balanced acc = 0.250)
+  Windows / subjects : 220 / 8 | class counts [48, 42, 46, 84]
+  Balanced accuracy  : 0.479 ± 0.000  (across seeds) | 95% subject-bootstrap CI 0.391–0.551
+  Macro-F1           : 0.473 ± 0.000  (across seeds)
+  Per-subject acc    : 0.508 ± 0.153  (n = 8)
+  Per-subject bal acc: 0.486 ± 0.089  (n = 8 with >1 class)
+  Degenerate subjects: 0/8
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+              baseline       low       mid      high
+    baseline        40         4         2         2
+         low         7        13         8        14
+         mid         1        18        12        15
+        high         7        27         7        43
+  Predictions -> reports/predictions/bandpower_nirabi_four_none.csv

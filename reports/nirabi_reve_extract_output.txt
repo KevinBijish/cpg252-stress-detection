@@ -1,0 +1,16 @@
+C:\Users\kevin\cpg252\.venv\Lib\site-packages\braindecode\models\eegpt.py:497: FutureWarning: Montage name 'standard_1020' is deprecated and will be removed in MNE 1.14. Use 'colin27_1020' instead.
+  montage = mne.channels.make_standard_montage("standard_1020")
+C:\Users\kevin\cpg252\.venv\Lib\site-packages\braindecode\models\eegpt.py:1452: FutureWarning: Montage name 'standard_1020' is deprecated and will be removed in MNE 1.14. Use 'colin27_1020' instead.
+  montage = make_standard_montage("standard_1020")
+Using default location ~/mne_data for REVE positions...
+Using default location ~/mne_data for REVE positions...
+Verified brain-bzh/reve-base@dc2a075; Fp1 position [-0.02943670004606247, 0.08391710370779037, -0.006990000139921904]
+nirabi: 4 calibration windows; 9 windows overlap the calibration stretch and are dropped from every file; 220 scored; subjects with no calibration window (calibration-mode file excludes them): [2, 8, 9, 11], leaving 110
+REVE: 1 channel x 27 patches x 512 dims per window | pooled=True -> 512 features | pooled=False -> 13824 features
+  nirabi  window      pooled -> (220, 512) data\embeddings\nirabi_pooled_window.npz
+  nirabi  window      flat   -> (220, 13824) data\embeddings\nirabi_flat_window.npz
+  nirabi  calibration pooled -> (110, 512) data\embeddings\nirabi_pooled_calibration.npz
+  nirabi  calibration flat   -> (110, 13824) data\embeddings\nirabi_flat_calibration.npz
+  nirabi  recording   pooled -> (220, 512) data\embeddings\nirabi_pooled_recording.npz
+  nirabi  recording   flat   -> (220, 13824) data\embeddings\nirabi_flat_recording.npz
+6 reve_embeddings file(s) hashed -> manifest.csv

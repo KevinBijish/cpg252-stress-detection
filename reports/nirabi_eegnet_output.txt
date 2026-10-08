@@ -1,0 +1,33 @@
+C:\Users\kevin\cpg252\.venv\Lib\site-packages\braindecode\models\eegpt.py:497: FutureWarning: Montage name 'standard_1020' is deprecated and will be removed in MNE 1.14. Use 'colin27_1020' instead.
+  montage = mne.channels.make_standard_montage("standard_1020")
+C:\Users\kevin\cpg252\.venv\Lib\site-packages\braindecode\models\eegpt.py:1452: FutureWarning: Montage name 'standard_1020' is deprecated and will be removed in MNE 1.14. Use 'colin27_1020' instead.
+  montage = make_standard_montage("standard_1020")
+EEGNet, fixed: 30 epochs, Adam lr 0.001, batch 32, class-weighted CE, final-epoch model, CPU (14 threads)
+
+EEGNet (from scratch) [calibration]  nirabi_binary  (chance balanced acc = 0.500)
+  Windows / subjects : 110 / 4 | class counts [16, 94]
+  Balanced accuracy  : 0.522 ± 0.050  (across seeds) | 95% subject-bootstrap CI 0.406–0.630
+  Macro-F1           : 0.508 ± 0.042  (across seeds)
+  Per-subject acc    : 0.656 ± 0.177  (n = 4)
+  Per-subject bal acc: 0.518 ± 0.078  (n = 4 with >1 class)
+  Degenerate subjects: 1/4
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+              baseline      task
+    baseline         5        11
+        task        27        67
+  Predictions -> reports/predictions/eegnet_calibration_nirabi_binary.csv
+
+EEGNet (from scratch) [calibration]  nirabi_four  (chance balanced acc = 0.250)
+  Windows / subjects : 110 / 4 | class counts [16, 27, 31, 36]
+  Balanced accuracy  : 0.251 ± 0.016  (across seeds) | 95% subject-bootstrap CI 0.223–0.285
+  Macro-F1           : 0.235 ± 0.010  (across seeds)
+  Per-subject acc    : 0.241 ± 0.054  (n = 4)
+  Per-subject bal acc: 0.250 ± 0.035  (n = 4 with >1 class)
+  Degenerate subjects: 0/4
+  Confusion matrix (seed 13; rows = true, cols = predicted):
+              baseline       low       mid      high
+    baseline         6         1         6         3
+         low         7         8         4         8
+         mid        15         8         5         3
+        high        16         6         6         8
+  Predictions -> reports/predictions/eegnet_calibration_nirabi_four.csv

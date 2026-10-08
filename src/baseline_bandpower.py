@@ -7,7 +7,7 @@ Run from the repo root:  python src/baseline_bandpower.py [--baseline-norm]
   Other datasets:  --npz data/processed/nirabi2025_windows.npz --subjects 2 5 8 9 10 11 13 15
                    --three-names natural low+mid high
   SAM 40:          --npz data/processed/sam40_windows.npz [--three-col y_three_scale]
-  Scored-set protocol shared with REVE (src/evaluation.py):  --scored eegmat|sam40
+  Scored-set protocol shared with REVE (src/evaluation.py):  --scored eegmat|sam40|nirabi
 
 --scored DATASET evaluates that dataset's conditions from src/evaluation.CONDITIONS on
 the scored window set (windows overlapping the calibration stretch dropped, as in the
@@ -225,24 +225,32 @@ def compare_baseline_norm(F, d, name, ycol, class_names):
 
 
 def run_scored(dataset):
-    """Band power on the scored window set, via the shared evaluation (src/evaluation.py)."""
-    from evaluation import CONDITIONS, DATASET_NPZ, condition_rows, evaluate
-    d = dict(np.load(os.path.join(ROOT, "data", "processed", DATASET_NPZ[dataset])))
+    """Band power on the scored window set, via the shared evaluation (src/evaluation.py).
+    Calibration-normalised features exist only for subjects with a calibration window
+    (all of them for EEGMAT and SAM 40); un-normalised features use every scored row."""
+    from evaluation import CONDITIONS, condition_rows, evaluate, load_dataset, scored_split
+    d = load_dataset(dataset)
     subj = d["subject"]
-    calib, scored = calibration_split(d["phase"], d["t_start"], d["X"].shape[1] / int(d["fs"]),
-                                      subj, d.get("trial"))
+    calib, scored, calibrated = scored_split(d)
     F = band_features(d["X"], int(d["fs"]))
-    feats = {"calibration": baseline_normalise(F, subj, calib)[scored], "none": F[scored]}
-    d = {k: (v[scored] if np.ndim(v) and len(v) == len(scored) else v) for k, v in d.items()}
+    Fc = np.full_like(F, np.nan)
+    Fc[calibrated] = baseline_normalise(F[calibrated], subj[calibrated], calib[calibrated])
+    rows = {"calibration": scored & calibrated, "none": scored}
+    feats = {"calibration": Fc, "none": F}
+    missing = sorted(int(s) for s in set(np.unique(subj)) - set(np.unique(subj[calibrated])))
     print(f"{dataset}: {int(scored.sum())} scored windows ({int((~scored).sum())} overlapping "
-          f"the calibration stretch dropped), {len(np.unique(d['subject']))} subjects")
+          f"the calibration stretch dropped), {len(np.unique(subj))} subjects"
+          + (f"; no calibration window (excluded from calibration mode): {missing}, "
+             f"leaving {int(rows['calibration'].sum())} windows" if missing else ""))
     out = []
     for cname, (ds, ycol, filt, names) in CONDITIONS.items():
         if ds != dataset:
             continue
-        r = condition_rows(d, filt)
         for norm, Fx in feats.items():
-            out.append(evaluate(Fx[r], d[ycol][r], d["subject"][r], names,
+            keep = rows[norm]
+            dd = {k: (v[keep] if np.ndim(v) and len(v) == len(keep) else v) for k, v in d.items()}
+            r = condition_rows(dd, filt)
+            out.append(evaluate(Fx[keep][r], dd[ycol][r], dd["subject"][r], names,
                                 f"BAND POWER  {cname}  [{norm}]", f"bandpower_{cname}_{norm}"))
     return out
 
@@ -258,7 +266,7 @@ def main():
                     metavar=("C0", "C1", "C2"), help="names for y_three classes 0, 1, 2")
     ap.add_argument("--three-col", default="y_three",
                     help="array to use as the three-class label (e.g. y_three_scale)")
-    ap.add_argument("--scored", choices=["eegmat", "sam40"],
+    ap.add_argument("--scored", choices=["eegmat", "sam40", "nirabi"],
                     help="run the shared scored-set protocol for this dataset and exit")
     args = ap.parse_args()
     if args.scored:

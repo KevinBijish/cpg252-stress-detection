@@ -109,6 +109,13 @@ second format.
   Stroop low/mid/high in one fixed sequence, so "high" is also always "later". After
   the no-fill gap policy and 25 s windows, only 8 subjects have all three classes
   (S2, S5, S8, S9, S10, S11, S13, S15); report results restricted to them and say so.
+  The restriction lives in `evaluation.DATASET_SUBJECTS`. Comparison conditions
+  (`evaluation.CONDITIONS`): `nirabi_binary` (natural 0; low, mid and high 1) and
+  `nirabi_four` (the `level` array: natural 0, low 1, mid 2, high 3). Calibration unit:
+  the first 25 s of the baseline recording. Only S5, S10, S13 and S15 kept that window
+  (the others lost it to gaps), so every calibration-mode Nirabi analysis is on those
+  4 subjects (110 windows), while window-mode and un-normalised analyses use all 8
+  (220 scored windows).
 - **Mendeley NeuroSky** (gy4sbnn389) — **unusable**: a short row every ~3 s leaves
   2 gap-free windows in 45 subjects, and joining failed rule 6. Loader kept for the
   record; do not report results from it.
@@ -239,8 +246,10 @@ python src/inspect_gdf.py <file.gdf> [--wall-seconds N]
 python src/load_gdf.py <file.gdf> --subject N --phase 1|2   # own data; refuses files >6% held
 python tests/test_load_gdf.py      # acceptance test: pilot test01.gdf must be refused
 python src/extract_reve.py         # frozen REVE features -> data/embeddings/ (slow on CPU)
-python src/baseline_bandpower.py --scored eegmat|sam40   # band power, shared scored-set protocol
-python src/reve_probe.py           # REVE linear probe, same protocol (~20 min CPU)
+python src/baseline_bandpower.py --scored eegmat|sam40|nirabi   # band power, shared scored-set protocol
+python src/extract_reve.py --datasets nirabi   # one dataset only
+python src/reve_probe.py [--datasets nirabi]   # REVE linear probe, same protocol (~20 min CPU for all)
+python src/eegnet_probe.py [--conditions ...]  # EEGNet; summary rows for other conditions are kept
 python src/degenerate_subjects.py --predictions reports/predictions/<tag>.csv --names ...
 ```
 When redirecting script output to a file (e.g. `reports/*.txt`), set
@@ -255,8 +264,11 @@ commands for every dataset, including the Nirabi subject list, are in the README
   logistic regression, LOSO, pooled-prediction metrics). Models only ever read the npz.
 - **`src/preprocess.py` is the single source** of the 0.5 Hz high-pass and the window
   geometry (`WIN_S`, `STEP_S`, `win_samples(fs)`). Every loader filters at the native
-  rate, on continuous data only (never across a gap), then windows, removes the
-  window mean, and resamples to 200 Hz. Change window length here, never in a loader.
+  rate, on continuous data only (never across a gap), and resamples to 200 Hz.
+  SAM 40 and Nirabi window first, remove the window mean, then `resample_poly`
+  (Nirabi with `padtype="line"`). EEGMAT resamples the whole recording with MNE's FFT
+  resampler, then windows, with no mean removal. These differences are recorded in the
+  README and deliberately left unchanged. Change window length here, never in a loader.
 - **Loaders add arrays beyond the contract**, and the baseline depends on them: `phase`
   (1 = rest recording, 2 = task) in every npz, plus `trial` in SAM 40. Baseline
   normalisation uses `phase`, `t_start` and, if present, `trial` to find each subject's
@@ -272,7 +284,10 @@ commands for every dataset, including the Nirabi subject list, are in the README
   the fold, seeds 13/29/47, subject-bootstrap CI, and per-window predictions to
   `reports/predictions/`. Band power (`--scored`) and REVE (`reve_probe.py`) both call
   it on the scored window set; add new feature sets the same way, never with a
-  separate evaluation loop.
+  separate evaluation loop. `evaluation.load_dataset` (declared subject restriction)
+  and `evaluation.scored_split` (calib / scored / calibrated rows) are the single
+  definition of the rows every consumer uses. Subjects without a calibration window
+  are excluded from calibration mode only; the stretch is never moved.
 - **Own GDF data goes through `src/load_gdf.py` only.** Its held-sample gate (reusing
   `inspect_gdf.held_profile`) refuses any recording with more than 6% held samples by
   raising; never bypass it, lower it after seeing data, or fill gaps. Labels and

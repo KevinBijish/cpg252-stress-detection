@@ -50,21 +50,25 @@ import numpy as np
 
 import manifest
 import reve_features as R
-from baseline_bandpower import calibration_split
+from evaluation import DATASET_SUBJECTS, load_dataset, scored_split
 
 ROOT    = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "data", "embeddings")
 SOURCES = {
     "eegmat": ("eegmat_fp1_windows.npz", "load_eegmat.py"),
     "sam40":  ("sam40_windows.npz", "load_sam40.py"),
+    "nirabi": ("nirabi2025_windows.npz", "load_nirabi.py"),
 }
 RECORDING_UNIT = {
     "eegmat": "subject (rest + task EDF files together)",
     "sam40":  "subject (all 12 trials of the session)",
+    "nirabi": "subject (baseline + all task recordings)",
 }
 CALIBRATION_UNIT = {
     "eegmat": "first 25 s of the rest EDF (window at t = 0)",
     "sam40":  "Relax trial 1 (one 25 s window)",
+    "nirabi": "first 25 s of the baseline (natural) recording (window at t = 0, if it "
+              "survived the gap rule)",
 }
 REPORTABLE = {
     "window": (True, "uses only the window being encoded"),
@@ -81,7 +85,7 @@ def source_windows(name):
     if not os.path.exists(path):
         print(f"{fname} missing; running src/{loader}")
         runpy.run_path(os.path.join(ROOT, "src", loader), run_name="__main__")
-    return dict(np.load(path))
+    return load_dataset(name)          # applies the declared subject restriction
 
 
 def main():
@@ -99,21 +103,32 @@ def main():
         d = source_windows(name)
         X = d.pop("X")[:, None, :].astype(np.float32)
         assert int(d["fs"]) == R.FS and X.shape[2] == R.N_TIMES, f"{name}: unexpected window shape"
+        d["X"] = X[:, 0, :]
         subj = d["subject"]
-        calib, scored = calibration_split(d["phase"], d["t_start"], R.N_TIMES / R.FS, subj,
-                                          d.get("trial"))
-        assert set(np.unique(subj[calib])) == set(np.unique(subj)),             f"{name}: subjects without a calibration window"
+        calib, scored, calibrated = scored_split(d)
+        del d["X"]
+        no_calib = sorted(int(s) for s in set(np.unique(subj)) - set(np.unique(subj[calibrated])))
+        # Calibration mode exists only for subjects with a calibration window (the stretch
+        # is fixed by protocol, never moved); its file therefore has fewer rows when a
+        # subject lost that window. Window and recording modes keep every scored row.
+        cal_stats = np.full((2, len(X)), np.nan)
+        cal_stats[:, calibrated] = R.calibration_stats(X[calibrated], subj[calibrated],
+                                                       calib[calibrated])
         stats = {"window": R.window_stats(X),
-                 "calibration": R.calibration_stats(X, subj, calib),
+                 "calibration": tuple(cal_stats),
                  "recording": R.recording_stats(X, subj)}
-        keep = {k: v[scored] if np.ndim(v) and len(v) == len(X) else v for k, v in d.items()}
+        rows = {"window": scored, "calibration": scored & calibrated, "recording": scored}
         print(f"{name}: {int(calib.sum())} calibration windows; {int((~scored).sum())} windows "
               f"overlap the calibration stretch and are dropped from every file; "
-              f"{int(scored.sum())} scored")
+              f"{int(scored.sum())} scored"
+              + (f"; subjects with no calibration window (calibration-mode file excludes "
+                 f"them): {no_calib}, leaving {int(rows['calibration'].sum())}" if no_calib else ""))
         for mode, st in stats.items():
-            st = tuple(np.asarray(a)[scored] for a in st)
+            r = rows[mode]
+            keep = {k: v[r] if np.ndim(v) and len(v) == len(X) else v for k, v in d.items()}
+            st = tuple(np.asarray(a)[r] for a in st)
             for pooled in (True, False):
-                feats = R.extract(model, X[scored], st, pooled=pooled)
+                feats = R.extract(model, X[r], st, pooled=pooled)
                 tag = "pooled" if pooled else "flat"
                 out = os.path.join(OUT_DIR, f"{name}_{tag}_{mode}.npz")
                 np.savez_compressed(out, features=feats, **keep)
@@ -131,6 +146,10 @@ def main():
                     "source_windows": f"data/processed/{SOURCES[name][0]}",
                     "n_windows": int(len(feats)),
                 }
+                if name in DATASET_SUBJECTS:
+                    meta[out]["subjects"] = list(DATASET_SUBJECTS[name])
+                if no_calib and mode == "calibration":
+                    meta[out]["subjects_without_calibration_excluded"] = no_calib
                 print(f"  {name:<7} {mode:<11} {tag:<6} -> {feats.shape} "
                       f"{os.path.relpath(out, ROOT)}")
     manifest.update("reve_embeddings", written, meta=meta)

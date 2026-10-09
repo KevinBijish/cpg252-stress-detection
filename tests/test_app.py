@@ -39,6 +39,15 @@ def test_every_screen_answers_with_sources():
     print("PASS every screen answers and lists its sources")
 
 
+def test_signal_is_the_native_raw_trace():
+    j = get("/api/signal?dataset=eegmat&subject=0")
+    rest = j["traces"][0]
+    assert rest["fs"] == 500.0 and rest["duration_s"] == 182.0 and rest["n_samples"] == 91000
+    s = get("/api/signal?dataset=sam40&subject=1")
+    assert all(t["fs"] == 128.0 and t["duration_s"] == 25.0 for t in s["traces"])
+    print("PASS Signal shows native-rate raw traces with duration (raw_trace)")
+
+
 def test_gdf_quality_is_the_committed_report_and_gate_is_not_bypassed():
     j = get("/api/signal?dataset=gdf&file=data/raw/own/test01.gdf")
     import json
@@ -57,7 +66,7 @@ def test_features_equal_direct_calls():
     F = BB.band_features(d["X"][3:4], int(d["fs"]))[0]
     assert np.allclose(j["band_power"]["raw"], F, atol=1e-6)
     assert j["reve"]["pooled_dim"] == 512 and j["reve"]["flat_dim"] == 13824
-    assert j["reve"]["patches"] == 27
+    assert j["reve"]["patches"] == 27 and "extraction log" in j["reve"]["patches_source"]
     print("PASS band power = band_features(); REVE dims from committed files")
 
 
@@ -100,6 +109,7 @@ def test_static_page_is_offline():
 
 if __name__ == "__main__":
     test_every_screen_answers_with_sources()
+    test_signal_is_the_native_raw_trace()
     test_gdf_quality_is_the_committed_report_and_gate_is_not_bypassed()
     test_features_equal_direct_calls()
     test_results_are_the_committed_tables()

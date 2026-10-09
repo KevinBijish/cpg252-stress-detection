@@ -61,3 +61,14 @@ th { color: var(--muted); font-weight: 600; }
 .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
 ul.unavail { margin: 6px 0; padding-left: 18px; }
 @media (max-width: 640px) { header, main { padding-left: 16px; padding-right: 16px; } }
+
+/* Synthetic-data banner on the BP screen: legible in a screen recording. Stays pinned
+   under the header while the screen scrolls. */
+.synth-hero { position: sticky; top: 150px; z-index: 1; margin: 12px 0 16px;
+  background: repeating-linear-gradient(-45deg, #6d28d9, #6d28d9 18px, #5b21b6 18px, #5b21b6 36px);
+  color: #fff; border: 4px solid #fbbf24; border-radius: 10px; padding: 16px 20px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+.synth-title { font-size: 30px; font-weight: 800; letter-spacing: 0.04em; line-height: 1.15; }
+.synth-body { font-size: 17px; margin-top: 6px; max-width: 980px; }
+@media (max-width: 640px) { .synth-title { font-size: 22px; } .synth-hero { top: 0; } }
+.kv td { white-space: normal; }

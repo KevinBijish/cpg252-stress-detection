@@ -315,6 +315,9 @@ commands for every dataset, including the Nirabi subject list, are in the README
   "recording" uses task windows for its statistics, violates rule 2, and is marked
   `"reportable": false` in manifest `meta`; never report it. All modes drop the windows
   that overlap the calibration stretch, so they share identical rows.
+- **`raw_trace()` in `load_eegmat.py` and `load_sam40.py` is a read-only accessor**
+  (native-rate Fp1, rate, duration) for display. The pipeline never calls it; their
+  outputs come from `load_fp1` / `fp1_window`, which share the private `_read_fp1`.
 - **`app/` (demo application) computes nothing.** `app/server.py` only calls existing
   functions in `src/` and `bp/`, selects rows, and reads committed reports. The frontend
   (`app/static/`) only draws. Never add analysis logic there. If a value isn't returned

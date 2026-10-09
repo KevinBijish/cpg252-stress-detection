@@ -90,11 +90,11 @@ async function loadSignal() {
   const j = await api(`/api/signal?dataset=${ds}&${q}`);
   if (!j.ok) { el.innerHTML = errorCard(j); return; }
   el.innerHTML = `<h2>Signal ${provBadge("real")}</h2>
-    <p class="muted">Real recordings: raw files hashed in manifest.csv (see sources).</p>${unavailable(j.unavailable)}<div id="sigTraces"></div>`;
+    <p class="muted">Real recordings: raw files hashed in manifest.csv (see sources).</p>${(j.notes || []).map((n) => `<p class="muted">${esc(n)}</p>`).join("")}${unavailable(j.unavailable)}<div id="sigTraces"></div>`;
   const box = $("#sigTraces");
   for (const t of j.traces) {
     const card = document.createElement("div"); card.className = "card";
-    card.innerHTML = `<div class="row"><b>${esc(t.label)}</b><span class="muted">sample rate ${t.fs} Hz · ${t.n_samples.toLocaleString()} samples${j.native_fs ? ` · native rate ${j.native_fs} Hz (load_sam40.NATIVE_FS)` : ""}</span></div>`;
+    card.innerHTML = `<div class="row"><b>${esc(t.label)}</b><span class="muted">sample rate ${fmt(t.fs, 0)} Hz · duration ${t.duration_s !== null && t.duration_s !== undefined ? fmt(t.duration_s, 1) + " s" : "—"} · ${t.n_samples.toLocaleString()} samples</span></div>`;
     card.appendChild(plotTrace(t.trace, t.fs, { height: ds === "sam40" ? 60 : 150 }));
     box.appendChild(card);
   }
@@ -178,7 +178,7 @@ async function loadFeat(row) {
     <div class="card"><h3>REVE (frozen, reve-base)</h3>
       ${kv([["Pooled embedding dimension", `${j.reve.pooled_dim} (column count of the committed embedding file)`],
             ["Flat embedding dimension", `${j.reve.flat_dim}`],
-            ["Patch count", j.reve.patches !== null ? `${j.reve.patches} patches × ${j.reve.patch_dim} dims (from the extraction log)` : "not available"],
+            ["Patch count", j.reve.patches !== null ? `${j.reve.patches} patches × ${j.reve.patch_dim} dims <span class="badge" style="background:var(--calib);color:#000">READ FROM LOG, NOT COMPUTED</span><br><span class="muted">${esc(j.reve.patches_source)}</span>` : "not available"],
             ["Extraction log line", `<span class="mono">${esc(j.reve.log_line || "")}</span>`]])}
       ${j.reve.vector ? "" : `<p class="muted">${esc(j.reve.vector_note)}</p>`}
       <div id="vec"></div></div>
@@ -244,7 +244,7 @@ async function loadBP(e) {
   const table = (rows, cols) => `<table><tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr>${rows.map((r) => `<tr>${cols.map((c) => `<td class="mono">${typeof r[c] === "number" ? fmt(r[c], Number.isInteger(r[c]) ? 0 : 2) : esc(r[c] ?? "—")}</td>`).join("")}</tr>`).join("")}</table>`;
   const ar = j.anchor_report;
   let html = `<h2>BP ${provBadge(j.provenance)}</h2>`;
-  if (synth) html += `<div class="banner synthetic"><b>SYNTHETIC input.</b> ${esc(j.csv)} is not hashed in manifest.csv, so bp.covariates tags it synthetic. Every number below is code-path proof only; the reporting functions refuse it (shown at the bottom).</div>`;
+  if (synth) html += `<div class="synth-hero"><div class="synth-title">SYNTHETIC DATA — NOT A RESULT</div><div class="synth-body">${esc(j.csv)} is not hashed in manifest.csv, so the provenance gate tags it synthetic. The window grid and the A/C cohort are synthetic too. Every number on this screen proves the code path only; the reporting functions refuse to produce an interval from it.</div></div>`;
   (j.notes || []).forEach((n) => html += `<p class="muted">${esc(n)}</p>`);
   html += `<div class="card"><h3>Two-anchor drift correction (sheet.anchor_report)</h3>${kv([["Scale (GDF s per sheet s)", fmt(ar.scale, 6)], ["Offset", `${fmt(ar.offset_s, 3)} s`], ["Drift over session", ar.drift_s === null ? "single anchor: offset only" : `${fmt(ar.drift_s, 3)} s (${fmt(ar.drift_ppm, 0)} ppm)`], ["Accepted (|drift| ≤ 2 s)", ar.accept ? '<span class="badge pass">yes</span>' : '<span class="badge fail">no</span>']])}</div>`;
   html += `<div class="card"><h3>Parsed readings (sheet.transcribe_sheet → covariates.validate_readings)</h3>${table(j.readings, ["checkpoint", "status", "cuff_start_s", "display_s", "reading_time_s", "systolic", "diastolic", "pulse", "map", "pp", "usable", "late", "is_repeat", "rpt_conflict", "rpt_unresolved"])}

@@ -22,6 +22,7 @@ trial to find each subject's first rest recording (Relax trial 1).
 Run from the repo root:  python src/load_sam40.py
 """
 import os, re
+from collections import namedtuple
 import numpy as np
 import pandas as pd
 from scipy.io import loadmat
@@ -62,10 +63,26 @@ def load_ratings():
     return out
 
 
-def fp1_window(path):
+# raw_trace() result: native-rate Fp1, its sample rate (Hz), and its length in s.
+RawTrace = namedtuple("RawTrace", "signal fs duration_s")
+
+
+def _read_fp1(path):
+    """Row FP1_ROW of raw_data at the native 128 Hz, unfiltered."""
     x = loadmat(path)["Data"]
     assert x.shape == (32, 3200), f"{path}: unexpected shape {x.shape}"
-    sig = highpass(x[FP1_ROW], NATIVE_FS)
+    return x[FP1_ROW]
+
+
+def raw_trace(path):
+    """Read-only accessor: one trial's Fp1 as stored, before the high-pass and before
+    resampling. Not used by the pipeline (fp1_window produces every committed output)."""
+    x = _read_fp1(path)
+    return RawTrace(x, float(NATIVE_FS), len(x) / NATIVE_FS)
+
+
+def fp1_window(path):
+    sig = highpass(_read_fp1(path), NATIVE_FS)
     w, _ = win_samples(NATIVE_FS)
     assert len(sig) == w, "a SAM 40 trial must hold exactly one window"
     sig = sig - sig.mean()

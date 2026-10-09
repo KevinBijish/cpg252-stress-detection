@@ -199,18 +199,13 @@ def signal():
             sid = int(request.args.get("subject", 0))
             out = []
             for p, label in zip(eegmat_paths(sid), ("rest (_1.edf)", "task (_2.edf)")):
-                x = LE.load_fp1(p)
-                out.append({"label": label, "fs": LE.TARGET_FS, "n_samples": len(x),
-                            "trace": arr(x)})
+                r = LE.raw_trace(p)
+                out.append({"label": label, "fs": r.fs, "n_samples": len(r.signal),
+                            "duration_s": r.duration_s, "trace": arr(r.signal)})
             return ok({"dataset": ds, "subject": sid, "traces": out,
-                       "unavailable": [
-                           "Native-rate raw trace: no existing function returns it. "
-                           "load_eegmat.load_fp1 returns Fp1 already 0.5 Hz high-passed and "
-                           "resampled to 200 Hz, which is what is shown.",
-                           "Native sample rate: not returned by load_fp1 (the EDF header is "
-                           "read inside it); the trace rate shown is load_eegmat.TARGET_FS.",
-                           "Duration in seconds: not returned by any function; the sample "
-                           "count and rate are shown instead."]},
+                       "notes": ["Raw Fp1 as stored in the EDF (load_eegmat.raw_trace): "
+                                 "native rate, before the 0.5 Hz high-pass and resampling. "
+                                 "Rate and duration are returned by raw_trace."]},
                       [code("src/load_eegmat.py"), code("src/preprocess.py")]
                       + [data(rel(p)) for p in eegmat_paths(sid)])
         if ds == "sam40":
@@ -219,17 +214,15 @@ def signal():
             for task in LS.TASKS:
                 for t in (1, 2, 3):
                     p = sam40_path(task, sid, t)
-                    x = LS.fp1_window(p)
+                    r = LS.raw_trace(p)
                     files.append(rel(p))
-                    out.append({"label": f"{task} trial {t}", "fs": LS.TARGET_FS,
-                                "n_samples": len(x), "trace": arr(x)})
+                    out.append({"label": f"{task} trial {t}", "fs": r.fs,
+                                "n_samples": len(r.signal), "duration_s": r.duration_s,
+                                "trace": arr(r.signal)})
             return ok({"dataset": ds, "subject": sid, "traces": out,
-                       "native_fs": LS.NATIVE_FS,
-                       "unavailable": [
-                           "Native-rate raw trace: load_sam40.fp1_window returns each 25 s "
-                           "trial already high-passed and resampled to 200 Hz; that is shown. "
-                           "The native rate shown is load_sam40.NATIVE_FS.",
-                           "Duration in seconds: not returned; sample counts are shown."]},
+                       "notes": ["Raw Fp1 as stored (raw_data row 2, load_sam40.raw_trace): "
+                                 "native rate, before the 0.5 Hz high-pass and resampling. "
+                                 "Rate and duration are returned by raw_trace."]},
                       [code("src/load_sam40.py"), code("src/preprocess.py")]
                       + [data(f) for f in files])
         if ds == "gdf":
@@ -243,7 +236,11 @@ def signal():
                 srcs.append(report(rel(rep_path)))
             return ok({"dataset": ds, "file": f,
                        "traces": [{"label": "raw Fp1 (as recorded)", "fs": LG.NATIVE_FS,
-                                   "n_samples": len(x), "trace": arr(x)}],
+                                   "n_samples": len(x),
+                                   "duration_s": report_json["duration_s"] if report_json else None,
+                                   "trace": arr(x)}],
+                       "notes": ["Raw Fp1 (load_gdf.read_fp1). Duration from the quality "
+                                 "report written by load_gdf.load_recording."],
                        "quality_report": report_json,
                        "unavailable": [] if report_json else [
                            "No quality report yet: the gate (load_gdf.load_recording) has not "
@@ -394,6 +391,9 @@ def features():
     srcs += [code("src/reve_features.py"), report(log_path)]
     m = re.search(r"(\d+) channel x (\d+) patches x (\d+) dims", log_line or "")
     out["reve"] = {"pooled_dim": emb["pooled"], "flat_dim": emb["flat"],
+                   "patches_source": f"read from the committed extraction log {log_path} "
+                                     "(the line reve_features.extract prints); not computed "
+                                     "and not re-derived by loading the model",
                    "patches": int(m.group(2)) if m else None,
                    "patch_dim": int(m.group(3)) if m else None,
                    "log_line": log_line, "vector": emb.get("vector"),

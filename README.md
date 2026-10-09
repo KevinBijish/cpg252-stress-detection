@@ -66,19 +66,25 @@ The frontend only draws. Each screen lists its sources:
 - the raw data files, with their SHA-256 from `manifest.csv`;
 - the report files, with their commit.
 
-**Values the existing code does not return** are shown as "not available" rather than
-computed:
-- the native-rate raw trace and native sample rate for EEGMAT and SAM 40 (their
-  loaders return the high-passed 200 Hz signal);
-- durations in seconds;
-- the REVE patch count, which `reve_features.extract` only prints. The app reads it
-  from the committed extraction log and never loads the REVE model.
+**Raw traces** come from read-only accessors: `load_eegmat.raw_trace` and
+`load_sam40.raw_trace` (added 2026-10-09) and `load_gdf.read_fp1`. The two loader
+accessors return Fp1 at the native rate (500 Hz and 128 Hz) with its sample rate and
+duration in seconds.
+- The pipeline does not use them. After adding them, both loaders were rerun and their
+  npz outputs are identical, array for array (NaN ratings compared as equal).
+  `manifest.csv` did not change.
+
+**The REVE patch count** is not returned by any function. `reve_features.extract` only
+prints it.
+- **The screen labels it "read from log, not computed".** It is read from that printed
+  line in `reports/nirabi_reve_extract_output.txt`.
+- **The REVE model is not loaded,** which keeps the app fast and offline.
 
 **Screens**
 
 | Screen | What it shows | Source |
 |---|---|---|
-| 1 Signal | Fp1 trace, sample rate, sample count. For GDF: the quality report (held fraction overall and per 10 s segment, rail fraction, gate result with the measured figure) | loaders; `reports/gdf_quality/*.json` written by `load_gdf.load_recording` |
+| 1 Signal | Raw Fp1 at the native rate, sample rate and duration (`raw_trace`). For GDF: the quality report (held fraction overall and per 10 s segment, rail fraction, gate result with the measured figure) | loaders; `reports/gdf_quality/*.json` written by `load_gdf.load_recording` |
 | 2 Preprocessing | 200 Hz trace with the 25 s / 12.5 s windows; calibration window and excluded windows marked. A GDF that fails the gate shows the refusal and no windows | `evaluation.load_dataset` and `scored_split` |
 | 3 Features | Band power for a selected window, raw and calibration-normalised; REVE embedding dimensions and that window's pooled embedding | `band_features`, `baseline_normalise`; committed embedding files |
 | 4 Results | The primary comparison table with intervals, and the chance line on every condition. Nirabi is not included | `reports/bandpower_scored_output.txt`, `reve_probe_summary.csv`, `eegnet_summary.csv` |
@@ -89,8 +95,10 @@ computed:
   the provenance rule. The shipped template (`bp/bp_sheet_template.csv`) is one.
 - **Window grid and A vs C cohort:** no own EEG recording has passed the gate yet, so
   both are synthetic.
-- **The BP screen** therefore carries a SYNTHETIC banner, and shows the reporting
-  functions' provenance gate refusing to produce an interval.
+- **The BP screen** therefore carries a large banner, "SYNTHETIC DATA — NOT A RESULT",
+  that stays pinned while the screen scrolls, so it is legible in a screen recording. The
+  screen also shows the reporting functions' provenance gate refusing to produce an
+  interval.
 
 **`--demo` selections:** EEGMAT subject 0, SAM 40 subject 1, `test01.gdf` (refused by
 the gate), and the BP template with example anchors. Every screen loads in order.

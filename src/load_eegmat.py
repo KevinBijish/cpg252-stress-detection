@@ -8,6 +8,7 @@ PhysioNet's SHA256SUMS.txt.
 Run from the repo root:  python src/load_eegmat.py
 """
 import glob, os, re
+from collections import namedtuple
 import numpy as np
 import pandas as pd
 import mne
@@ -21,6 +22,9 @@ ROOT      = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR  = os.path.join(ROOT, "data", "raw", "eeg-during-mental-arithmetic-tasks-1.0.0")
 OUT_PATH  = os.path.join(ROOT, "data", "processed", "eegmat_fp1_windows.npz")
 TARGET_FS = 200           # matches the existing REVE pipeline
+
+# raw_trace() result: native-rate Fp1 in uV, its sample rate (Hz), and its length in s.
+RawTrace = namedtuple("RawTrace", "signal fs duration_s")
 
 
 # --- 1. Manifest: hash every file (report §2.1.5 commitment) ---------------
@@ -45,11 +49,26 @@ def load_good_counter():
 
 
 # --- 3. Load Fp1 only, resample, window ------------------------------------
-def load_fp1(path):
+def _read_fp1(path):
+    """The EDF with only its Fp1 channel picked, at the native rate, unfiltered."""
     raw = mne.io.read_raw_edf(path, preload=True)
     fp1 = [ch for ch in raw.ch_names if re.search(r"\bfp1\b", ch, re.I)]
     assert len(fp1) == 1, f"{path}: expected one Fp1 channel, got {raw.ch_names}"
     raw.pick([fp1[0]])
+    return raw
+
+
+def raw_trace(path):
+    """Read-only accessor: Fp1 as stored in the EDF, before the high-pass and before
+    resampling. Not used by the pipeline (load_fp1 produces every committed output)."""
+    raw = _read_fp1(path)
+    x = raw.get_data()[0] * 1e6               # volts -> microvolts
+    fs = float(raw.info["sfreq"])
+    return RawTrace(x, fs, len(x) / fs)
+
+
+def load_fp1(path):
+    raw = _read_fp1(path)
     # Shared 0.5 Hz high-pass at the native rate, before resampling (same as every loader)
     raw.apply_function(lambda x: highpass(x, raw.info["sfreq"]))
     raw.resample(TARGET_FS)

@@ -607,6 +607,24 @@ def test_marker_codes_do_not_collide():
     assert not set(codes) & {0x8301, 0x8302, 0x8310, 0x8311, 0x8312}
 
 
+def test_keyboard_map_matches_the_scheme():
+    """The Keyboard stimulator file sends exactly our 14 codes, one key each, and its
+    key-release code is one the parser ignores."""
+    km = mk.keyboard_map()
+    scheme = {c for pair in mk.PHASE_CODES.values() for c in pair}
+    scheme |= set(mk.ANCHOR_CODES) | set(mk.CUFF_CODES)
+    assert set(km["press"]) == scheme and len(km) == len(scheme)
+    assert km["key"].is_unique
+    assert not set(km["release"]) & scheme
+    # release events interleaved with presses leave the phase parse unchanged
+    rows = []
+    for t, k in enumerate(["q", "a", "w", "s"]):
+        code = int(km.loc[km["key"] == k, "press"].iloc[0])
+        rows += [(10.0 * t, code), (10.0 * t + 0.1, 0x8100)]
+    ph = mk.phases_from_markers(_mk(rows), "P", 1, cv.SYNTHETIC)
+    assert list(ph["phase"]) == ["rest", "task_A"]
+
+
 def test_real_pilot_gdf_has_no_phase_markers_yet():
     """Real data: test01.gdf is hashed in manifest.csv and carries only the acquisition
     server's drift codes, so its phase table is empty and tagged real."""

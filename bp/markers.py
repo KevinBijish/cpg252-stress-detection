@@ -27,6 +27,11 @@ Cuff codes are reserved here so that nothing else uses them. The BP covariate pa
 still takes cuff times from the transcribed sheet (bp/sheet.py); reading them from
 markers is not implemented.
 
+Firing them: the OpenViBE "Keyboard stimulator" box, reading
+bp/openvibe/cpg252_keyboard_to_stimulations.txt (key -> code; checked against this scheme
+by bp/test_bp.py). Operator steps are in PROTOCOL.md. To check a test recording:
+    python -m bp.markers data/raw/own/<file>.gdf
+
 A phase table built from a GDF is tagged REAL only if that GDF is hashed in
 manifest.csv with a matching SHA-256. Until real recordings carry these markers, phase
 tables are synthetic (synthetic.make_synthetic_markers) and stay behind the provenance
@@ -50,6 +55,20 @@ PHASE_CODES = {
 }
 ANCHOR_CODES = (0x8001, 0x8002)
 CUFF_CODES = (0x8110, 0x8111)
+
+KEYBOARD_MAP = os.path.join(ROOT, "bp", "openvibe", "cpg252_keyboard_to_stimulations.txt")
+NAMES = {**{c: f"{ph} {'start' if i == 0 else 'end'}" for ph, pair in PHASE_CODES.items()
+            for i, c in enumerate(pair)},
+         ANCHOR_CODES[0]: "session start", ANCHOR_CODES[1]: "session end",
+         CUFF_CODES[0]: "cuff start", CUFF_CODES[1]: "cuff number shown"}
+
+
+def keyboard_map(path: str = KEYBOARD_MAP) -> pd.DataFrame:
+    """key, press code, release code, as the Keyboard stimulator box reads the file."""
+    rows = [l.split() for l in open(path, encoding="utf-8") if l.strip()]
+    return pd.DataFrame([(k, int(p, 16), int(r, 16)) for k, p, r in rows],
+                        columns=["key", "press", "release"])
+
 
 _START = {s: ph for ph, (s, _) in PHASE_CODES.items()}
 _END = {e: ph for ph, (_, e) in PHASE_CODES.items()}
@@ -120,3 +139,25 @@ def phase_table_from_gdf(path: str, subject, session) -> pd.DataFrame:
         raise MarkerError(f"{path} is not in manifest.csv with a matching SHA-256; hash it "
                           "(python src/manifest.py own <file>) before building labels from it")
     return phases_from_markers(read_gdf_markers(path), subject, session, REAL)
+
+
+def main():
+    """Check a recording: list every scheme marker found, then parse the phase table.
+    A check only: the result is not tagged real and is never reported."""
+    import sys
+    path = sys.argv[1]
+    m = read_gdf_markers(path)
+    found = m[m["code"].isin(list(NAMES))].sort_values("onset_s")
+    print(f"{path}: {len(m)} markers, {len(found)} from our scheme")
+    for t, c in found.itertuples(index=False):
+        print(f"  {t:9.3f} s  0x{c:04X}  {NAMES[c]}")
+    try:
+        ph = phases_from_markers(m, "check", 1, "synthetic")
+        print("Phase table (check only, not tagged real):")
+        print(ph[["phase", "start_s", "end_s"]].to_string(index=False) if len(ph) else "  no phases")
+    except MarkerError as e:
+        print(f"REFUSED: {e}")
+
+
+if __name__ == "__main__":
+    main()

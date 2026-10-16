@@ -1,0 +1,6 @@
+subject,session,phase,rating,time_asked_mmss
+P01,1,rest,low,03:12
+P01,1,task_A,high,06:24
+P01,1,recovery_A,moderate,08:36
+P01,1,task_B,moderate,11:48
+P01,1,recovery_B,low,14:00

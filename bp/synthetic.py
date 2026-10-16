@@ -208,13 +208,14 @@ def make_synthetic_phases(readings: pd.DataFrame) -> pd.DataFrame:
 
 
 def make_synthetic_ratings(readings: pd.DataFrame, seed: int = 5) -> pd.DataFrame:
-    """One circled rating per rated phase (rest, task_A, task_B, recovery), stressors
-    A and B rated separately; tagged synthetic."""
+    """Five circled ratings per session, one after each phase (rest, task_A,
+    recovery_A, task_B, recovery_B); tagged synthetic."""
     rng = np.random.default_rng(seed)
     rows = []
     for (subj, sess) in readings[["subject", "session"]].drop_duplicates().itertuples(index=False):
         for ph, p in (("rest", [0.8, 0.2, 0.0]), ("task_A", [0.15, 0.45, 0.4]),
-                      ("task_B", [0.15, 0.45, 0.4]), ("recovery", [0.6, 0.35, 0.05])):
+                      ("recovery_A", [0.6, 0.35, 0.05]), ("task_B", [0.15, 0.45, 0.4]),
+                      ("recovery_B", [0.6, 0.35, 0.05])):
             rows.append({"subject": subj, "session": sess, "phase": ph,
                          "rating": rng.choice(["low", "moderate", "high"], p=p)})
     return set_provenance(pd.DataFrame(rows), SYNTHETIC)

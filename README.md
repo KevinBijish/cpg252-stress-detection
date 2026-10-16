@@ -1914,6 +1914,27 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   - `test01.gdf`: 719 markers, 0 from our scheme;
   - `0x8100` (key release) is ignored.
 
+**Session protocol: EEG-only, five ratings, phases from markers (decided 2026-10-16).**
+- **No cuff inflations.** Rest lasts 3 min and would have to hold the 25 s calibration
+  window plus two baseline readings. An inflation inside a 3-min task removes 7 of that
+  phase's 13 EEG windows (about half). That is too high a cost for a branch whose binary
+  contribution is zero by construction. The seven-inflation schedule is retained in
+  [BP_PROTOCOL.md](BP_PROTOCOL.md) (31-minute protocol), and `bp/` and its tests are
+  kept. The settled session is in [PROTOCOL.md](PROTOCOL.md).
+- **Five ratings per session,** one after each phase, each with its time asked:
+  - updated: the recording sheet's rating block and `bp/labels.py`;
+  - new: `bp/bp_ratings_template.csv`, a separate file, because the readings template is
+    parsed row by row as cuff readings;
+  - recovery ratings are recorded, not scored.
+- **`load_gdf.py` reads phases from the markers.** Each window is tagged with the phase
+  it lies wholly inside (`phase_name`, `scored`). Subject comes from an `S<nn>.gdf` file
+  name, or `--subject`. `--phase` is only a fallback for marker-less files.
+  - markertest02 still passes and loads, with its one window tagged `straddle`: its
+    rest phase lasts 0.9 s.
+  - markertest03's five phases are read correctly from its markers, but it fails the
+    gate, so it yields no windows.
+  - test01 is still refused.
+
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on
 > 2026-09-27. The first recording (v1 below) no longer exists on disk, and its findings
 > can no longer be reproduced; its SHA-256 survives only in git history. **New

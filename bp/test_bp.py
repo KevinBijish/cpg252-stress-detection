@@ -5,6 +5,8 @@ by covariates.assert_real on every reporting path."""
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -509,6 +511,35 @@ def test_phase_labels_and_recovery_exclusion(session):
     assert set(lw.loc[lw["phase_name"].isin(["task_A", "task_B"]), "y_binary"]) == {1}
     strad = lw[lw["phase_name"] == "straddle"]
     assert len(strad) and (~strad["scored"]).all()
+
+
+def test_five_ratings_per_session(session):
+    r = session[0]
+    ratings = syn.make_synthetic_ratings(r)
+    per = ratings.groupby(["subject", "session"])["phase"].apply(list)
+    assert all(p == ["rest", "task_A", "recovery_A", "task_B", "recovery_B"] for p in per)
+    lb.validate_ratings(ratings)
+    with pytest.raises(ValueError, match="unknown phase"):
+        lb.validate_ratings(ratings.assign(phase="recovery"))     # the old single rating
+    tpl = pd.read_csv(os.path.join(os.path.dirname(__file__), "bp_ratings_template.csv"))
+    assert list(tpl["phase"]) == list(lb.RATED_PHASES) and "time_asked_mmss" in tpl
+    lb.validate_ratings(tpl)
+
+
+def test_recovery_ratings_are_recorded_but_not_scored(session):
+    r, _, _, w, _ = session
+    lw = lb.label_windows(w, syn.make_synthetic_phases(r), syn.make_synthetic_ratings(r))
+    for ph in ("recovery_A", "recovery_B"):
+        sel = lw["phase_name"] == ph
+        assert sel.any() and lw.loc[sel, "rating"].notna().all() and not lw.loc[sel, "scored"].any()
+
+
+def test_phase_of_windows_tags_by_whole_span():
+    ph = cv.set_provenance(pd.DataFrame({
+        "subject": [1, 1], "session": [1, 1], "phase": ["rest", "task_A"],
+        "start_s": [10.0, 200.0], "end_s": [190.0, 380.0]}), cv.SYNTHETIC)
+    names = lb.phase_of_windows(ph, [10.0, 22.5, 165.0, 177.5, 200.0], 25.0)
+    assert list(names) == ["rest", "rest", "rest", "straddle", "task_A"]
 
 
 def test_stressors_a_and_b_are_rated_separately(session):

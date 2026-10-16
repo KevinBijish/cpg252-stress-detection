@@ -8,7 +8,18 @@ end, under "Not covered by this protocol".
 
 ## 1. Session at a glance
 
-Five phases, about **14 minutes** including the gaps between them.
+**The session is EEG-only: no blood-pressure cuff inflations** (decided 16 October 2026).
+- **Why:** rest lasts 3 minutes and would have to hold the 25 s calibration window plus
+  two baseline cuff readings. An inflation inside a 3-minute task removes about half of
+  that phase's EEG windows: 7 of the 13 windows on the 25 s / 12.5 s grid, for an
+  inflation at +90 s lasting ~38 s, plus the 10 s exclusion margin either side. That is
+  too high a cost for a branch whose binary contribution is zero by construction
+  (CLAUDE.md, blood-pressure protocol limitation).
+- **The seven-inflation schedule is kept** in [BP_PROTOCOL.md](BP_PROTOCOL.md), tied to
+  the 31-minute protocol, for a possible later batch.
+
+Five phases, 13 minutes of recording (about **14 minutes** including the gaps between
+them).
 
 | # | Phase | Duration | Start key | End key |
 |---|---|---|:---:|:---:|
@@ -35,7 +46,10 @@ Phases never overlap. A gap of **10–15 s** between phases is expected and fine
   (section 8).
 - **A printed Stroop sheet,** required for Task B (section 4).
 - Alcohol wipes for the forehead sensor and the ear clip.
-- A stopwatch or clock showing elapsed time, the recording sheet, and a pen.
+- A stopwatch or clock showing elapsed time, a pen, and a rating sheet with five rows
+  (Rest, Task A, Recovery after A, Task B, Recovery after B), each with its own
+  time-asked box. The rating block of `bp/bp_recording_sheet.html` has this layout;
+  the cuff rows on that sheet are not used in this protocol.
 
 ---
 
@@ -135,8 +149,13 @@ From PowerShell in `C:\Users\kevin\cpg252`:
 
 1. **Gate and hash the recording:**
    ```
-   .venv\Scripts\python.exe src\load_gdf.py data\raw\own\S<nn>.gdf --subject <nn> --phase 1 --out S<nn>
+   .venv\Scripts\python.exe src\load_gdf.py data\raw\own\S<nn>.gdf --out S<nn>
    ```
+   - **Subject** is taken from the `S<nn>.gdf` name. Any other file name needs
+     `--subject <nn>` and is refused without it.
+   - **Phases** are read from the file's markers, and each window is tagged with the
+     phase it falls wholly inside. Windows straddling a phase boundary are unscored.
+     `--phase` is only for old recordings that have no markers.
    - A pass prints `Saved data\processed\S<nn>_windows.npz`.
    - A refusal prints `refused: held-sample fraction …` with the measured figure.
    - Either way, the quality report (`reports/gdf_quality/S<nn>.json`) and the
@@ -182,7 +201,7 @@ acquisition server's own markers.
 | e / d | recovery after A start / end |
 | r / f | Task B start / end |
 | t / g | recovery after B start / end |
-| c / v | cuff inflation start / number shown (reserved; see section 10) |
+| c / v | cuff inflation start / number shown: not used in this EEG-only protocol (see [BP_PROTOCOL.md](BP_PROTOCOL.md)) |
 
 ---
 
@@ -203,17 +222,11 @@ acquisition server's own markers.
 
 ## 10. Not covered by this protocol
 
-These items conflict with, or are missing from, the decisions above. They are recorded
-here; none is resolved.
-
-1. **Blood-pressure cuff schedule.** These decisions do not place any cuff inflation.
-   The recording sheet and the BP analysis (CLAUDE.md) assume seven inflations at
-   planned times from 01:00 to 27:38. That doesn't fit a ~14-minute session, and the
-   placement of each inflation has not been decided.
-2. **Five ratings vs four.** The rating block on the recording sheet
-   (`bp/bp_recording_sheet.html`) and `bp/labels.py` both expect **one** recovery
-   rating. This protocol records **two**: after A and after B. The sheet also has a
-   single "Time asked" box rather than one per rating.
-3. **The loader's `--phase` argument** takes one value per file, while each session
-   file holds all five phases. It is a placeholder until the session's phase labels
-   (from the markers) are wired into the loader.
+1. **Calibration window vs rest start.** The calibration stretch is the first 25 s of
+   rest. The analysis code (`baseline_bandpower.calibration_split`) measures it from the
+   start of the recording (t = 0), but in a session rest begins at its marker (q),
+   after Play and the o marker. Reconciling the two is open; until then, own-session
+   windows are not run through calibration normalisation.
+2. **Ratings are not yet joined to the windows.** The loader tags phases but writes
+   `y_binary = y_three = -1`. The five ratings (`bp/bp_ratings_template.csv` format)
+   still need joining through `bp/labels.py`.

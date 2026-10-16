@@ -10,7 +10,10 @@ modalities: single-channel EEG and intermittent cuff blood pressure.
 
 ## Hardware (fixed — do not propose alternatives)
 - NeuroSky MindWave Mobile: **one channel, FP1, ear-clip reference, 512 Hz native**
-- Cuff blood pressure monitor: **intermittent readings only**, ~5-6 per session
+- Cuff blood pressure monitor: **intermittent readings only.** **Not used in the
+  settled session protocol, which is EEG-only** (PROTOCOL.md; decided 2026-10-16). The
+  seven-inflation schedule is retained in BP_PROTOCOL.md (31-minute protocol) for a
+  possible later batch.
 - **No pulse oximeter.** SpO2 and continuous heart rate are OUT OF SCOPE.
 
 ## Project history that matters
@@ -123,17 +126,26 @@ second format.
 - **Mendeley NeuroSky** (gy4sbnn389) — **unusable**: a short row every ~3 s leaves
   2 gap-free windows in 45 subjects, and joining failed rule 6. Loader kept for the
   record; do not report results from it.
-- Our own collection: 30 participants. **Labels (decided 2026-10-08): one circled
-  rating per phase** (low / moderate / high) on the BP recording sheet, with stressors
-  A and B rated separately (`bp/labels.py`). y_binary: rest 0, task A/B 1; y_three: the
-  phase's rating. **Recovery windows are excluded from scoring**; their rating is still
-  recorded. Windows straddling a phase boundary are not scored. NeuroSky GDF via
+- Our own collection: 30 participants, **EEG-only sessions** (PROTOCOL.md): rest 3 min,
+  task A (paced serial subtraction) 3 min, recovery 2 min, task B (Stroop) 3 min,
+  recovery 2 min; 13 minutes of recording.
+  - **Why no cuff (2026-10-16):** rest is 3 min and would have to hold the 25 s
+    calibration window plus two baseline readings. An in-task inflation removes about
+    half of that phase's EEG windows (7 of 13), which is too high a cost for a branch
+    whose binary contribution is zero by construction.
+  - **Labels: five circled ratings per session** (low / moderate / high), one after each
+    phase (rest, task_A, recovery_A, task_B, recovery_B), each with its time asked
+    (`bp/labels.py`, `bp/bp_ratings_template.csv`). y_binary: rest 0, task A/B 1;
+    y_three: the phase's rating. **Recovery windows are excluded from scoring**; their
+    ratings are still recorded. Windows straddling a phase boundary are not scored. NeuroSky GDF via
   `mne.io.read_raw_gdf`. The header sample count cannot reveal dropouts (the software
   pads gaps by repeating values); check the held-sample fraction with
   `src/inspect_gdf.py`. Never reuse a recording filename: `test01.gdf` was overwritten
   once and its first version is lost.
 
 ## Blood pressure branch (frozen 2026-10-07, amended 2026-10-08 and 2026-10-09; supersedes all earlier versions)
+**Applies to the retained 31-minute protocol (BP_PROTOCOL.md) only.** The settled
+session protocol is EEG-only (2026-10-16). The `bp/` package and its tests are kept.
 BP is NOT a learned branch. It is participant-normalised covariates fused at the
 decision level, implemented in `bp/` (see `bp/README.md`). Do not change any item below
 after BP data has been seen. The 2026-10-08 amendment was made before any BP data
@@ -217,6 +229,7 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   recordings carry the markers, phase tables are synthetic, behind the provenance gate.
 
 ## EEG windows overlapping cuff inflation
+(31-minute BP protocol only; EEG-only sessions have no inflations.)
 Cuff inflation causes EMG contamination at FP1. Exclude every window overlapping
 `inflation_start` to `inflation_end` plus a 10 s margin either side. Log and
 report how many windows this removes. This is the same rule as the BP spec's "±10 s of
@@ -305,8 +318,16 @@ commands for every dataset, including the Nirabi subject list, are in the README
   are excluded from calibration mode only; the stretch is never moved.
 - **Own GDF data goes through `src/load_gdf.py` only.** Its held-sample gate (reusing
   `inspect_gdf.held_profile`) refuses any recording with more than 6% held samples by
-  raising; never bypass it, lower it after seeing data, or fill gaps. Labels and
-  cuff-inflation exclusion are not implemented yet (windows are written with y = -1).
+  raising; never bypass it, lower it after seeing data, or fill gaps.
+  - **Subject** comes from an `S<nn>.gdf` file name (`--subject` overrides it); any other
+    name without `--subject` is refused.
+  - **Phases come from the file's markers** (`bp/markers.py`): each window is tagged
+    with the phase its whole span lies inside (`bp.labels.phase_of_windows`). Extra
+    arrays: `phase_name`, and `scored` (rest, task_A or task_B only). `phase` is 1 rest,
+    2 task, 0 otherwise; straddling windows are unscored.
+  - **`--phase` is only a fallback** for marker-less files (the pilots).
+  - **Not wired yet:** ratings (y is still -1), and calibration. `calibration_split`
+    measures 25 s from t = 0, whereas a session's rest starts at its marker.
   Rail saturation (`inspect_gdf.rail_profile`, samples at -2048/2047) is in the quality
   report but is **not gated on**; no clipping threshold has been fixed. Match rails with
   `rail_mask` (1e-6 tolerance), never `==`/`>=`: +2047 reads back as 2046.9999999999998.

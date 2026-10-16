@@ -2,7 +2,20 @@
 
 Output matches load_eegmat.py / load_sam40.py: data/processed/<name>_windows.npz with
 X float32 (n, 5000) Fp1 at 200 Hz, 25 s windows, 12.5 s step (src/preprocess.py), plus
-y_binary, y_three, subject, t_start, fs, phase.
+y_binary, y_three, subject, t_start, fs, phase, and two extras: phase_name and scored.
+
+Subject: from an S<nn>.gdf file name (S07.gdf -> 7); --subject overrides it. A file
+whose name is not S<nn>.gdf and has no --subject is refused.
+
+Phase: for a file carrying our scheme's phase markers (bp/markers.py), the phase table
+is read from the markers and each window is tagged with the phase its whole span falls
+inside (bp.labels.phase_of_windows). A window straddling a boundary, or outside every
+phase, is 'straddle' and unscored. Integer `phase` keeps the interface meaning: 1 rest,
+2 task (task_A / task_B), 0 for recovery and straddle. `scored` is True for windows
+wholly inside rest, task_A or task_B. --phase is ONLY a fallback for marker-less files
+(e.g. the pilots test01 / test02): every window gets that phase, phase_name 'unmarked',
+scored False. A marker-less file with no --phase is refused. Markers that break the
+scheme raise bp.markers.MarkerError (refused, never repaired).
 
 Held-sample gate, applied to the raw signal BEFORE any filtering, windowing or resampling:
   - detection reused from src/inspect_gdf.py (held_profile: a sample equal to the
@@ -29,10 +42,13 @@ For a file that passes:
 
 Not yet handled; must be decided before participant data is used for results:
   - labels: GDF files carry no ratings. y_binary and y_three are written as -1 and the
-    npz has labelled=False; the rating-file format and the 0-10 -> class mapping are
-    undecided. Do not evaluate unlabelled windows.
-  - cuff-inflation exclusion (CLAUDE.md): no inflation timestamps exist for these files
-    yet, so none is applied; the quality report records cuff_exclusion_applied=false.
+    npz has labelled=False until the ratings sheet (bp_ratings_template.csv) is joined
+    through bp.labels. Do not evaluate unlabelled windows.
+  - calibration: baseline_bandpower.calibration_split takes the first 25 s from the
+    recording start (t_start), but in a session the rest phase starts at its marker,
+    not at t = 0. Not yet reconciled.
+  - cuff-inflation exclusion: the settled protocol (PROTOCOL.md) is EEG-only, so there
+    are no inflations; the quality report records cuff_exclusion_applied=false.
   - units: values span the 12-bit range +/-2048 although the header says uV (README,
     pilot section); passed through unchanged.
 
@@ -44,9 +60,10 @@ Writes reports/gdf_quality/<file stem>.json per recording and hashes each input 
 manifest.csv (dataset "own") with its held fraction and gate result in the meta column.
 
 Run from the repo root:
-  python src/load_gdf.py data/raw/own/<file>.gdf --subject N --phase 1|2 [--out NAME]
+  python src/load_gdf.py data/raw/own/S07.gdf [--out NAME]
+  python src/load_gdf.py data/raw/own/test01.gdf --subject 0 --phase 1   # no markers
 """
-import argparse, json, os
+import argparse, json, os, re, sys
 import numpy as np
 import mne
 from scipy.signal import resample_poly
@@ -56,6 +73,8 @@ from inspect_gdf import RAIL_HI, RAIL_LO, held_profile, near_flat_segments, rail
 from preprocess import highpass, win_samples
 
 ROOT           = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)                    # for the bp package (markers, labels)
 REPORT_DIR     = os.path.join(ROOT, "reports", "gdf_quality")
 NATIVE_FS      = 512
 TARGET_FS      = 200
@@ -65,6 +84,32 @@ SEGMENT_S      = 10.0
 
 class GDFQualityError(RuntimeError):
     """Raised when a recording fails the held-sample gate."""
+
+
+SUBJECT_NAME = re.compile(r"^S(\d+)\.gdf$", re.IGNORECASE)
+PHASE_INT = {"rest": 1, "task_A": 2, "task_B": 2}          # everything else -> 0
+
+
+def subject_from_name(path, override=None):
+    """Subject ID from an S<nn>.gdf file name; `override` (--subject) wins. Refuses a file
+    whose name does not match when no override is given."""
+    if override is not None:
+        return int(override)
+    m = SUBJECT_NAME.match(os.path.basename(path))
+    if not m:
+        raise ValueError(f"{path}: file name is not S<nn>.gdf, so the subject is unknown; "
+                         "pass --subject")
+    return int(m.group(1))
+
+
+def phase_table(path, subject):
+    """The recording's phase table from our scheme markers (bp/markers.py), or None if it
+    carries no phase marker at all. The GDF must already be hashed in manifest.csv."""
+    from bp import markers as BPM
+    codes = {c for pair in BPM.PHASE_CODES.values() for c in pair}
+    if not BPM.read_gdf_markers(path)["code"].isin(codes).any():
+        return None
+    return BPM.phase_table_from_gdf(path, subject, 1)
 
 
 def read_fp1(path):
@@ -115,8 +160,9 @@ def windows_from_signal(x, fs=NATIVE_FS):
     return W, t0, dropped, holds
 
 
-def load_recording(path, subject, phase):
-    """Gate one GDF and return its windows; raises GDFQualityError on refusal."""
+def load_recording(path, subject, phase=None):
+    """Gate one GDF and return its windows; raises GDFQualityError on refusal. Phases come
+    from the file's markers; `phase` is only the fallback for a marker-less file."""
     x = read_fp1(path)
     fs = NATIVE_FS
     overall, segments = held_profile(x, fs, SEGMENT_S)
@@ -158,27 +204,54 @@ def load_recording(path, subject, phase):
     report.update({"holds": [{"start_s": a, "end_s": b, "level": round(float(l), 2)}
                              for a, b, l in holds],
                    "window_count": len(W), "windows_dropped_for_holds": dropped})
-    _report(path, report)
+    _report(path, report)                       # hashes the file: the marker read needs it
     n = len(W)
     w, _ = win_samples(fs)                      # native-rate window, as windows_from_signal
+    phases = phase_table(path, subject)
+    if phases is not None:
+        from bp.labels import SCORED_PHASES, phase_of_windows
+        names = phase_of_windows(phases, t0, w / fs).astype(str)
+        if phase is not None:
+            print(f"  {report['file']} carries phase markers: --phase {phase} ignored")
+        phase_int = np.array([PHASE_INT.get(p, 0) for p in names], dtype=int)
+        scored = np.isin(names, SCORED_PHASES)
+        print(f"  phases from markers: {', '.join(phases['phase'])}; windows tagged "
+              + ", ".join(f"{p} {int((names == p).sum())}" for p in dict.fromkeys(names)))
+    else:
+        if phase is None:
+            raise ValueError(f"{report['file']} carries no phase markers; pass --phase "
+                             "(fallback for marker-less files only)")
+        names = np.full(n, "unmarked")
+        phase_int = np.full(n, phase)
+        scored = np.zeros(n, dtype=bool)
     return {"X": np.array(W, dtype=np.float32).reshape(n, TARGET_FS * w // fs),
             "t_start": np.array(t0), "subject": np.full(n, subject),
-            "phase": np.full(n, phase), "y_binary": np.full(n, -1), "y_three": np.full(n, -1)}
+            "phase": phase_int, "phase_name": names, "scored": scored,
+            "y_binary": np.full(n, -1), "y_three": np.full(n, -1)}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+")
-    ap.add_argument("--subject", type=int, nargs="+", required=True,
-                    help="subject ID per file (one value applies to all files)")
-    ap.add_argument("--phase", type=int, nargs="+", required=True, choices=[1, 2],
-                    help="1 = rest recording, 2 = task recording; per file or one for all")
+    ap.add_argument("--subject", type=int, nargs="+",
+                    help="override the subject taken from an S<nn>.gdf file name; required "
+                         "for any other file name (one value for all files, or one per file)")
+    ap.add_argument("--phase", type=int, nargs="+", choices=[1, 2],
+                    help="FALLBACK ONLY, for files without our phase markers (e.g. the "
+                         "pilots test01/test02): 1 = rest, 2 = task. Ignored for files "
+                         "that carry markers, whose phases are read from the markers.")
     ap.add_argument("--out", default="own", help="output name -> data/processed/<out>_windows.npz")
     args = ap.parse_args()
     n = len(args.files)
-    subj = args.subject * n if len(args.subject) == 1 else args.subject
-    phase = args.phase * n if len(args.phase) == 1 else args.phase
-    assert len(subj) == n and len(phase) == n, "--subject/--phase must give 1 value or 1 per file"
+
+    def per_file(v):
+        if v is None:
+            return [None] * n
+        assert len(v) in (1, n), "give one value, or one per file"
+        return v * n if len(v) == 1 else v
+
+    phase = per_file(args.phase)
+    subj = [subject_from_name(f, o) for f, o in zip(args.files, per_file(args.subject))]
 
     parts = [load_recording(f, s, p) for f, s, p in zip(args.files, subj, phase)]  # raises on refusal
     d = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}

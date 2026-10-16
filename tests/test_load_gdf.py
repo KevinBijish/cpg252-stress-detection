@@ -76,7 +76,11 @@ def test_load_recording_end_to_end_on_a_passing_file():
     n = len(X)
     assert n >= 1 and np.isfinite(X).all()
     assert out["subject"].shape == (n,) and (out["subject"] == 0).all()
-    assert (out["phase"] == 1).all() and (out["y_binary"] == -1).all()
+    # phases come from the file's markers, not the phase argument: markertest02's rest
+    # lasts 0.9 s (16.05-16.93 s), so its one 0-25 s window straddles it and is unscored
+    assert list(out["phase_name"]) == ["straddle"] * n
+    assert (out["phase"] == 0).all() and not out["scored"].any()
+    assert (out["y_binary"] == -1).all()
     assert np.allclose(out["t_start"] % STEP_S, 0)            # on the 12.5 s grid
     report = json.load(open(os.path.join(L.REPORT_DIR, "markertest02.json"), encoding="utf-8"))
     assert report["passed"] is True and report["window_count"] == n
@@ -84,8 +88,33 @@ def test_load_recording_end_to_end_on_a_passing_file():
           f"{n} window(s) of shape {X.shape[1:]} {X.dtype}, t = {out['t_start'].tolist()}")
 
 
+def test_subject_comes_from_the_file_name_or_an_override():
+    assert L.subject_from_name("data/raw/own/S07.gdf") == 7
+    assert L.subject_from_name("S12.GDF") == 12
+    assert L.subject_from_name(PASSING, override=3) == 3
+    for bad in (PASSING, "S7a.gdf", "subject07.gdf"):
+        try:
+            L.subject_from_name(bad)
+        except ValueError as e:
+            assert "S<nn>.gdf" in str(e)
+        else:
+            raise AssertionError(f"{bad} accepted without --subject")
+    print("PASS subject from S<nn>.gdf; other names refused without --subject")
+
+
+def test_phase_table_is_read_from_the_markers():
+    """markertest03 carries all five phases (it fails the gate, so it yields no windows;
+    the marker read itself does not depend on the gate). test01 carries none."""
+    ph = L.phase_table(os.path.join(ROOT, "data", "raw", "own", "markertest03.gdf"), 0)
+    assert list(ph["phase"]) == ["rest", "task_A", "recovery_A", "task_B", "recovery_B"]
+    assert L.phase_table(PILOT, 0) is None
+    print("PASS markertest03: five phases from markers; test01: no markers (fallback)")
+
+
 if __name__ == "__main__":
     test_pilot_is_refused_with_measured_fraction()
     test_pass_path_on_clean_real_stretch()
     test_load_recording_end_to_end_on_a_passing_file()
+    test_subject_comes_from_the_file_name_or_an_override()
+    test_phase_table_is_read_from_the_markers()
     print("ALL PASS")

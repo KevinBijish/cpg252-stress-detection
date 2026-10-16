@@ -2,9 +2,10 @@
 
 Phase table (where each phase starts and ends on the GDF timeline): rest, task_A,
 recovery_A, task_B, recovery_B, built from OpenViBE stimulation markers by
-bp/markers.py (scheme and rules there). Ratings (recording sheet): one circled rating,
-low / moderate / high, for each of rest, task_A, task_B and recovery; stressors A and B
-are rated separately and the one recovery rating covers both recovery phases. Labels:
+bp/markers.py (scheme and rules there). Ratings (recording sheet): FIVE per session,
+one circled rating (low / moderate / high) after each phase - rest, task_A,
+recovery_A, task_B, recovery_B - each with the time it was asked (`time_asked`,
+optional here). Labels:
 
   y_binary  rest -> 0, task_A / task_B -> 1
   y_three   the rating of the window's (or reading's) phase: low 0, moderate 1, high 2
@@ -25,9 +26,8 @@ import pandas as pd
 from .covariates import REAL, SYNTHETIC, get_provenance
 
 PHASES = ("rest", "task_A", "recovery_A", "task_B", "recovery_B")   # phase table (markers)
-RATED_PHASES = ("rest", "task_A", "task_B", "recovery")             # ratings (sheet)
-RATING_PHASE = {"rest": "rest", "task_A": "task_A", "task_B": "task_B",
-                "recovery_A": "recovery", "recovery_B": "recovery"}
+RATED_PHASES = PHASES                                               # five ratings (sheet)
+RATING_PHASE = {ph: ph for ph in PHASES}
 SCORED_PHASES = ("rest", "task_A", "task_B")
 RATINGS = {"low": 0, "moderate": 1, "high": 2}
 BINARY = {"rest": 0, "task_A": 1, "task_B": 1}
@@ -67,6 +67,19 @@ def validate_ratings(ratings: pd.DataFrame) -> pd.DataFrame:
     if r.duplicated(["subject", "session", "phase"]).any():
         raise ValueError("more than one rating for a subject/session/phase")
     return r
+
+
+def phase_of_windows(phases: pd.DataFrame, t_start, win_s: float) -> np.ndarray:
+    """Phase name for each window of ONE recording: the phase whose interval wholly
+    contains [t_start, t_start + win_s], else 'straddle' (straddling a boundary, or
+    outside every phase). Used by src/load_gdf.py to tag windows from the markers."""
+    phases = validate_phases(phases)
+    t = np.asarray(t_start, dtype=float)
+    if phases.empty:
+        return np.full(len(t), "straddle", dtype=object)
+    subj = np.full(len(t), phases["subject"].iloc[0], dtype=object)
+    sess = np.full(len(t), phases["session"].iloc[0], dtype=object)
+    return _assign(subj, sess, t, t + win_s, phases)
 
 
 def _assign(subject, session, lo, hi, phases):

@@ -1846,6 +1846,19 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   - **Rail saturation is 4.53%** (745 samples at −2048, 700 at 2047), against 0.16% for
     test01 (23 and 87). The worst segment is 20–30 s at 10.3%.
   - Report: [reports/gdf_quality/test02.json](reports/gdf_quality/test02.json).
+- **`markertest03.gdf`** (63.7 s, recorded 2026-10-16) is **refused**: 9.4% held overall,
+  ~464 Hz effective. Held fraction per 10 s segment is 16.0, 14.0, 3.1, 3.9, 11.0, 10.9
+  and 2.5% (the last segment is 4 s).
+  - **Rail saturation is 4.95%** (827 samples at −2048, 787 at 2047). It is 18.6% in the
+    first 10 s, and 0% in the cleanest segments.
+  - **No drift-correction markers (0x8310–0x8312).** The acquisition settings used for
+    this recording are not recorded on this machine.
+  - **Marker check (`python -m bp.markers`):** all 12 anchor and phase markers are
+    present, in order. **But every key press and release is written twice,** 4–37 ms
+    apart. The duplicates are not exact, so they are not collapsed, and the phase parser
+    refuses the session ("rest starts … while rest is open"). The cuff keys (c, v) were
+    not pressed.
+  - Report: [reports/gdf_quality/markertest03.json](reports/gdf_quality/markertest03.json).
 
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on
 > 2026-09-27. The first recording (v1 below) no longer exists on disk, and its findings

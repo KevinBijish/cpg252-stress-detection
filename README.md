@@ -1854,10 +1854,12 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   - **No drift-correction markers (0x8310–0x8312).** The acquisition settings used for
     this recording are not recorded on this machine.
   - **Marker check (`python -m bp.markers`):** all 12 anchor and phase markers are
-    present, in order. **But every key press and release is written twice,** 4–37 ms
-    apart. The duplicates are not exact, so they are not collapsed, and the phase parser
-    refuses the session ("rest starts … while rest is open"). The cuff keys (c, v) were
-    not pressed.
+    present, in order, but **every key press and release is written twice**, 3.9–37.1 ms
+    apart.
+    - These duplicates are not exact, so the original parser refused the session.
+    - The 250 ms collapsing rule below fixes this. With it, the check reports exactly
+      12 scheme markers and a valid five-phase table.
+    - The cuff keys (c, v) were not pressed.
   - Report: [reports/gdf_quality/markertest03.json](reports/gdf_quality/markertest03.json).
 - **`markertest02.gdf`** (28.3 s, recorded 2026-10-16) is the **first own recording to
   pass the gate**: 3.7% held overall, ~493 Hz effective. Held per 10 s segment is 3.8, 3.5
@@ -1870,6 +1872,40 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
     passes. The test only covered `windows_from_signal`, so this is the first time the
     pass path has run end to end. Not yet fixed.
   - Report: [reports/gdf_quality/markertest02.json](reports/gdf_quality/markertest02.json).
+
+**Own recordings so far** (`load_gdf.load_recording`, 6% held-sample gate):
+
+| | test01 | test02 | markertest02 | markertest03 |
+|---|---:|---:|---:|---:|
+| Duration | 135.9 s | 62.3 s | 28.3 s | 63.7 s |
+| Held, overall | 41.4% | 34.3% | **3.7%** | 9.4% |
+| Worst 10 s segment, held | 92.7% | 68.0% | 3.8% | 16.0% |
+| Effective rate (of 512 Hz) | ~300 Hz | ~336 Hz | ~493 Hz | ~464 Hz |
+| Rail saturation | 0.16% | 4.53% | 0.00% | 4.95% |
+| Windows (25 s / 12.5 s) | 0 | 0 | 1 | 0 |
+| Gate | refused | refused | **passed** | refused |
+
+**Marker duplicate collapsing (rule fixed 2026-10-16, before any participant data).**
+- **The rule:** two markers with the same stimulation code less than **250 ms** after
+  that event's first onset are one event, kept at the earlier onset
+  (`bp.markers.collapse_duplicates`).
+- **Why 250 ms:** OpenViBE writes every keyboard stimulation twice. The gap measured
+  3.9–37.1 ms across all 12 scheme codes in markertest03.gdf, and 5.9–21.5 ms in
+  markertest02.gdf. Protocol phases are minutes long, so 250 ms is far above the
+  measured double-write gap and far below any real interval between events. It was
+  fixed before use and is not tuned.
+- **Measured from the event's first onset,** not from the previous duplicate, so a chain
+  of presses can't merge into one event.
+- **Only identical codes collapse.** Different codes at the same instant (one phase's end
+  and the next phase's start) stay separate.
+- **Genuine repeats are still refused, not repaired:** the same code again at 250 ms or
+  later fails the session.
+- **Check results with the rule:**
+  - `python -m bp.markers markertest03.gdf`: 12 scheme markers in protocol order
+    (0x8001, 0x8007, 0x8008, 0x8101–0x8108, 0x8002) and a valid phase table;
+  - `markertest02.gdf`: 4;
+  - `test01.gdf`: 719 markers, 0 from our scheme;
+  - `0x8100` (key release) is ignored.
 
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on
 > 2026-09-27. The first recording (v1 below) no longer exists on disk, and its findings

@@ -18,8 +18,13 @@ Rules the parser enforces (a session that breaks one is refused, not repaired):
   - each phase appears at most once per session, as a start followed by its own end
   - phases do not overlap (an end must come before the next phase's start)
   - a start with no end, or an end with no start, is an error
-  - exact duplicate markers (same code, same onset) are collapsed to one; the pilot
-    recordings showed the acquisition chain can write a marker twice
+  - duplicates are collapsed (collapse_duplicates): two markers with the SAME code less
+    than DUPLICATE_WINDOW_S = 0.250 s after the event's first onset are one event, kept
+    at the earlier onset. Fixed at 250 ms before use, never tuned. OpenViBE writes every
+    keyboard stimulation twice: 3.9-37.1 ms apart across all 12 scheme codes in
+    markertest03.gdf (5.9-21.5 ms in markertest02.gdf), while protocol phases are
+    minutes long. Different codes at the same instant are never collapsed, and the same
+    code again at 250 ms or later is a genuine repeat: still refused, never repaired
   - every other code is ignored, in particular the acquisition server's own
     0x8301/0x8302 (NaN replacement) and 0x8310-0x8312 (drift correction)
 
@@ -70,6 +75,25 @@ def keyboard_map(path: str = KEYBOARD_MAP) -> pd.DataFrame:
                         columns=["key", "press", "release"])
 
 
+DUPLICATE_WINDOW_S = 0.250     # fixed in advance (see module docstring); do not tune
+
+
+def collapse_duplicates(markers: pd.DataFrame,
+                        window_s: float = DUPLICATE_WINDOW_S) -> pd.DataFrame:
+    """One row per event: a marker whose code matches the last KEPT marker of that code,
+    less than window_s after it, is a duplicate and is dropped (the earlier onset is
+    kept). Measured from the kept onset, not from the previous duplicate, so a chain of
+    presses cannot merge into one event. Codes never merge with other codes."""
+    m = markers[["onset_s", "code"]].sort_values(["code", "onset_s"], kind="stable")
+    keep, last = [], {}
+    for i, (t, code) in zip(m.index, m.itertuples(index=False)):
+        if code in last and t - last[code] < window_s:
+            continue
+        last[code] = t
+        keep.append(i)
+    return markers.loc[keep].sort_values(["onset_s", "code"], kind="stable")
+
+
 _START = {s: ph for ph, (s, _) in PHASE_CODES.items()}
 _END = {e: ph for ph, (_, e) in PHASE_CODES.items()}
 
@@ -82,8 +106,7 @@ def phases_from_markers(markers: pd.DataFrame, subject, session,
                         provenance: str) -> pd.DataFrame:
     """markers: onset_s (GDF seconds), code (int). Returns subject, session, phase,
     start_s, end_s, one row per marked phase, tagged with `provenance`."""
-    m = markers[["onset_s", "code"]].drop_duplicates().sort_values(
-        ["onset_s", "code"], kind="stable")
+    m = collapse_duplicates(markers[["onset_s", "code"]])
     m = m[m["code"].isin(list(_START) + list(_END))]
     rows, open_phase, seen = [], None, set()
     for t, code in m.itertuples(index=False):
@@ -147,8 +170,11 @@ def main():
     import sys
     path = sys.argv[1]
     m = read_gdf_markers(path)
-    found = m[m["code"].isin(list(NAMES))].sort_values("onset_s")
-    print(f"{path}: {len(m)} markers, {len(found)} from our scheme")
+    raw = m[m["code"].isin(list(NAMES))]
+    found = collapse_duplicates(raw)
+    print(f"{path}: {len(m)} markers, {len(found)} from our scheme"
+          + (f" ({len(raw) - len(found)} duplicates < {DUPLICATE_WINDOW_S * 1000:.0f} ms "
+             "collapsed)" if len(raw) > len(found) else ""))
     for t, c in found.itertuples(index=False):
         print(f"  {t:9.3f} s  0x{c:04X}  {NAMES[c]}")
     try:

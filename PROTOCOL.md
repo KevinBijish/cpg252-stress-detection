@@ -109,11 +109,14 @@ key is directly below it (q/a, w/s, e/d, r/f, t/g).
 1. **Press each phase's start key once and its end key once, in order.** A phase may not
    start before the previous one has ended. Pressing *end* then *start* at the same
    moment is fine.
-2. **A wrong or repeated phase key cannot be undone.** The analysis refuses a session
+2. **OpenViBE writes each key press twice, milliseconds apart.** That is expected: the
+   analysis treats the same marker within 250 ms as one event. A key pressed again
+   later is a real repeat.
+3. **A wrong or repeated phase key cannot be undone.** The analysis refuses a session
    whose phase markers are out of order, repeated or unpaired; it does not repair them.
    If it happens, write the time and the key pressed in the sheet's Notes and carry on.
    Don't press extra keys to "fix" it.
-3. **The cuff keys (c, v) can repeat.** Press them for every inflation. The sheet's
+4. **The cuff keys (c, v) can repeat.** Press them for every inflation. The sheet's
    handwritten cuff times remain the times the analysis uses; the cuff markers are a
    cross-check.
 

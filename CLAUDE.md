@@ -206,7 +206,14 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   rest 0x8007/0x8008; task A 0x8101/0x8102; recovery A 0x8103/0x8104; task B
   0x8105/0x8106; recovery B 0x8107/0x8108; cuff inflation 0x8110/0x8111 (reserved; cuff
   times still come from the sheet). A session whose markers break the scheme is refused,
-  not repaired. A phase table is real only if its GDF is hashed in manifest.csv; until
+  not repaired.
+  - **Duplicate collapsing (fixed 2026-10-16 at 250 ms, never tuned):** two markers with
+    the same code less than 250 ms after that event's first onset are one event, kept at
+    the earlier onset (`markers.collapse_duplicates`, `DUPLICATE_WINDOW_S`). Why:
+    OpenViBE writes every keyboard stimulation twice, measured 3.9–37.1 ms apart across
+    all 12 scheme codes in markertest03.gdf, while protocol phases are minutes long. Only
+    identical codes collapse; different codes at the same instant stay separate. The
+    same code again at 250 ms or later is a genuine repeat and is still refused. A phase table is real only if its GDF is hashed in manifest.csv; until
   recordings carry the markers, phase tables are synthetic, behind the provenance gate.
 
 ## EEG windows overlapping cuff inflation

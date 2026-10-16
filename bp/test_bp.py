@@ -584,6 +584,59 @@ def test_marker_scheme_builds_the_phase_table():
     lb.validate_phases(ph)
 
 
+# Every marker in data/raw/own/markertest03.gdf (2026-10-16), as read by
+# markers.read_gdf_markers: each keyboard press is written twice (3.9-37.1 ms apart),
+# and each key release sends 0x8100, also twice.
+MARKERTEST03 = [
+    (20.3125, 0x8001), (20.320312, 0x8001), (20.4375, 0x8100), (20.439453, 0x8100),
+    (21.679688, 0x8007), (21.6875, 0x8007), (21.8125, 0x8100), (21.818359, 0x8100),
+    (23.052734, 0x8008), (23.0625, 0x8008), (23.269531, 0x8100), (23.28125, 0x8100),
+    (24.144531, 0x8101), (24.15625, 0x8101), (24.306641, 0x8100), (24.3125, 0x8100),
+    (31.271484, 0x8102), (31.28125, 0x8102), (31.431641, 0x8100), (31.4375, 0x8100),
+    (32.75, 0x8103), (32.759766, 0x8103), (32.917969, 0x8100), (32.9375, 0x8100),
+    (34.787109, 0x8104), (34.8125, 0x8104), (34.929688, 0x8100), (34.9375, 0x8100),
+    (36.714844, 0x8105), (36.71875, 0x8105), (36.853516, 0x8100), (36.875, 0x8100),
+    (38.525391, 0x8106), (38.5625, 0x8106), (38.736328, 0x8100), (38.75, 0x8100),
+    (44.65625, 0x8107), (44.664062, 0x8107), (44.761719, 0x8100), (44.78125, 0x8100),
+    (45.9375, 0x8108), (45.941406, 0x8108), (46.109375, 0x8100), (46.125, 0x8100),
+    (48.332031, 0x8002), (48.34375, 0x8002), (48.474609, 0x8100), (48.5, 0x8100),
+]
+
+
+def test_real_double_writes_collapse_to_one_event_each():
+    m = _mk(MARKERTEST03)
+    scheme = m[m["code"].isin(list(mk.NAMES))]
+    one = mk.collapse_duplicates(scheme)
+    assert list(one["code"]) == [0x8001, 0x8007, 0x8008, 0x8101, 0x8102, 0x8103, 0x8104,
+                                 0x8105, 0x8106, 0x8107, 0x8108, 0x8002]
+    assert one["onset_s"].iloc[0] == 20.3125                 # the earlier onset is kept
+    ph = mk.phases_from_markers(m, "P", 1, cv.SYNTHETIC)
+    assert list(ph["phase"]) == ["rest", "task_A", "recovery_A", "task_B", "recovery_B"]
+    assert ph.loc[ph["phase"] == "task_B", ["start_s", "end_s"]].values.tolist() == [[36.714844, 38.525391]]
+
+
+def test_duplicate_window_is_fixed_at_250_ms():
+    assert mk.DUPLICATE_WINDOW_S == 0.250
+
+
+@pytest.mark.parametrize("onsets", [
+    (10.0, 10.3),          # same code 300 ms later: a genuine repeat
+    (10.0, 10.25),         # exactly 250 ms: not a duplicate
+    (10.0, 10.2, 10.4),    # measured from the kept onset: a chain does not merge
+])
+def test_same_code_at_or_beyond_250_ms_is_still_refused(onsets):
+    rows = [(t, 0x8007) for t in onsets] + [(20.0, 0x8008)]
+    with pytest.raises(mk.MarkerError):
+        mk.phases_from_markers(_mk(rows), "P", 1, cv.SYNTHETIC)
+
+
+def test_different_codes_at_the_same_instant_are_both_kept():
+    m = _mk([(10.0, 0x8007), (20.0, 0x8008), (20.0, 0x8101), (20.01, 0x8101), (30.0, 0x8102)])
+    assert len(mk.collapse_duplicates(m)) == 4
+    ph = mk.phases_from_markers(m, "P", 1, cv.SYNTHETIC)
+    assert list(ph["phase"]) == ["rest", "task_A"] and ph["start_s"].iloc[1] == 20.0
+
+
 def test_duplicate_markers_are_collapsed():
     m = _mk([(5, 0x8007), (5, 0x8007), (300, 0x8008)])
     assert len(mk.phases_from_markers(m, "P01", 1, cv.SYNTHETIC)) == 1

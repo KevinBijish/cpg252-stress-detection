@@ -1859,6 +1859,17 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
     refuses the session ("rest starts … while rest is open"). The cuff keys (c, v) were
     not pressed.
   - Report: [reports/gdf_quality/markertest03.json](reports/gdf_quality/markertest03.json).
+- **`markertest02.gdf`** (28.3 s, recorded 2026-10-16) is the **first own recording to
+  pass the gate**: 3.7% held overall, ~493 Hz effective. Held per 10 s segment is 3.8, 3.5
+  and 3.8% (the last segment is 8 s). Rail saturation is 0.00%, and there are no
+  near-flat holds. Its 28.3 s holds **1 window** on the 25 s / 12.5 s grid, with none
+  dropped for holds.
+  - **Known bug:** `load_gdf.load_recording` raised `NameError: name 'w' is not defined`
+    after writing the report, while building its return arrays. The gate, the report and
+    the manifest row are complete; the bug is in returning windows for a file that
+    passes. The test only covered `windows_from_signal`, so this is the first time the
+    pass path has run end to end. Not yet fixed.
+  - Report: [reports/gdf_quality/markertest02.json](reports/gdf_quality/markertest02.json).
 
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on
 > 2026-09-27. The first recording (v1 below) no longer exists on disk, and its findings

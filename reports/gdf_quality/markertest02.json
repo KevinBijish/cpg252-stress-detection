@@ -1,0 +1,45 @@
+{
+  "file": "data/raw/own/markertest02.gdf",
+  "subject": 0,
+  "phase": 1,
+  "duration_s": 28.312,
+  "samples": 14496,
+  "header_fs": 512,
+  "held_fraction_overall": 0.03690927906174543,
+  "held_threshold": 0.06,
+  "passed": true,
+  "effective_sample_rate_hz": 493.1,
+  "rail_values": [
+    -2048,
+    2047
+  ],
+  "rail_fraction_overall": 0.0,
+  "rail_low_count": 0,
+  "rail_high_count": 0,
+  "rail_gated": false,
+  "segment_s": 10.0,
+  "segments": [
+    {
+      "start_s": 0.0,
+      "end_s": 10.0,
+      "held_fraction": 0.038281,
+      "rail_fraction": 0.0
+    },
+    {
+      "start_s": 10.0,
+      "end_s": 20.0,
+      "held_fraction": 0.034961,
+      "rail_fraction": 0.0
+    },
+    {
+      "start_s": 20.0,
+      "end_s": 28.311,
+      "held_fraction": 0.037603,
+      "rail_fraction": 0.0
+    }
+  ],
+  "holds": [],
+  "window_count": 1,
+  "windows_dropped_for_holds": 0,
+  "cuff_exclusion_applied": false
+}

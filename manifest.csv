@@ -192,6 +192,7 @@ nirabi2025,data/raw/nirabi2025/Stroop_Data/natural-6.txt,6153043,369cdc5654119aa
 nirabi2025,data/raw/nirabi2025/Stroop_Data/natural-7.txt,6857225,4aa8f6dbf6e062c39449002e4ab533920f6e76c3d94fd1e5c4b700baccb68575,,
 nirabi2025,data/raw/nirabi2025/Stroop_Data/natural-8.txt,7530014,10a1a639d8c5cd09dc5c82012859c520450726f1cf0e8a314ee4d58e0be4fc86,,
 nirabi2025,data/raw/nirabi2025/Stroop_Data/natural-9.txt,15843630,81b9a7a6e9d819793e58ef69b23b214c65f36dcd1d6323095ee3b334057d38b3,,
+own,data/raw/own/markertest02.gdf,116584,590d322c157a86cdb9dbb65441a799aec26bf3bda55551507c78302f1c24bc8c,,"{""gate"": ""pass"", ""held_fraction"": 0.036909, ""held_threshold"": 0.06, ""quality_report"": ""reports/gdf_quality/markertest02.json""}"
 own,data/raw/own/markertest03.gdf,261672,a5506927ac859c43f0486c6c05d9403648809a1b9fe96497b7178d12a73b3f61,,"{""gate"": ""fail"", ""held_fraction"": 0.093814, ""held_threshold"": 0.06, ""quality_report"": ""reports/gdf_quality/markertest03.json""}"
 own,data/raw/own/test01.gdf,561634,86cab57b0fc2159006bb01d6959ab0bda0cc8f488a263acb8cda0b2e903e542e,,"{""gate"": ""fail"", ""held_fraction"": 0.413698, ""held_threshold"": 0.06, ""quality_report"": ""reports/gdf_quality/test01.json""}"
 own,data/raw/own/test02.gdf,258110,034f606d2931a4916ba620fb46a25e347aa8adb235a6f9ed695ac60a83cc9bbb,,"{""gate"": ""fail"", ""held_fraction"": 0.343322, ""held_threshold"": 0.06, ""quality_report"": ""reports/gdf_quality/test02.json""}"

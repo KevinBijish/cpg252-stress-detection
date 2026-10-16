@@ -1866,11 +1866,18 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   and 3.8% (the last segment is 8 s). Rail saturation is 0.00%, and there are no
   near-flat holds. Its 28.3 s holds **1 window** on the 25 s / 12.5 s grid, with none
   dropped for holds.
-  - **Known bug:** `load_gdf.load_recording` raised `NameError: name 'w' is not defined`
-    after writing the report, while building its return arrays. The gate, the report and
-    the manifest row are complete; the bug is in returning windows for a file that
-    passes. The test only covered `windows_from_signal`, so this is the first time the
-    pass path has run end to end. Not yet fixed.
+  - **Bug found and fixed (2026-10-16):** `load_gdf.load_recording` raised
+    `NameError: name 'w' is not defined` after writing the report, while shaping the
+    windows it returns. The window length now comes from `preprocess.win_samples`, as
+    in `windows_from_signal`.
+    - **Why it went undetected:** no real recording had ever passed the gate, so the
+      pass path had never run end to end on real data. The acceptance test exercised
+      `windows_from_signal` directly, on the clean first 60 s of test01, and so
+      bypassed `load_recording`'s return step.
+    - **Now covered:** `tests/test_load_gdf.py` runs `load_recording` to completion on
+      markertest02.gdf. It asserts (n, 5000) float32 windows on the 12.5 s grid, with
+      `subject` set for every window. The gate decision, report and manifest row were
+      unaffected.
   - Report: [reports/gdf_quality/markertest02.json](reports/gdf_quality/markertest02.json).
 
 **Own recordings so far** (`load_gdf.load_recording`, 6% held-sample gate):

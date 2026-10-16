@@ -160,6 +160,7 @@ def load_recording(path, subject, phase):
                    "window_count": len(W), "windows_dropped_for_holds": dropped})
     _report(path, report)
     n = len(W)
+    w, _ = win_samples(fs)                      # native-rate window, as windows_from_signal
     return {"X": np.array(W, dtype=np.float32).reshape(n, TARGET_FS * w // fs),
             "t_start": np.array(t0), "subject": np.full(n, subject),
             "phase": np.full(n, phase), "y_binary": np.full(n, -1), "y_three": np.full(n, -1)}

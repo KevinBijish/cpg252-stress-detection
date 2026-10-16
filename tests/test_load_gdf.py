@@ -5,6 +5,8 @@
    error, no data returned, and a quality report saying it failed.
 2. The pass-path windowing is exercised on real data only: the first 60 s of test01
    (held fraction ~3%, below the gate), never on synthetic signals.
+3. load_recording runs to completion on markertest02.gdf, the first real recording to
+   pass the gate (3.7% held), and returns frozen-interface windows.
 
 Run from the repo root:  python tests/test_load_gdf.py    (also collectable by pytest)
 """
@@ -59,7 +61,31 @@ def test_pass_path_on_clean_real_stretch():
           f"(t = {t0}), {dropped} dropped, {len(holds)} holds")
 
 
+PASSING = os.path.join(ROOT, "data", "raw", "own", "markertest02.gdf")   # 3.7% held
+
+
+def test_load_recording_end_to_end_on_a_passing_file():
+    """The full pass path on real data: gate, holds, filtering, windowing, resampling,
+    and the returned arrays in the frozen interface (Fp1 at 200 Hz, 25 s windows on the
+    12.5 s grid, (n, 5000) float32, subject as the grouping key)."""
+    from preprocess import STEP_S, WIN_S
+    out = L.load_recording(PASSING, subject=0, phase=1)   # as gated; report unchanged
+    X = out["X"]
+    assert X.dtype == np.float32 and X.ndim == 2
+    assert X.shape[1] == int(WIN_S * L.TARGET_FS) == 5000
+    n = len(X)
+    assert n >= 1 and np.isfinite(X).all()
+    assert out["subject"].shape == (n,) and (out["subject"] == 0).all()
+    assert (out["phase"] == 1).all() and (out["y_binary"] == -1).all()
+    assert np.allclose(out["t_start"] % STEP_S, 0)            # on the 12.5 s grid
+    report = json.load(open(os.path.join(L.REPORT_DIR, "markertest02.json"), encoding="utf-8"))
+    assert report["passed"] is True and report["window_count"] == n
+    print(f"PASS end-to-end: markertest02 held {report['held_fraction_overall']:.1%}, "
+          f"{n} window(s) of shape {X.shape[1:]} {X.dtype}, t = {out['t_start'].tolist()}")
+
+
 if __name__ == "__main__":
     test_pilot_is_refused_with_measured_fraction()
     test_pass_path_on_clean_real_stretch()
+    test_load_recording_end_to_end_on_a_passing_file()
     print("ALL PASS")

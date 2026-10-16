@@ -1,146 +1,219 @@
 # CPG 252: recording protocol
 
-Status, 13 October 2026. This document holds the session protocol for our own
-recordings. Only part of it is specified so far.
-
-| Part | Status | Where |
-|---|---|---|
-| Phase order (rest, task A, recovery A, task B, recovery B) | specified | `bp/markers.py`, recording sheet |
-| Seven cuff inflations and their planned times | specified | recording sheet (`bp/bp_recording_sheet.html`) |
-| Rating per phase (low / moderate / high) | specified | recording sheet, CLAUDE.md |
-| Marker codes | specified | `bp/markers.py` |
-| **How the operator fires the markers** | **specified below** | this document |
-| What tasks A and B are | **not specified** | none |
-| Phase durations | **not specified** (only implied by the planned cuff times) | none |
-| Participant instructions and rating question wording | **not specified** | none |
-| When the rest phase starts relative to T0 and the FAM inflation | **not specified** | none |
-
-The last item matters. The calibration window is the first 25 s of rest. If rest starts
-at T0, FAM's inflation (cuff start 00:22) plus its 10 s exclusion margin removes that
-window.
+**Settled 16 October 2026.** These are the final decisions for every own-data session.
+Follow them as written. Open items that are outside these decisions are listed at the
+end, under "Not covered by this protocol".
 
 ---
 
-## Operator: firing the markers
+## 1. Session at a glance
 
-**Current state.** The scenario used for the pilot recordings
-(`%APPDATA%\OpenVIBE-3.7.0\scenarios\mindwave 1.xml`) has **no Keyboard Stimulator and
-no Lua Stimulator**. It has three boxes:
-- Acquisition client;
-- GDF file writer, whose Filename is fixed to `data/raw/own/test01.gdf`;
-- Signal display.
+Five phases, about **14 minutes** including the gaps between them.
 
-The only markers in the pilot files come from the acquisition server's own drift
-correction (0x8310–0x8312). **No key press fires anything yet.** Part A adds what's
-needed, once.
+| # | Phase | Duration | Start key | End key |
+|---|---|---|:---:|:---:|
+| 1 | Rest | 3 min | **q** (0x8007) | **a** (0x8008) |
+| 2 | Task A: paced serial subtraction | 3 min | **w** (0x8101) | **s** (0x8102) |
+| 3 | Recovery after A | 2 min | **e** (0x8103) | **d** (0x8104) |
+| 4 | Task B: Stroop colour-word | 3 min | **r** (0x8105) | **f** (0x8106) |
+| 5 | Recovery after B | 2 min | **t** (0x8107) | **g** (0x8108) |
 
-### A. One-time setup in OpenViBE Designer (about 10 minutes)
+**Session anchors**
+- **o** (0x8001): immediately after pressing Play.
+- **p** (0x8002): immediately before pressing Stop.
 
-1. **Open the scenario.** Open OpenViBE Designer, then
-   `%APPDATA%\OpenVIBE-3.7.0\scenarios\mindwave 1.xml`.
-2. **Save it under a new name.** Use *File → Save as* →
-   `%APPDATA%\OpenVIBE-3.7.0\scenarios\cpg252-session.xml`, and keep the original
-   unchanged.
-3. **Add a Keyboard stimulator box.** Find "Keyboard stimulator" in the box list (the
-   search field at the top of the list finds it), and drag it onto the canvas.
-4. **Point it at our key map.** Double-click the box and set **Filename** to:
+**Between phases**
+1. Fire the phase's **end** key.
+2. Ask the stress rating (section 5) and write it down with the time.
+3. Fire the next phase's **start** key.
+
+Phases never overlap. A gap of **10–15 s** between phases is expected and fine.
+
+**Equipment**
+- NeuroSky MindWave Mobile headset, charged.
+- Laptop with OpenViBE Acquisition Server and Designer, using the session scenario
+  (section 8).
+- **A printed Stroop sheet,** required for Task B (section 4).
+- Alcohol wipes for the forehead sensor and the ear clip.
+- A stopwatch or clock showing elapsed time, the recording sheet, and a pen.
+
+---
+
+## 2. Participant instructions (read aloud before starting)
+
+> "Thank you for taking part. The session takes about fifteen minutes. It has five
+> parts: three minutes of resting, three minutes of mental arithmetic, two minutes of
+> rest, three minutes of a colour-naming task, and two more minutes of rest. Between
+> the parts I'll ask you how stressed you felt.
+>
+> The headset only listens. It picks up tiny electrical signals from your forehead.
+> Nothing is sent into your head, and it can't hurt you.
+>
+> Please sit with both feet flat on the floor and stay as still as you can. Keep your
+> eyes open the whole time and look straight ahead.
+>
+> During the two tasks you'll say your answers out loud. Please speak without turning
+> your head or nodding.
+>
+> You can stop at any time, for any reason, just by saying so. You don't have to give a
+> reason.
+>
+> Do you have any questions before we start?"
+
+---
+
+## 3. Task A: paced serial subtraction (3 min)
+
+1. **Give a 4-digit starting number and a 2-digit number to subtract,** for example:
+   *"Start at 4013 and keep subtracting 17."*
+2. **The participant says each result aloud.**
+3. **On an error, say exactly:** *"That's incorrect — start again from 4013."* (Use the
+   session's starting number.)
+4. **If more than about 5 s passes without an answer,** prompt for the next one.
+5. **Keep the pace and the corrections going for the full 3 minutes.** The pressure
+   comes from pace and correction, so don't relax either.
+
+## 4. Task B: Stroop colour-word (3 min)
+
+1. **Hand over the printed Stroop sheet:** colour words printed in conflicting ink
+   colours (for example "RED" printed in blue).
+2. **The participant names the *ink colour* aloud, not the word,** working down the
+   sheet as fast as possible.
+3. **Correct every error aloud.**
+4. **Continue for the full 3 minutes.**
+
+## 5. Stress rating (after every phase)
+
+Ask exactly:
+
+> **"How stressed did you feel during that part — low, moderate, or high?"**
+
+- **Five ratings per session:** Rest, Task A, Recovery after A, Task B, Recovery after
+  B.
+- **Write each rating with the time it was asked.**
+- The two recovery ratings are recorded but not scored.
+
+---
+
+## 6. Operator session checklist (in order)
+
+1. **Change the file name.** Open the **GDF file writer** box and set Filename to
+   `C:/Users/kevin/cpg252/data/raw/own/S<nn>.gdf`, where `<nn>` is the session number
+   (S01, S02, …). **If you forget, the previous session is overwritten.**
+2. **Clean** the forehead sensor and the ear clip with alcohol.
+3. **Fit the headset.** Press the sensor firmly onto clean skin and clear all hair from
+   under it.
+4. **Confirm the Signal display shows a live trace** before starting.
+5. **Read the participant instructions** (section 2).
+6. **Press Play.** Then click the small *"Use your keyboard to send stimulations"*
+   window so it has keyboard focus. **Do not click anything else for the rest of the
+   session.**
+7. **Press o.**
+8. **Run the five phases** (section 1). For each one: start key, phase, end key,
+   rating with its time.
+   - Rest: q … a, then rate.
+   - Task A: w … s, then rate.
+   - Recovery: e … d, then rate.
+   - Task B: r … f, then rate.
+   - Recovery: t … g, then rate.
+9. **Press p.**
+10. **Press Stop with the toolbar button.** Never close the windows instead.
+11. **Run the recording through the gate the same day** (section 7).
+
+**Key rules**
+- **Each phase key is pressed once, in order.** A wrong or repeated phase key can't be
+  undone, and the session's phases will be refused by the analysis. If it happens,
+  write down the time and the key and carry on. Don't press extra keys to "fix" it.
+- **OpenViBE writes every key press twice,** milliseconds apart. That's expected; the
+  analysis treats the same marker within 250 ms as one event.
+
+---
+
+## 7. Same-day checks
+
+From PowerShell in `C:\Users\kevin\cpg252`:
+
+1. **Gate and hash the recording:**
    ```
-   C:/Users/kevin/cpg252/bp/openvibe/cpg252_keyboard_to_stimulations.txt
+   .venv\Scripts\python.exe src\load_gdf.py data\raw\own\S<nn>.gdf --subject <nn> --phase 1 --out S<nn>
    ```
-5. **Add a Stimulation multiplexer box.** Search the box list for "Stimulation
-   multiplexer" and drag it onto the canvas. It merges two marker streams. The GDF file
-   writer has only one Stimulation input, and the acquisition server's own markers must
-   keep reaching it.
-6. **Rewire the stimulations:**
-   1. Delete the link from **Acquisition client → Stimulations** to **GDF file writer →
-      Stimulation**.
-   2. Connect **Acquisition client → Stimulations** to **Stimulation multiplexer, input
-      1**.
-   3. Connect **Keyboard stimulator → Outgoing Stimulations** to **Stimulation
-      multiplexer, input 2**. If the multiplexer shows only one input, right-click it and
-      add an input.
-   4. Connect **Stimulation multiplexer → output** to **GDF file writer → Stimulation**.
-   5. Optional: also connect the multiplexer output to **Signal display → Stimulations**,
-      so key presses show on the trace.
-7. **Leave the other links as they are:** experiment information and signal from the
-   Acquisition client to the GDF file writer, and signal to the Signal display.
-8. **Save.**
-
-### B. Before every session
-
-1. **Set the file name.** Double-click **GDF file writer** and set **Filename** to a name
-   never used before, for example:
+   - A pass prints `Saved data\processed\S<nn>_windows.npz`.
+   - A refusal prints `refused: held-sample fraction …` with the measured figure.
+   - Either way, the quality report (`reports/gdf_quality/S<nn>.json`) and the
+     `manifest.csv` row are written.
+   - `--phase 1` is a placeholder: the loader takes one phase value per file, while a
+     session file holds all five phases.
+2. **Check the markers:**
    ```
-   C:/Users/kevin/cpg252/data/raw/own/P01_S1.gdf
+   .venv\Scripts\python.exe -m bp.markers data\raw\own\S<nn>.gdf
    ```
-   **Never** use `test01.gdf` or reuse any existing name: the file is overwritten
-   without warning. Write the same name in the sheet's "EEG file name" box.
-2. **Start the acquisition server,** connect the headset, and press Play in Designer.
-   A small window opens: *"Use your keyboard to send stimulations"*.
-3. **Click that window.** Keys only fire markers while it has keyboard focus. Keep it on
-   screen and click it again whenever you have used another window.
+   It must list 12 scheme markers in order (0x8001, 0x8007, 0x8008, 0x8101–0x8108,
+   0x8002) and a five-row phase table. Anything else names the missing or out-of-order
+   key.
+3. **If the gate refuses the file, record the session again** (see section 9).
 
-### C. The keys
+---
 
-Each key sends its marker the moment you press it. Releasing the key also sends
-`0x8100`; that is expected and ignored.
+## 8. One-time scenario setup (OpenViBE Designer)
 
-| Event | Key | Marker sent |
-|---|:---:|---|
-| **Session start (T0)**, at the same instant you start the stopwatch | **o** | 0x8001 ExperimentStart |
-| **Session end**, at the same instant you stop the stopwatch | **p** | 0x8002 ExperimentStop |
-| Rest starts | **q** | 0x8007 BaselineStart |
-| Rest ends | **a** | 0x8008 BaselineStop |
-| Task A starts | **w** | 0x8101 |
-| Task A ends | **s** | 0x8102 |
-| Recovery after A starts | **e** | 0x8103 |
-| Recovery after A ends | **d** | 0x8104 |
-| Task B starts | **r** | 0x8105 |
-| Task B ends | **f** | 0x8106 |
-| Recovery after B starts | **t** | 0x8107 |
-| Recovery after B ends | **g** | 0x8108 |
-| Cuff starts inflating (every inflation, including FAM and retakes) | **c** | 0x8110 |
-| Cuff number appears (every inflation) | **v** | 0x8111 |
+The scenario needs a **Keyboard stimulator** feeding the GDF file, alongside the
+acquisition server's own markers.
 
-How to remember the keys: each phase's start key is on the top letter row and its end
-key is directly below it (q/a, w/s, e/d, r/f, t/g).
+1. Open `%APPDATA%\OpenVIBE-3.7.0\scenarios\mindwave 1.xml` and save it as
+   `cpg252-session.xml`.
+2. Add a **Keyboard stimulator** box. Set its **Filename** to
+   `C:/Users/kevin/cpg252/bp/openvibe/cpg252_keyboard_to_stimulations.txt`.
+3. Add a **Stimulation multiplexer** box.
+4. Delete the link **Acquisition client → Stimulations** to **GDF file writer →
+   Stimulation**.
+5. Connect **Acquisition client → Stimulations** to multiplexer input 1.
+6. Connect **Keyboard stimulator → Outgoing Stimulations** to multiplexer input 2.
+7. Connect the multiplexer output to **GDF file writer → Stimulation**.
+8. Save. Check with a 1-minute recording and `python -m bp.markers` (section 7, step 2).
 
-**Rules**
-1. **Press each phase's start key once and its end key once, in order.** A phase may not
-   start before the previous one has ended. Pressing *end* then *start* at the same
-   moment is fine.
-2. **OpenViBE writes each key press twice, milliseconds apart.** That is expected: the
-   analysis treats the same marker within 250 ms as one event. A key pressed again
-   later is a real repeat.
-3. **A wrong or repeated phase key cannot be undone.** The analysis refuses a session
-   whose phase markers are out of order, repeated or unpaired; it does not repair them.
-   If it happens, write the time and the key pressed in the sheet's Notes and carry on.
-   Don't press extra keys to "fix" it.
-4. **The cuff keys (c, v) can repeat.** Press them for every inflation. The sheet's
-   handwritten cuff times remain the times the analysis uses; the cuff markers are a
-   cross-check.
+**Full key map:**
 
-### D. Check the markers (a 1-minute test before the first participant, and after every session)
+| Key | Marker |
+|:---:|---|
+| o | 0x8001 session start |
+| p | 0x8002 session end |
+| q / a | rest start / end |
+| w / s | Task A start / end |
+| e / d | recovery after A start / end |
+| r / f | Task B start / end |
+| t / g | recovery after B start / end |
+| c / v | cuff inflation start / number shown (reserved; see section 10) |
 
-1. **Before the first participant,** record about a minute with the scenario, under a
-   test name such as `markercheck_2026-10-13.gdf`. Press o, q, a, w, s, e, d, r, f, t, g,
-   c, v and p, a few seconds apart.
-2. **Stop the scenario and run:**
-   ```
-   .venv\Scripts\python.exe -m bp.markers data\raw\own\markercheck_2026-10-13.gdf
-   ```
-3. **Read the result.** It should list all 14 markers with their times, then a phase
-   table with five rows: rest, task_A, recovery_A, task_B and recovery_B.
-   - "0 from our scheme" means the Keyboard stimulator isn't reaching the GDF file:
-     recheck the wiring in A6.
-   - "REFUSED" names the out-of-order or missing key.
-4. **After each real session,** run the same command on the session file.
-   - The times printed for **session start** and **session end** are the GDF anchor times
-     for that sheet. They go into `bp.sheet.Anchors` as `gdf_start_s` and `gdf_end_s`.
-   - Nothing reads them automatically.
+---
 
-**Not yet verified on the hardware.** The Keyboard stimulator stamps each marker with
-Designer's clock, while the EEG samples come through the acquisition server, which
-applies drift correction. The offset between the two has not been measured. The test
-recording in D1 should be checked before relying on marker times to better than about
-a second.
+## 9. Known constraints
+
+- **About half of sessions may need recording again.** Three of the four own recordings
+  so far have failed the 6% held-sample gate: test01 (41.4%), test02 (34.3%) and
+  markertest03 (9.4%). Only markertest02 (3.7%) passed. Of the two most recent
+  recordings (16 October, with the session scenario), one passed and one failed. Expect
+  to record roughly one session in two again.
+- **OpenViBE writes every keyboard marker twice,** 3.9–37.1 ms apart. The parser
+  collapses same-code markers within 250 ms into one event.
+- **Speaking the task answers puts muscle activity into the Fp1 signal.** This is a
+  limitation of spoken answers in both tasks. It can't be separated from the task
+  itself and is reported as such.
+
+---
+
+## 10. Not covered by this protocol
+
+These items conflict with, or are missing from, the decisions above. They are recorded
+here; none is resolved.
+
+1. **Blood-pressure cuff schedule.** These decisions do not place any cuff inflation.
+   The recording sheet and the BP analysis (CLAUDE.md) assume seven inflations at
+   planned times from 01:00 to 27:38. That doesn't fit a ~14-minute session, and the
+   placement of each inflation has not been decided.
+2. **Five ratings vs four.** The rating block on the recording sheet
+   (`bp/bp_recording_sheet.html`) and `bp/labels.py` both expect **one** recovery
+   rating. This protocol records **two**: after A and after B. The sheet also has a
+   single "Time asked" box rather than one per rating.
+3. **The loader's `--phase` argument** takes one value per file, while each session
+   file holds all five phases. It is a placeholder until the session's phase labels
+   (from the markers) are wired into the loader.

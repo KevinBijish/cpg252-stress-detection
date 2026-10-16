@@ -40,13 +40,28 @@ For a file that passes:
     it lies wholly inside one hold-free run; each kept window has its mean removed and
     is resampled 512 -> 200 Hz on its own (12800 -> 5000 samples)
 
-Not yet handled; must be decided before participant data is used for results:
-  - labels: GDF files carry no ratings. y_binary and y_three are written as -1 and the
-    npz has labelled=False until the ratings sheet (bp_ratings_template.csv) is joined
-    through bp.labels. Do not evaluate unlabelled windows.
-  - calibration: baseline_bandpower.calibration_split takes the first 25 s from the
-    recording start (t_start), but in a session the rest phase starts at its marker,
-    not at t = 0. Not yet reconciled.
+Labels (files with phase markers):
+  - y_binary from the PHASE, not the rating: rest 0, task_A / task_B 1, -1 otherwise
+    (recovery, straddle). Needs no ratings file.
+  - y_three from the RATING, task windows only: low 0, moderate 1, high 2, read from
+    data/raw/own/ratings.csv (subject, phase, rating, time_asked; phase is rest, task_a,
+    recovery_a, task_b, recovery_b). Rest and recovery ratings are stored, not targets
+    (as SAM 40's tertiles). time_asked is provenance only, never used for alignment.
+  - labelled (per window): a rating row exists for the window's phase. A missing row
+    gives y_three = -1 and labelled = False for that phase's windows, not an error; a
+    missing ratings file means every window is labelled = False (binary still set).
+  Marker-less files (--phase fallback): y = -1 throughout, labelled = False.
+
+Calibration (files with phase markers): the same rule as for every dataset - the first
+25 s of the first rest recording - anchored at the rest START MARKER (0x8007) instead of
+t = 0, because a session's rest begins at its marker. One extra window is cut exactly at
+the rest marker (snapped to the nearest sample), through the same hold/high-pass path as
+the grid windows; it is the calibration window. The scoring grid itself is unchanged.
+rest_start_s / rest_end_s / phase_source are stored per window, and
+baseline_bandpower.calibration_split uses them: calibration window = the one at the
+marker, and every window overlapping [rest start, rest start + 25 s) is excluded from
+scoring. A session whose rest phase is shorter than 25 s loads, but calibration_split
+raises a clear error. Marker-less files keep the t = 0 behaviour.
   - cuff-inflation exclusion: the settled protocol (PROTOCOL.md) is EEG-only, so there
     are no inflations; the quality report records cuff_exclusion_applied=false.
   - units: values span the 12-bit range +/-2048 although the header says uV (README,
@@ -68,9 +83,13 @@ import numpy as np
 import mne
 from scipy.signal import resample_poly
 
+import pandas as pd
+
 import manifest
 from inspect_gdf import RAIL_HI, RAIL_LO, held_profile, near_flat_segments, rail_profile
 from preprocess import highpass, win_samples
+
+CALIB_S = 25.0             # = baseline_bandpower.CALIB_S (first 25 s of rest)
 
 ROOT           = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -88,6 +107,57 @@ class GDFQualityError(RuntimeError):
 
 SUBJECT_NAME = re.compile(r"^S(\d+)\.gdf$", re.IGNORECASE)
 PHASE_INT = {"rest": 1, "task_A": 2, "task_B": 2}          # everything else -> 0
+RATINGS_PATH = os.path.join(ROOT, "data", "raw", "own", "ratings.csv")
+RATING_FILE_PHASE = {"rest": "rest", "task_a": "task_A", "recovery_a": "recovery_A",
+                     "task_b": "task_B", "recovery_b": "recovery_B"}
+RATING_CLASS = {"low": 0, "moderate": 1, "high": 2}
+BINARY = {"rest": 0, "task_A": 1, "task_B": 1}               # everything else -> -1
+TASK_PHASES = ("task_A", "task_B")
+
+
+def read_ratings(path=RATINGS_PATH):
+    """The ratings file as a DataFrame (subject, phase in loader names, rating,
+    time_asked), or None if it does not exist. Hashed into manifest.csv when read.
+    Refuses unknown phases or ratings, and two rows for one subject and phase."""
+    if not os.path.exists(path):
+        return None
+    r = pd.read_csv(path, dtype={"phase": str, "rating": str, "time_asked": str})
+    need = ["subject", "phase", "rating", "time_asked"]
+    missing = [c for c in need if c not in r.columns]
+    if missing:
+        raise ValueError(f"{path}: missing columns {missing}; expected {need}")
+    r["phase"] = r["phase"].str.strip().str.lower()
+    r["rating"] = r["rating"].str.strip().str.lower()
+    bad = sorted(set(r["phase"]) - set(RATING_FILE_PHASE))
+    if bad:
+        raise ValueError(f"{path}: unknown phase {bad}; expected {list(RATING_FILE_PHASE)}")
+    bad = sorted(set(r["rating"]) - set(RATING_CLASS))
+    if bad:
+        raise ValueError(f"{path}: unknown rating {bad}; expected {list(RATING_CLASS)}")
+    dup = r.duplicated(["subject", "phase"])
+    if dup.any():
+        raise ValueError(f"{path}: more than one rating for "
+                         f"{r.loc[dup, ['subject', 'phase']].values.tolist()}")
+    r["phase"] = r["phase"].map(RATING_FILE_PHASE)
+    if os.path.abspath(path) == os.path.abspath(RATINGS_PATH):
+        manifest.update("own", [path])          # provenance of the real ratings file only
+    return r
+
+
+def session_labels(names, subject, ratings):
+    """(y_binary, y_three, labelled) for windows tagged with phase names. Binary from the
+    phase; three-class from the subject's rating, task windows only; labelled = a rating
+    row exists for the window's phase. `ratings` may be None (no ratings file)."""
+    names = np.asarray(names, dtype=str)
+    y_binary = np.array([BINARY.get(p, -1) for p in names], dtype=int)
+    have = {}
+    if ratings is not None:
+        mine = ratings[ratings["subject"] == subject]
+        have = dict(zip(mine["phase"], mine["rating"]))
+    labelled = np.array([p in have for p in names], dtype=bool)
+    y_three = np.array([RATING_CLASS[have[p]] if p in TASK_PHASES and p in have else -1
+                        for p in names], dtype=int)
+    return y_binary, y_three, labelled
 
 
 def subject_from_name(path, override=None):
@@ -138,26 +208,49 @@ def windows_from_signal(x, fs=NATIVE_FS):
     """For a signal that has PASSED the gate: split at near-flat holds, high-pass each
     hold-free run, keep grid windows lying wholly inside one run, resample each to 200 Hz.
     Returns (windows at 200 Hz, start times in s, grid windows dropped, holds)."""
+    runs, xf, holds = _prepare(x, fs)
+    w, s = win_samples(fs)
+    W, t0, dropped = [], [], 0
+    for start in range(0, len(x) - w + 1, s):
+        if any(a <= start and start + w <= b for a, b in runs):
+            W.append(_resample(xf, start, w))
+            t0.append(start / fs)
+        else:
+            dropped += 1
+    return W, t0, dropped, holds
+
+
+def _prepare(x, fs):
+    """Hold-free runs, the signal high-passed within each run, and the holds."""
     good = np.ones(len(x), bool)
     holds = near_flat_segments(x, fs)
     for a, b, _ in holds:
         good[int(round(a * fs)):int(round(b * fs))] = False
     edges = np.flatnonzero(np.diff(np.concatenate(([0], good.astype(int), [0]))))
     runs = list(zip(edges[0::2], edges[1::2]))             # [start, end) of hold-free runs
-    w, s = win_samples(fs)
+    w, _ = win_samples(fs)
     xf = x.astype(float).copy()
     for a, b in runs:
         if b - a >= w:
             xf[a:b] = highpass(x[a:b], fs)
-    W, t0, dropped = [], [], 0
-    for start in range(0, len(x) - w + 1, s):
-        if any(a <= start and start + w <= b for a, b in runs):
-            seg = xf[start:start + w]
-            W.append(resample_poly(seg - seg.mean(), 25, 64))   # 512 * 25 / 64 = 200 Hz
-            t0.append(start / fs)
-        else:
-            dropped += 1
-    return W, t0, dropped, holds
+    return runs, xf, holds
+
+
+def _resample(xf, start, w):
+    seg = xf[start:start + w]
+    return resample_poly(seg - seg.mean(), 25, 64)          # 512 * 25 / 64 = 200 Hz
+
+
+def window_at(x, start_s, fs=NATIVE_FS):
+    """One window starting at start_s (snapped to the nearest sample), cut through the
+    same hold / high-pass / resample path as the grid windows. Returns (window, snapped
+    start in s), or (None, snapped start) if it is not wholly inside one hold-free run."""
+    runs, xf, _ = _prepare(x, fs)
+    w, _ = win_samples(fs)
+    start = int(round(start_s * fs))
+    if start >= 0 and any(a <= start and start + w <= b for a, b in runs):
+        return _resample(xf, start, w), start / fs
+    return None, start / fs
 
 
 def load_recording(path, subject, phase=None):
@@ -208,15 +301,37 @@ def load_recording(path, subject, phase=None):
     n = len(W)
     w, _ = win_samples(fs)                      # native-rate window, as windows_from_signal
     phases = phase_table(path, subject)
+    W, t0 = list(W), list(t0)
+    rest_start = rest_end = np.nan
     if phases is not None:
         from bp.labels import SCORED_PHASES, phase_of_windows
-        names = phase_of_windows(phases, t0, w / fs).astype(str)
         if phase is not None:
             print(f"  {report['file']} carries phase markers: --phase {phase} ignored")
+        rest = phases[phases["phase"] == "rest"]
+        if len(rest):
+            # calibration window: exactly at the rest start marker, same cutting path
+            cw, rest_start = window_at(x, float(rest["start_s"].iloc[0]), fs)
+            rest_end = float(rest["end_s"].iloc[0])
+            if rest_end - rest_start < CALIB_S:
+                print(f"  WARNING: rest phase lasts {rest_end - rest_start:.1f} s, shorter "
+                      f"than the {CALIB_S:g} s calibration stretch; calibration will refuse "
+                      "this session")
+            elif cw is None:
+                print(f"  calibration window at the rest marker ({rest_start:.3f} s) "
+                      "touches a hold: no calibration window")
+            else:
+                W.append(cw)
+                t0.append(rest_start)
+        else:
+            print("  WARNING: no rest phase markers; calibration will refuse this session")
+        names = phase_of_windows(phases, t0, w / fs).astype(str)
         phase_int = np.array([PHASE_INT.get(p, 0) for p in names], dtype=int)
         scored = np.isin(names, SCORED_PHASES)
+        y_binary, y_three, labelled = session_labels(names, subject, read_ratings())
+        source = "markers"
         print(f"  phases from markers: {', '.join(phases['phase'])}; windows tagged "
-              + ", ".join(f"{p} {int((names == p).sum())}" for p in dict.fromkeys(names)))
+              + ", ".join(f"{p} {int((names == p).sum())}" for p in dict.fromkeys(names))
+              + f"; rated phases labelled: {int(labelled.sum())} of {len(names)} windows")
     else:
         if phase is None:
             raise ValueError(f"{report['file']} carries no phase markers; pass --phase "
@@ -224,10 +339,16 @@ def load_recording(path, subject, phase=None):
         names = np.full(n, "unmarked")
         phase_int = np.full(n, phase)
         scored = np.zeros(n, dtype=bool)
+        y_binary = y_three = np.full(n, -1)
+        labelled = np.zeros(n, dtype=bool)
+        source = "argument"
+    n = len(W)
     return {"X": np.array(W, dtype=np.float32).reshape(n, TARGET_FS * w // fs),
-            "t_start": np.array(t0), "subject": np.full(n, subject),
+            "t_start": np.array(t0, dtype=float), "subject": np.full(n, subject),
             "phase": phase_int, "phase_name": names, "scored": scored,
-            "y_binary": np.full(n, -1), "y_three": np.full(n, -1)}
+            "y_binary": y_binary, "y_three": y_three, "labelled": labelled,
+            "phase_source": np.full(n, source), "rest_start_s": np.full(n, rest_start),
+            "rest_end_s": np.full(n, rest_end)}
 
 
 def main():
@@ -257,8 +378,9 @@ def main():
     d = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
     out = os.path.join(ROOT, "data", "processed", f"{args.out}_windows.npz")
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    np.savez_compressed(out, **d, fs=TARGET_FS, labelled=False)
-    print(f"Saved {os.path.relpath(out, ROOT)}: {len(d['X'])} windows, UNLABELLED (y = -1)")
+    np.savez_compressed(out, **d, fs=TARGET_FS)
+    print(f"Saved {os.path.relpath(out, ROOT)}: {len(d['X'])} windows; binary labels on "
+          f"{int((d['y_binary'] >= 0).sum())}, three-class on {int((d['y_three'] >= 0).sum())}")
 
 
 if __name__ == "__main__":

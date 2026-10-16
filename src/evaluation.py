@@ -95,7 +95,9 @@ def scored_split(d):
     from baseline_bandpower import calibration_split
     subj = d["subject"]
     calib, scored = calibration_split(d["phase"], d["t_start"], d["X"].shape[1] / int(d["fs"]),
-                                      subj, d.get("trial"))
+                                      subj, d.get("trial"), rest_start=d.get("rest_start_s"),
+                                      rest_end=d.get("rest_end_s"),
+                                      phase_source=d.get("phase_source"))
     calibrated = np.isin(subj, np.unique(subj[calib]))
     return calib, scored, calibrated
 

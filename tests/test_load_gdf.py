@@ -111,10 +111,111 @@ def test_phase_table_is_read_from_the_markers():
     print("PASS markertest03: five phases from markers; test01: no markers (fallback)")
 
 
+# --- a synthetic session (code-path check only; no number from it is reported) -------
+
+def _synthetic_session(tmp_dir, rows=None, rest=(5.0, 200.0)):
+    """Markers for a 14-minute session -> phase table, a 25 s / 12.5 s grid from t = 0
+    plus the calibration window at the rest marker, and a ratings file."""
+    import pandas as pd
+    sys.path.insert(0, ROOT)
+    from bp import covariates as cv, markers as mk
+    from bp.labels import phase_of_windows
+    from baseline_bandpower import calibration_split
+    marks = pd.DataFrame([(rest[0], 0x8007), (rest[1], 0x8008), (210.0, 0x8101),
+                          (390.0, 0x8102), (400.0, 0x8103), (520.0, 0x8104),
+                          (530.0, 0x8105), (710.0, 0x8106), (720.0, 0x8107),
+                          (840.0, 0x8108)], columns=["onset_s", "code"])
+    phases = mk.phases_from_markers(marks, 3, 1, cv.SYNTHETIC)
+    t0 = list(np.arange(0, 840 - 25 + 1e-9, 12.5)) + [rest[0]]    # grid + calibration window
+    names = phase_of_windows(phases, t0, 25.0).astype(str)
+    ratings = None
+    if rows is not None:
+        path = os.path.join(tmp_dir, "ratings.csv")
+        pd.DataFrame(rows, columns=["subject", "phase", "rating", "time_asked"]).to_csv(path, index=False)
+        ratings = L.read_ratings(path)
+    yb, y3, lab = L.session_labels(names, 3, ratings)
+    phase_int = np.array([L.PHASE_INT.get(p, 0) for p in names])
+    n = len(t0)
+    calib, usable = calibration_split(phase_int, np.array(t0), 25.0, np.full(n, 3),
+                                      rest_start=np.full(n, rest[0]),
+                                      rest_end=np.full(n, rest[1]),
+                                      phase_source=np.full(n, "markers"))
+    return np.array(t0), names, yb, y3, lab, calib, usable
+
+
+FULL = [(3, "rest", "low", "03:10"), (3, "task_a", "high", "06:25"),
+        (3, "recovery_a", "moderate", "08:40"), (3, "task_b", "moderate", "11:50"),
+        (3, "recovery_b", "low", "14:05")]
+
+
+def test_session_labels_and_calibration(tmp_path):
+    t, names, yb, y3, lab, calib, usable = _synthetic_session(str(tmp_path), FULL)
+    # calibration: exactly the window at the rest marker; every window overlapping
+    # [5, 30) s is excluded from scoring, in both targets
+    assert list(t[calib]) == [5.0]
+    assert set(t[~usable]) == {0.0, 5.0, 12.5, 25.0}
+    # binary from the phase: rest 0, tasks 1, recovery and straddle -1
+    assert set(yb[names == "rest"]) == {0}
+    assert set(yb[np.isin(names, ["task_A", "task_B"])]) == {1}
+    assert set(yb[np.isin(names, ["recovery_A", "recovery_B", "straddle"])]) == {-1}
+    # three-class from the rating, task windows only
+    assert set(y3[names == "task_A"]) == {2} and set(y3[names == "task_B"]) == {1}
+    assert set(y3[~np.isin(names, ["task_A", "task_B"])]) == {-1}
+    assert lab[names == "recovery_A"].all() and not lab[names == "straddle"].any()
+    scored_binary = usable & (yb >= 0)
+    scored_three = usable & (y3 >= 0)
+    assert not (scored_binary & calib).any() and not (scored_three & calib).any()
+    print(f"PASS synthetic session: calibration window at 5.0 s; {int(scored_binary.sum())} "
+          f"binary and {int(scored_three.sum())} three-class scored windows")
+
+
+def test_missing_ratings_file_or_row(tmp_path):
+    _, names, yb, y3, lab, _, _ = _synthetic_session(str(tmp_path), None)
+    assert set(yb[names == "rest"]) == {0} and set(yb[names == "task_B"]) == {1}
+    assert (y3 == -1).all() and not lab.any()
+    _, names, yb, y3, lab, _, _ = _synthetic_session(
+        str(tmp_path), [r for r in FULL if r[1] != "task_b"])
+    assert (y3[names == "task_B"] == -1).all() and not lab[names == "task_B"].any()
+    assert (y3[names == "task_A"] == 2).all() and set(yb[names == "task_B"]) == {1}
+    print("PASS no ratings file: binary only; missing task_b row: task_B unlabelled")
+
+
+def test_short_rest_is_refused_by_calibration(tmp_path):
+    try:
+        _synthetic_session(str(tmp_path), FULL, rest=(5.0, 20.0))
+    except ValueError as e:
+        assert "shorter than the 25 s" in str(e)
+    else:
+        raise AssertionError("a 15 s rest phase was accepted for calibration")
+    print("PASS rest shorter than 25 s: calibration refuses")
+
+
+def test_ratings_file_is_validated(tmp_path):
+    import pandas as pd
+    for rows, msg in ([FULL + [(3, "task_a", "low", "06:30")], "more than one"],
+                      [[(3, "task", "low", "01:00")], "unknown phase"],
+                      [[(3, "rest", "medium", "01:00")], "unknown rating"]):
+        path = os.path.join(str(tmp_path), "r.csv")
+        pd.DataFrame(rows, columns=["subject", "phase", "rating", "time_asked"]).to_csv(path, index=False)
+        try:
+            L.read_ratings(path)
+        except ValueError as e:
+            assert msg in str(e)
+        else:
+            raise AssertionError(msg)
+    print("PASS ratings file: duplicates, unknown phases and ratings refused")
+
+
 if __name__ == "__main__":
     test_pilot_is_refused_with_measured_fraction()
     test_pass_path_on_clean_real_stretch()
     test_load_recording_end_to_end_on_a_passing_file()
     test_subject_comes_from_the_file_name_or_an_override()
     test_phase_table_is_read_from_the_markers()
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        test_session_labels_and_calibration(d)
+        test_missing_ratings_file_or_row(d)
+        test_short_rest_is_refused_by_calibration(d)
+        test_ratings_file_is_validated(d)
     print("ALL PASS")

@@ -132,7 +132,23 @@ Ask exactly:
    - Recovery: t … g, then rate.
 9. **Press p.**
 10. **Press Stop with the toolbar button.** Never close the windows instead.
-11. **Run the recording through the gate the same day** (section 7).
+11. **Write the five ratings into `data/raw/own/ratings.csv`,** one row each, copied from
+    the rating sheet:
+    ```
+    subject,phase,rating,time_asked
+    7,rest,low,03:10
+    7,task_a,high,06:25
+    7,recovery_a,moderate,08:40
+    7,task_b,moderate,11:50
+    7,recovery_b,low,14:05
+    ```
+    - `subject` is the session number without the S (S07 → 7).
+    - `phase` is exactly `rest`, `task_a`, `recovery_a`, `task_b` or `recovery_b`.
+    - `rating` is `low`, `moderate` or `high`.
+    - `time_asked` is the mm:ss written on the sheet.
+    - Add rows; never edit another session's. If a rating wasn't asked, leave its row
+      out: those windows are left unlabelled, which is not an error.
+12. **Run the recording through the gate the same day** (section 7).
 
 **Key rules**
 - **Each phase key is pressed once, in order.** A wrong or repeated phase key can't be
@@ -222,11 +238,7 @@ acquisition server's own markers.
 
 ## 10. Not covered by this protocol
 
-1. **Calibration window vs rest start.** The calibration stretch is the first 25 s of
-   rest. The analysis code (`baseline_bandpower.calibration_split`) measures it from the
-   start of the recording (t = 0), but in a session rest begins at its marker (q),
-   after Play and the o marker. Reconciling the two is open; until then, own-session
-   windows are not run through calibration normalisation.
-2. **Ratings are not yet joined to the windows.** The loader tags phases but writes
-   `y_binary = y_three = -1`. The five ratings (`bp/bp_ratings_template.csv` format)
-   still need joining through `bp/labels.py`.
+Nothing is currently open. Calibration is anchored at the rest marker, and ratings are
+read from `data/raw/own/ratings.csv` (both since 16 October).
+- **The rest phase must last at least 25 s,** the calibration stretch. At 3 minutes it
+  does; a session whose rest is shorter is refused at calibration.

@@ -37,5 +37,6 @@ def windows_from_npz(path: str) -> pd.DataFrame:
             f"{path}: {int(dup.sum())} windows share subject/session/start time; the npz "
             "holds more than one recording per subject without a session array")
     w.attrs["source"] = path
-    w.attrs["labelled"] = bool(d["labelled"]) if "labelled" in d.files else True
+    # labelled is per window in session npz files (src/load_gdf.py), a scalar in older ones
+    w.attrs["labelled"] = bool(np.all(d["labelled"])) if "labelled" in d.files else True
     return set_provenance(w, REAL)

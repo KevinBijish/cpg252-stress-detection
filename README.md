@@ -1935,6 +1935,31 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
     gate, so it yields no windows.
   - test01 is still refused.
 
+**Calibration anchor and ratings file (2026-10-16).**
+- **Calibration: the same rule, correctly anchored.** The calibration stretch is the
+  first 25 s of the first rest recording.
+  - **EEGMAT and SAM 40:** rest begins at t = 0, so nothing changes. Their band-power
+    predictions were regenerated and are byte-identical, as are Nirabi's.
+  - **Session files:** rest begins at its marker (0x8007). `load_gdf.py` cuts one extra
+    calibration window exactly at the marker, snapped to the nearest sample, through the
+    same hold and filter path. The scoring grid is untouched, and markertest02's output
+    is bit-identical.
+  - **Exclusion:** `calibration_split` excludes every window overlapping
+    [marker, marker + 25 s) from scoring.
+  - **Refusals:** a session whose rest is shorter than 25 s, or has no rest markers, is
+    refused at calibration. markertest02 (0.9 s rest) still loads, with a warning.
+- **Ratings:** `data/raw/own/ratings.csv` (subject, phase, rating, time_asked; five rows
+  per subject). It starts header-only, since there are no participant sessions yet, and
+  is hashed into `manifest.csv` when read.
+  - **Binary target from the phase:** rest 0, tasks 1, recovery unscored. It works
+    without the file.
+  - **Three-class target from the rating, task windows only:** low 0, moderate 1, high
+    2. Rest and recovery ratings are stored, not targets.
+  - **A missing row** leaves that phase's windows y_three = -1 and `labelled = False`.
+- **Tests:** a synthetic session (code path only), built from markers and a ratings
+  file, checks all of the above. That includes calibration windows excluded from both
+  targets.
+
 > **File naming.** `data/raw/own/test01.gdf` was overwritten with a new recording on
 > 2026-09-27. The first recording (v1 below) no longer exists on disk, and its findings
 > can no longer be reproduced; its SHA-256 survives only in git history. **New

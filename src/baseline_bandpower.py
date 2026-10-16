@@ -61,10 +61,17 @@ def band_features(X, fs):
 CALIB_S = 25              # first 25 s of the first rest recording -> the window at t = 0
 
 
-def calibration_split(phase, t_start, win_s, subj, trial=None, calib_s=CALIB_S):
+def calibration_split(phase, t_start, win_s, subj, trial=None, calib_s=CALIB_S,
+                      rest_start=None, rest_end=None, phase_source=None):
     """calib: windows lying wholly inside the first calib_s of each subject's FIRST rest
     recording (lowest trial number among their rest windows, when a trial array exists).
-    usable: every window that does not overlap that calibration stretch."""
+    usable: every window that does not overlap that calibration stretch.
+
+    The stretch starts where the rest recording starts. For EEGMAT and SAM 40 that is
+    t = 0. For our session files (phase_source == "markers", from src/load_gdf.py) rest
+    starts at its marker: the same rule, anchored at rest_start (the snapped marker time
+    stored per window). Raises if such a session has no rest phase or a rest phase
+    shorter than calib_s."""
     first = phase == 1
     if trial is not None:
         first_trial = {s: trial[(subj == s) & (phase == 1)].min()
@@ -72,6 +79,21 @@ def calibration_split(phase, t_start, win_s, subj, trial=None, calib_s=CALIB_S):
         first = first & (trial == np.array([first_trial.get(s, -1) for s in subj]))
     calib = first & (t_start + win_s <= calib_s + 1e-9)
     usable = ~(first & (t_start < calib_s))
+    if phase_source is None:
+        return calib, usable
+    session = np.asarray(phase_source) == "markers"
+    for s in np.unique(subj[session]):
+        m = session & (subj == s)
+        r0, r1 = float(np.asarray(rest_start)[m][0]), float(np.asarray(rest_end)[m][0])
+        if not np.isfinite(r0):
+            raise ValueError(f"subject {s}: session has no rest phase markers, so it has "
+                             "no calibration stretch")
+        if r1 - r0 < calib_s:
+            raise ValueError(f"subject {s}: rest phase lasts {r1 - r0:.1f} s, shorter than "
+                             f"the {calib_s:g} s calibration stretch")
+        t = t_start[m]
+        calib[m] = (phase[m] == 1) & (t >= r0 - 1e-9) & (t + win_s <= r0 + calib_s + 1e-9)
+        usable[m] = ~((t < r0 + calib_s) & (t + win_s > r0))
     return calib, usable
 
 

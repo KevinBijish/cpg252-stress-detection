@@ -35,6 +35,13 @@ permitted use is code-path verification behind the provenance gate (rule 3).
      never picked by label, and its windows must be excluded from evaluation.
      Normalising with the same windows that are then scored is circular and is not
      permitted.
+   - **Anchoring (2026-10-16): the same rule, correctly anchored, not a new rule.** The
+     stretch starts where the rest recording starts. EEGMAT and SAM 40 rest recordings
+     begin at t = 0, so the original implementation was right for them. A session file's
+     rest begins at its rest marker (0x8007), so the stretch is [marker, marker + 25 s).
+     `load_gdf.py` cuts one calibration window exactly there, and `calibration_split`
+     uses the stored `rest_start_s`. A session whose rest is shorter than 25 s, or has
+     no rest markers, is refused by `calibration_split`. Marker-less files keep t = 0.
 3. **No synthetic or augmented data in reported results.** If a figure uses
    synthetic data for illustration, its caption must say so.
    - **Exception (amended 2026-10-08): code-path verification only.** Synthetic data may
@@ -135,9 +142,17 @@ second format.
     whose binary contribution is zero by construction.
   - **Labels: five circled ratings per session** (low / moderate / high), one after each
     phase (rest, task_A, recovery_A, task_B, recovery_B), each with its time asked
-    (`bp/labels.py`, `bp/bp_ratings_template.csv`). y_binary: rest 0, task A/B 1;
-    y_three: the phase's rating. **Recovery windows are excluded from scoring**; their
-    ratings are still recorded. Windows straddling a phase boundary are not scored. NeuroSky GDF via
+    (`bp/labels.py`, `bp/bp_ratings_template.csv`), entered after each session into
+    **`data/raw/own/ratings.csv`** (subject, phase, rating, time_asked; phase is rest,
+    task_a, recovery_a, task_b, recovery_b). `time_asked` is provenance only, never
+    used for alignment.
+  - **y_binary comes from the PHASE** (rest 0, task A/B 1) and needs no ratings file.
+  - **y_three comes from the RATING, on task windows only** (low 0, moderate 1,
+    high 2). Rest and recovery ratings are stored but are not targets, as with SAM 40's
+    tertiles.
+  - **A subject with no row for a phase** gets y_three = -1 and `labelled = False` for
+    that phase's windows; this is not an error. **Recovery windows are excluded from
+    scoring.** Windows straddling a phase boundary are not scored. NeuroSky GDF via
   `mne.io.read_raw_gdf`. The header sample count cannot reveal dropouts (the software
   pads gaps by repeating values); check the held-sample fraction with
   `src/inspect_gdf.py`. Never reuse a recording filename: `test01.gdf` was overwritten
@@ -326,8 +341,11 @@ commands for every dataset, including the Nirabi subject list, are in the README
     arrays: `phase_name`, and `scored` (rest, task_A or task_B only). `phase` is 1 rest,
     2 task, 0 otherwise; straddling windows are unscored.
   - **`--phase` is only a fallback** for marker-less files (the pilots).
-  - **Not wired yet:** ratings (y is still -1), and calibration. `calibration_split`
-    measures 25 s from t = 0, whereas a session's rest starts at its marker.
+  - **Labels and calibration are wired:** binary from the phase, three-class from
+    `ratings.csv`, and the calibration window at the rest marker (rule 2, anchoring).
+    Extra arrays: `labelled` (per window), `phase_source` ("markers" or "argument"),
+    `rest_start_s`, `rest_end_s`. The scoring grid is unchanged; the calibration window
+    is one extra, off-grid window.
   Rail saturation (`inspect_gdf.rail_profile`, samples at -2048/2047) is in the quality
   report but is **not gated on**; no clipping threshold has been fixed. Match rails with
   `rail_mask` (1e-6 tolerance), never `==`/`>=`: +2047 reads back as 2046.9999999999998.

@@ -1,6 +1,8 @@
 # BP branch — CPG 252
 
     bp/covariates.py   reading validation (incl. RPT retakes), baselines, deltas, window alignment
+    bp/vitals.py       13-minute session: vitals.csv, d_hr at window level (model B),
+                       blood-pressure reactivity table (reading level, never a feature)
     bp/labels.py       per-phase ratings -> y_binary / y_three; recovery recorded, not scored
     bp/markers.py      phase table from OpenViBE stimulation markers (marker scheme)
     bp/windows.py      window table from a frozen-interface npz (win_end_s = t_start + WIN_S)
@@ -79,3 +81,11 @@ Status LATE is usable and flagged (`late`); `reading_status_counts` reports it.
 Status RPT: the row's `checkpoint` names the reading it retakes. It replaces a failed
 original; after a good original it is a conflict and is not used; without a matching
 checkpoint it is unresolved and not used. `reading_status_counts` reports every case.
+
+**13-minute session (current protocol):** `vitals.read_vitals()` reads
+`data/raw/own/vitals.csv`, and `vitals.build_window_hr(windows, vitals, session_start_s)`
+adds `d_hr` (heart rate minus the mean at B1 and B2) through the unchanged
+`build_window_covariates` mapping. `vitals.bp_reactivity()` gives the per-subject
+blood-pressure table (B1, B2, B3, BP4, BP5; B3 outside the baseline), reported through
+`vitals.reactivity_report()`, which refuses synthetic input. Model B in `fusion` takes
+`["d_hr"]` as its feature list; SpO₂ is never a feature.

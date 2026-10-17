@@ -24,6 +24,19 @@ covered by this protocol".
     tension reaches the forehead sensor.
 - **Baseline:** the mean of **B1 and B2**, for both blood pressure and heart rate. **B3
   never enters the baseline;** it is an independent rest observation.
+- **Heart rate is the window-level vitals feature; blood pressure is not.**
+  - **d_hr** is the change in heart rate from the B1/B2 baseline, in bpm. Rest windows
+    draw on B3, H1 and H2; task windows on H3–H6.
+  - **Blood pressure** is reported separately, as a per-subject reactivity table:
+    baseline (mean of B1 and B2), independent rest (B3), post-task-A (BP4) and
+    post-task-B (BP5), with deltas in mmHg. It is never joined to windows and never
+    enters a model.
+  - **Why blood pressure is not at window level:** every cuff inflation is placed outside the task phases to protect the EEG,
+    so no blood-pressure reading is ever contemporaneous with a task window.
+    - **Extending the staleness limit was considered and rejected:** a task window would
+      then carry a pre-session reading, which encodes the subject, not the task.
+    - **Moving an inflation into a task was rejected:** it costs roughly half that
+      phase's EEG windows.
 - **SpO₂** is recorded and **never used as a model feature.** Mental arithmetic does not
   cause oxygen desaturation, so any correlation with task condition would be movement
   artifact.
@@ -203,7 +216,21 @@ Ask exactly:
 **After the recording (about a minute, then the same day)**
 
 11. **Remove the cuff, the oximeter and the headset.**
-12. **Write the five ratings into `data/raw/own/ratings.csv`,** one row each, copied from
+12. **Write the cuff and oximeter readings into `data/raw/own/vitals.csv`,** one row per
+    reading (B1, B2, B3, H1–H6, BP4, BP5), copied from the session sheet:
+    ```
+    subject,reading,clock,cuff_start,shown,systolic,diastolic,hr,spo2,status
+    7,B1,-3:00,-3:00,-2:35,118,76,72,98,OK
+    7,H1,1:15,,,,,74,98,OK
+    7,BP4,6:30,6:30,6:55,126,80,88,97,OK
+    ```
+    - `clock` is the elapsed time from **o**, negative before the recording. For B rows
+      use the actual clock time written on the sheet; for H rows, the planned time (the
+      sheet has no actual-time box for them).
+    - `cuff_start` and `shown` (mm:ss), and `systolic` and `diastolic`, are for cuff rows
+      only; leave them blank on H rows.
+    - `status` is `OK`, `LATE`, `ERR` or `MOVE`.
+13. **Write the five ratings into `data/raw/own/ratings.csv`,** one row each, copied from
     the session sheet:
     ```
     subject,phase,rating,time_asked
@@ -219,7 +246,7 @@ Ask exactly:
     - `time_asked` is the mm:ss written on the sheet.
     - Add rows; never edit another session's. If a rating wasn't asked, leave its row
       out: those windows are left unlabelled, which is not an error.
-13. **Run the recording through the gate the same day** (section 7).
+14. **Run the recording through the gate the same day** (section 7).
 
 **Key rules**
 - **Each phase key is pressed once, in order.** A wrong or repeated phase key can't be
@@ -309,16 +336,14 @@ acquisition server's own markers.
 
 ## 10. Not covered by this protocol
 
-1. **Analysis code for the 13-minute schedule.** The `bp/` package still implements the
-   retained seven-inflation schedule. That covers its checkpoint names (FAM, BL1, BL2,
-   A1, A2, B1, B2), its BL1/BL2 baseline, and cuff-only pulse. It does not yet read B1–B3,
-   BP4, BP5, the H readings or SpO₂, or take heart rate from the oximeter.
-2. **No cuff reading falls inside a task phase.** Under the BP mapping rule (the most
-   recent reading at most 180 s old), on this timeline:
-   - **Task A windows carry no BP observation.**
-   - **The first five Task B windows carry BP4, a recovery reading.**
-   - **Rest windows carry B3** (7 of 12).
-
-   So a blood-pressure task-versus-rest contrast would compare a pre-recording reading
-   with a recovery reading, not with a task reading. Heart rate is not affected: H3–H6
-   are read inside the tasks, and H1–H2 inside rest.
+1. **The first readings of each task phase come from the previous phase.** Under the
+   unchanged mapping rule (the most recent reading already displayed, at most 180 s
+   old), each task's first in-phase reading arrives about a minute in:
+   - **Task A:** 3 of its 13 windows carry H2, a rest reading.
+   - **Task B:** 3 of its 13 windows carry the heart rate read with BP4, a recovery
+     reading.
+   - **Rest:** windows carry B3 (2), H1 (5) and H2 (5).
+2. **The own-data analysis is not yet run end to end.** The pieces are built and tested
+   on synthetic sessions: the loader with phases from markers, labels, calibration at
+   the rest marker, and `d_hr` with fusion (`bp/vitals.py`). No script yet joins them
+   for real sessions.

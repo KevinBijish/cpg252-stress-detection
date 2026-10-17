@@ -159,12 +159,32 @@ second format.
     baseline.** This is what makes rest-versus-task estimable for the heart-rate branch.
     The old seven-inflation schedule could not test it: its only rest readings were the
     two that defined the baseline, so their deltas were near zero by arithmetic.
-  - **Open:** the `bp/` code still implements the seven-inflation schedule (FAM, BL1,
-    BL2, A1, A2, B1, B2, and cuff pulse only), and does not yet read this schedule.
-    Under the existing window-to-reading rule, no cuff reading falls inside a task
-    phase. Task A windows carry no BP; the first Task B windows carry BP4, a recovery
-    reading. A blood-pressure task-versus-rest contrast is therefore not a task
-    measurement; heart rate (H3–H6 inside the tasks) is.
+  - **Heart rate is the window-level vitals feature; blood pressure is not (2026-10-17).**
+    - **Window feature:** `d_hr`, heart rate minus the mean heart rate at B1 and B2, in
+      bpm. Rest windows draw on B3, H1 and H2; task windows on H3–H6. Model B carries
+      `d_hr` only, instead of the three cuff covariates.
+    - **Unchanged:** the mapping rule (the most recent reading already displayed when
+      the window ends) and the 180 s staleness limit. As a consequence, the first 3
+      windows of each task phase carry the previous phase's reading (H2, or the heart
+      rate read with BP4).
+    - **Why blood pressure is not at window level:** every cuff inflation is placed outside the task phases to protect the EEG,
+      so no blood-pressure reading is ever contemporaneous with a task window.
+      - **Extending the staleness limit was considered and rejected:** a task window would
+        then carry a pre-session reading, which encodes the subject, not the task.
+      - **Moving an inflation into a task was rejected:** it costs roughly half that
+        phase's EEG windows.
+    - **Blood pressure is reported separately,** as a per-subject reading-level
+      reactivity table (`vitals.bp_reactivity`; reporting path
+      `vitals.reactivity_report`, which calls `assert_real`). It covers baseline (mean
+      of B1 and B2), independent rest (B3), post-task-A (BP4) and post-task-B (BP5), with
+      deltas in absolute mmHg. It is not joined to windows and enters no model.
+    - **Data file:** `data/raw/own/vitals.csv` (subject, reading, clock, cuff_start,
+      shown, systolic, diastolic, hr, spo2, status), read by `bp/vitals.py`. Clock times
+      are on the session sheet's clock (0 at the `o` marker), placed on the GDF timeline
+      with `markers.session_start`.
+    - **Leakage:** fusion's controls are unchanged. Every scored window is observed, so
+      observability carries no information (C scores 0.500 on `bp_missing` alone in the
+      synthetic check).
   - **Labels: five circled ratings per session** (low / moderate / high), one after each
     phase (rest, task_A, recovery_A, task_B, recovery_B), each with its time asked
     (`bp/labels.py`, `bp/bp_ratings_template.csv`), entered after each session into
@@ -184,10 +204,11 @@ second format.
   once and its first version is lost.
 
 ## Blood pressure branch (frozen 2026-10-07, amended 2026-10-08 and 2026-10-09; supersedes all earlier versions)
-**Written for, and implemented in `bp/` for, the retained 31-minute seven-inflation
-protocol (BP_PROTOCOL.md).** The 13-minute session's schedule, placement rule, baseline
-rule (mean of B1 and B2; B3 independent) and SpO₂ exclusion are under "Our own
-collection" above. `bp/` has not yet been adapted to them.
+**The rules below were written for the retained 31-minute seven-inflation protocol
+(BP_PROTOCOL.md).** Under the 13-minute session, the fusion, gating, provenance and
+leakage rules below still apply, but model B carries `d_hr` (heart rate, `bp/vitals.py`)
+instead of the cuff covariates, and blood pressure is a reading-level reactivity table
+only. See "Our own collection" above. The 31-minute code path is kept as written.
 BP is NOT a learned branch. It is participant-normalised covariates fused at the
 decision level, implemented in `bp/` (see `bp/README.md`). Do not change any item below
 after BP data has been seen. The 2026-10-08 amendment was made before any BP data

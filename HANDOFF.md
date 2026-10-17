@@ -1,6 +1,6 @@
 # CPG 252: project handoff
 
-*Current position as of 13 October 2026. Repository: `C:\Users\kevin\cpg252`. The
+*Current position as of 17 October 2026. Repository: `C:\Users\kevin\cpg252`. The
 full record of every result is `README.md`; the rules every change must follow are in
 `CLAUDE.md`.*
 
@@ -9,24 +9,28 @@ full record of every result is `README.md`; the rules every change must follow a
 ## 1. What the project is
 
 A final-year engineering capstone, titled **multimodal physiological stress
-detection**. The goal is to predict a person's stress level from two body signals:
+detection**. The goal is to predict a person's stress level from body signals recorded
+in a 13-minute session:
 
 1. **EEG (electroencephalography):** electrical brain activity measured at the scalp.
    Here it comes from **one electrode** at the **Fp1** position (left forehead, above the
    eyebrow).
-2. **Blood pressure:** measured with an ordinary inflatable arm cuff, which gives a
-   reading only when it is inflated, about **seven times per session**. Each reading
-   also gives a pulse rate.
+2. **Heart rate,** from a finger pulse oximeter, read eight times during the recording.
+3. **Blood pressure,** from an ordinary inflatable arm cuff, which gives a reading only
+   when it is inflated: five times per session, never during a task.
 
 **The hardware is fixed, and it shapes every design choice:**
 - **NeuroSky MindWave Mobile EEG headset:** a single dry electrode at Fp1, a reference
   clip on the earlobe, and 512 samples per second nominal. It streams over Bluetooth to
   the **OpenViBE 3.7** acquisition software on a laptop, which writes **GDF** files (a
   standard EEG file format).
-- **A standard cuff blood-pressure monitor.** Its readings are copied by hand onto a
-  paper recording sheet and typed into a CSV file later. It has no connection to the EEG
-  software.
-- **No pulse oximeter.** Blood oxygen and continuous heart rate are out of scope.
+- **A standard cuff blood-pressure monitor:** 25 s per reading, measured on the device.
+  Readings are copied by hand onto the session sheet and typed into a CSV file later. It
+  has no connection to the EEG software.
+- **A pulse oximeter** on a finger: 9–11 s to a stable reading. It gives heart rate and
+  SpO₂ (blood oxygen saturation). **SpO₂ is recorded but never used as a model
+  feature:** mental arithmetic does not cause oxygen desaturation, so any link to the
+  task would be movement artifact.
 
 Two targets are evaluated:
 - **Binary task versus rest:** is the person resting, or doing a stressful task?
@@ -218,50 +222,71 @@ All are in `CLAUDE.md` and apply to every change.
 
 ---
 
-## 5. Blood-pressure branch
+## 5. The session and the vitals branch
 
-### Design (frozen before any data)
+### The 13-minute session (PROTOCOL.md, forms/session_sheet.html)
 
-Blood pressure is **not a learned model input.** About seven readings per session
-cannot train one. It is used as follows:
+Door to door about 20 minutes: about 6 minutes before the recording, 13:15 of
+recording, and about a minute after. Clock times count from the moment the operator
+presses the session-start key.
 
-**Recording schedule, seven inflations:**
-- **FAM (discarded):** a familiarisation reading that gets the person used to the cuff.
-- **BL1 and BL2 (rest):** the two baseline readings.
-- **A1:** about 90 s into stressor A.
-- **A2:** about 60 s after A ends.
-- **B1 and B2:** the same for stressor B.
+| Phase | Clock | Task |
+|---|---|---|
+| Rest | 0:15–3:15 | sit still, eyes open |
+| Task A | 3:15–6:15 | paced serial subtraction, spoken, with corrections |
+| Recovery | 6:15–8:15 | rest |
+| Task B | 8:15–11:15 | Stroop colour-word: name the ink colour aloud |
+| Recovery | 11:15–13:15 | rest |
 
-**Session phases** are rest, task A, recovery after A, task B and recovery after B.
-- The participant circles one rating (low, moderate or high) per phase, with A and B
-  rated separately.
-- **Labels:** binary is rest = 0, task A or B = 1. Three-class is the rating of the
-  window's phase.
-- Recovery windows are recorded but never scored.
-- Phase start and end times come from **OpenViBE stimulation markers**, fired from the
-  keyboard during recording:
-  - session anchors 0x8001 / 0x8002;
-  - rest 0x8007 / 0x8008;
-  - task A 0x8101 / 0x8102, recovery A 0x8103 / 0x8104;
-  - task B 0x8105 / 0x8106, recovery B 0x8107 / 0x8108;
-  - cuff inflation 0x8110 / 0x8111.
+- **Ratings:** after each phase the participant rates their stress as low, moderate or
+  high, giving five per session.
+  - **Labels:** binary is rest = 0, task A or B = 1. Three-class is the rating, on task
+    windows only.
+  - Recovery windows are recorded but never scored.
+- **Phase timing:** phase start and end times come from **OpenViBE stimulation
+  markers**, fired from the keyboard.
+- **Cuff readings:** B1, B2 and B3 at −3:00, −2:00 and −1:00, after two minutes of seated
+  rest and before the recording; BP4 at 6:30 and BP5 at 11:30, inside the recovery
+  phases.
+- **Oximeter readings:** H1–H6 at 1:15, 2:15, 4:15, 5:45, 9:15 and 10:45, plus
+  alongside BP4 and BP5.
+- **Placement rule:** every cuff inflation sits before the recording or inside a
+  recovery phase, so no scored EEG window is ever lost to one. (Inflation causes muscle
+  activity that contaminates Fp1; windows within 10 s of an inflation are dropped.)
+  Oximeter readings need no exclusion.
 
-**Features:** change from the person's own baseline (the mean of BL1 and BL2), in
-absolute units, for:
-- **mean arterial pressure:** (systolic + 2 × diastolic) ÷ 3;
-- **pulse pressure:** systolic − diastolic;
-- **pulse rate.**
+### Heart rate is the window-level vitals feature
 
-Clock-derived quantities, such as reading age and whether a reading is missing, are
-excluded because they follow the schedule and would leak the label.
+- **d_hr:** the change in heart rate from the person's own baseline, in beats per minute.
+- **The baseline is the mean heart rate at B1 and B2.** B3 is an independent rest
+  observation and never enters the baseline.
+  - That is what makes rest versus task testable for heart rate.
+  - An earlier 31-minute schedule (kept in BP_PROTOCOL.md) could not test it: its only
+    rest readings were the two that defined the baseline, so their deltas were near zero
+    by arithmetic.
+- **Which reading a window gets:** the most recent reading already displayed when the
+  window ends, if it is at most 180 s old.
+  - **Rest windows** draw on B3, H1 and H2; **task windows** mostly on H3–H6.
+  - **The first three windows of each task** still carry the previous phase's reading
+    (H2 before Task A, the recovery reading taken with BP4 before Task B), because the
+    first in-task reading comes about a minute in. The rule was kept unchanged.
 
-**Which reading a window gets:** the most recent reading already displayed when the
-window ends, if it is at most 180 s old. EEG windows within 10 s of any cuff inflation
-are dropped, because inflation causes muscle activity that contaminates Fp1.
+### Blood pressure is reported per reading, not per window
 
-**Three models, on identical LOSO folds:**
+- **Why:** every inflation is outside the task phases to protect the EEG, so no
+  blood-pressure reading is ever contemporaneous with a task window.
+  - **Extending the 180 s staleness limit was rejected:** a task window would then carry
+    a pre-session reading, which encodes the person, not the task.
+  - **Moving an inflation into a task was rejected:** it costs roughly half that phase's
+    EEG windows.
+- **What is reported instead:** a reactivity table per person, covering baseline (mean
+  of B1 and B2), independent rest (B3), post-task-A (BP4) and post-task-B (BP5), with
+  changes in mmHg. It is never joined to windows and never enters a model.
+
+### Models (identical LOSO folds)
+
 - **A:** EEG only (band power).
-- **B:** blood pressure only. B is a component of C, not a reported model.
+- **B:** heart rate (d_hr). B is a component of C, not a reported model.
 - **C:** A and B combined as p_C ∝ p_A^α × p_B^(1−α), where p is each model's class
   probabilities.
   - **α is the weight on EEG:** α = 1 means EEG only.
@@ -269,70 +294,41 @@ are dropped, because inflation causes muscle activity that contaminates Fp1.
     per-subject balanced accuracy. Ties go toward EEG only.
   - **Model A is retrained for every fold used to choose α,** so the choice never
     involves the held-out person.
-
-**The reported contribution is C − A** (how much blood pressure adds to EEG), on all
-scored windows, with subject-level intervals only.
-
-### The protocol limitation
-
-**The schedule provides no rest reading that is independent of the baseline.**
-- The only readings taken during rest are BL1 and BL2, which *are* the baseline.
-  Relative to their own mean they are near zero by construction (half their difference),
-  so they carry no information.
-- **So rest windows have no usable BP observation,** and B sees only task windows.
-- **On binary task versus rest, B has a single class,** cannot be fitted, and C reduces
-  to A. **C − A is 0 by construction, so whether blood pressure improves task-versus-rest
-  detection cannot be tested with this protocol.**
-- **On three-class self-reported stress, B is usable,** because task windows carry
-  different ratings. But it rests on about 2 distinct readings per person (A1 and B1),
-  shared across many overlapping windows, and that replication is stated with every
-  result.
-- **Considered and rejected:** adding an eighth inflation, a rest reading outside the
-  baseline pair. It was rejected to keep the protocol frozen before data collection.
-
-The pre-registered expectation was that BP improves binary and not three-class. Its
-binary half is reported as untestable.
+- **The reported contribution is C − A** (how much heart rate adds to EEG), with
+  subject-level intervals only.
+- **Leakage checks:**
+  - Clock-derived quantities, such as reading age and whether a reading exists, are
+    never model features.
+  - A control confirms that whether a window has a reading cannot by itself predict the
+    condition.
+- **Synthetic data:** used only to test that code runs. It is tagged, and the reporting
+  functions refuse it.
 
 ---
 
-## 6. Hardware situation: collection is paused
+## 6. Hardware situation
 
-**Collection is paused because the headset's recordings currently fail the quality
-check.**
-- Every own recording passes through a **held-sample gate** (`src/load_gdf.py`): a file
-  with more than 6% held samples is refused outright. The threshold was fixed from the
-  clean stretches of the pilot data.
-- **Both pilot recordings fail:**
+- **The quality gate.** Every own recording passes through a **held-sample gate**
+  (`src/load_gdf.py`): a file with more than 6% held samples is refused outright. The
+  threshold was fixed from the clean stretches of the pilot data.
+- **No participant has been recorded yet.** Four own recordings exist, and only one
+  passes:
 
-| File | Length | Held samples | Notes |
+| File | Length | Held samples | Gate |
 |---|---:|---:|---|
-| `test01.gdf` | 135.9 s | **41.4%** | 3.4% in the first 60 s, then up to 93% held. The effective rate falls to ~300 of 512 samples/s. |
-| `test02.gdf` | 62.3 s | **34.3%** | 19% held from the start; 4.5% of samples sit at the ±2048 limit (clipping). |
+| `test01.gdf` | 135.9 s | 41.4% | refused |
+| `test02.gdf` | 62.3 s | 34.3% | refused |
+| `markertest02.gdf` | 28.3 s | **3.7%** | **passed** |
+| `markertest03.gdf` | 63.7 s | 9.4% | refused |
 
-**What is known about the cause:**
-- **The data arrive in raw device units.** Values are whole numbers between −2048 and
-  2047 even though the file header says microvolts.
-- **The files carry OpenViBE drift-correction markers.** These are 0x8310
-  "RemovedSamples" and 0x8311 / 0x8312 "AddedSamplesBegin / End", written when the
-  acquisition software inserts or removes samples to keep time.
-  - The software was set to drift correction **"Forced"** and NaN replacement **"last
-    correct value"**. Either could produce repeated values.
-  - The documentation does not say what fills the added samples, so the cause is **not
-    established**.
-
-**Next diagnostic:** three 120-second recordings, changing only the acquisition settings.
-- **cfg01:** current settings.
-- **cfg02:** drift correction disabled.
-- **cfg03:** drift correction disabled, and NaN replacement changed.
-
-These have not been recorded yet.
-
-**Hazard:** the OpenViBE recording scenario still writes to the fixed path
-`data/raw/own/test01.gdf`. **Change it before recording anything**, or the pilot file
-will be overwritten.
-
-No participant data exists. The 30-participant collection resumes once a recording
-passes the gate.
+- **Expect to record roughly one session in two again.**
+- **The cause of the held samples is not established.** The files show OpenViBE
+  drift-correction markers in the pilots, but not in the marker tests. The data arrive
+  as raw device counts (−2048 to 2047), although the header says microvolts.
+- **Keyboard markers work.**
+  - In `markertest03` all 12 session and phase markers arrived in order.
+  - OpenViBE writes each one twice, milliseconds apart; the analysis treats the same
+    marker within 250 ms as one event.
 
 ---
 
@@ -341,7 +337,9 @@ passes the gate.
 | Path | Contents |
 |---|---|
 | `src/` | Dataset loaders (EEGMAT, SAM 40, Nirabi, Mendeley, own GDF with the held-sample gate); `preprocess.py` (filter and window size); band power; REVE feature extraction; EEGNet; `evaluation.py` (the single shared evaluation path); quality tools for GDF files |
-| `bp/` | The blood-pressure branch: sheet transcription with clock-drift correction, covariates, phase labels from markers, fusion, and synthetic data for code testing only |
+| `bp/` | The vitals branch: `vitals.py` (heart rate at window level, blood-pressure reactivity table), phase labels from markers, fusion with its leakage controls, and synthetic data for code testing only. Also the retained 31-minute blood-pressure code |
+| `PROTOCOL.md`, `forms/` | The session protocol, operator checklist and printable session sheet. `BP_PROTOCOL.md` is the retained 31-minute schedule |
+| `data/raw/own/ratings.csv`, `vitals.csv` | Where each session's five ratings and its cuff and oximeter readings are typed in (empty until collection starts) |
 | `app/` | An offline demonstration app over the pipeline (below) |
 | `tests/` | `test_load_gdf.py` (the gate refuses the pilot), `test_app.py` (the app shows only pipeline numbers); `bp/test_bp.py` for the BP branch |
 | `reports/` | Committed outputs: result tables, per-window predictions, GDF quality reports |
@@ -367,7 +365,8 @@ Then open `http://127.0.0.1:8252`.
 - **Five screens:** Signal, Preprocessing, Features, Results, BP.
 - **The app computes nothing itself.** It shows the pipeline's own numbers and the
   committed results, with the source file and version under every screen.
-- **The BP screen runs on synthetic data** and says so in a large banner.
+- **The BP screen runs on synthetic data** and says so in a large banner. It still
+  shows the retained 31-minute blood-pressure path.
 - `app/DEMO.md` is a step-by-step recording guide.
 
 ### Running the pipeline
@@ -386,20 +385,17 @@ The project's Python environment is `.venv`.
 
 ## 8. What remains
 
-1. **Find the dropout cause.** Record cfg01–03, gate them, and compare held fractions
-   and drift markers. First change the scenario's output path (section 6).
-2. **Prepare the recording scenario for collection:** phase and cuff-inflation markers
-   (section 5), the session-anchor markers, and a unique file name per recording.
-3. **Connect own data end to end.**
-   - `load_gdf.py` writes windows without labels, without a session number, and without
-     the cuff-inflation exclusion.
-   - The pieces exist in `bp/` (marker-based phase table, rating labels, cuff-overlap
-     check) but are not yet wired into the loader.
+1. **Get sessions through the gate reliably.** Three of four recordings so far failed
+   the 6% held-sample gate, and the cause is unknown.
+2. **Collect the 30 participants** with PROTOCOL.md and the session sheet. After each
+   session, type the ratings into `ratings.csv` and the readings into `vitals.csv`, and
+   run the gate the same day.
+3. **Run the own-data analysis.** The pieces exist and are tested on synthetic sessions:
+   the loader with phases from markers, the labels, calibration at the rest marker,
+   `d_hr` and fusion. No script yet runs them end to end on real sessions.
 4. **Check the units** (raw device counts vs microvolts) before comparing absolute power
    with EEGMAT. Relative band powers are unaffected.
-5. **Collect the 30 participants,** then run the BP analysis. It is meaningful for
-   three-class only (section 5).
-6. **REVE fine-tuning (LoRA)** is a declared sensitivity check that has not been run.
+5. **REVE fine-tuning (LoRA)** is a declared sensitivity check that has not been run.
    It cannot replace the main comparison.
-7. **The written report** is not in this repository, and its state is not covered here.
+6. **The written report** is not in this repository, and its state is not covered here.
    Every reference in it should be checked to exist.

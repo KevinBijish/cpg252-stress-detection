@@ -12,8 +12,12 @@ Two REPORTED models under identical folds on the full scored window set:
                   ALPHA IS THE WEIGHT ON EEG. alpha = 1 is EEG only (C == A), alpha = 0
                   is BP only. Reported as `alpha_eeg`. Grid 0, 0.1, ..., 1.
 
-B (multinomial logistic regression on the BP covariates) is a COMPONENT of C, not a
-standalone reported model. It is fitted only on windows with a BP observation
+B (multinomial logistic regression on the vitals covariates) is a COMPONENT of C, not a
+standalone reported model. Under the 13-minute protocol B carries d_hr only (heart rate
+from the oximeter, bp/vitals.py), observed on rest and task windows alike, so it is
+identified on binary task-versus-rest; blood pressure never reaches a window there. The
+notes below on rest windows being unobserved describe the retained 31-minute
+seven-inflation schedule (BP_PROTOCOL.md). It is fitted only on windows with a BP observation
 (bp_missing == 0); everywhere else, C gates to A. Rest windows have no BP observation
 (their only readings are the baseline pair, see covariates.build_window_covariates), so
 on binary task-versus-rest B has a single class among observed windows, is
@@ -274,9 +278,9 @@ def replication_note(per_subject: pd.DataFrame) -> str:
     n_obs = int(per_subject["n_bp_observed"].sum())
     n_all = int(per_subject["n_windows"].sum())
     ident = int(per_subject["b_identified"].sum())
-    return (f"The BP branch (a component of model C, not reported alone) acts on {n_obs} of "
-            f"{n_all} scored windows; C equals A on the rest, including every rest window. "
-            f"Those {n_obs} windows carry {int(k.sum())} distinct BP feature vectors across "
+    return (f"The vitals branch B (a component of model C, not reported alone) acts on "
+            f"{n_obs} of {n_all} scored windows; C equals A on the others. "
+            f"Those {n_obs} windows carry {int(k.sum())} distinct feature vectors across "
             f"{len(per_subject)} subjects (median {k.median():g} per subject, range "
             f"{k.min()}-{k.max()}), so they are replicated. The BP branch was identified in "
             f"{ident} of {len(per_subject)} folds. Inference is at subject level only.")

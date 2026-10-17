@@ -136,6 +136,16 @@ def phases_from_markers(markers: pd.DataFrame, subject, session,
         rows, columns=["subject", "session", "phase", "start_s", "end_s"]), provenance)
 
 
+def session_start(markers: pd.DataFrame) -> float:
+    """GDF time of the session-start marker (0x8001, the 'o' key): the zero of the
+    session sheet's clock. Duplicates within DUPLICATE_WINDOW_S are collapsed first."""
+    m = collapse_duplicates(markers[["onset_s", "code"]])
+    o = m.loc[m["code"] == ANCHOR_CODES[0], "onset_s"]
+    if len(o) != 1:
+        raise MarkerError(f"expected one session-start marker (0x8001), found {len(o)}")
+    return float(o.iloc[0])
+
+
 def read_gdf_markers(path: str) -> pd.DataFrame:
     """onset_s, code for every annotation in a GDF (MNE gives codes as decimal strings)."""
     import mne

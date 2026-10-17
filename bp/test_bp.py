@@ -838,3 +838,108 @@ def test_missing_time_marks_the_reading_unusable():
     )
     tr = sh.transcribe_sheet(raw, sh.Anchors(0, 0))
     assert tr.loc[0, "status"] == "ERR"
+
+
+# --- 13-minute session: heart rate at window level, blood pressure reading-level ------
+
+from bp import vitals as vt  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def session13():
+    v = syn.make_synthetic_vitals(6)
+    lw = syn.make_synthetic_session13(v)
+    wc = vt.build_window_hr(lw, v, syn.SESSION13_START_S)
+    return v, lw, wc
+
+
+def test_every_rest_and_task_window_carries_d_hr(session13):
+    _, _, wc = session13
+    sc = wc[wc["scored"]]
+    assert set(sc["phase_name"]) == {"rest", "task_A", "task_B"}
+    assert (sc["bp_missing"] == 0).all() and sc["d_hr"].notna().all()
+    assert not sc["bl_carried"].any()
+
+
+def test_no_window_carries_a_blood_pressure_field(session13):
+    _, lw, wc = session13
+    added = set(wc.columns) - set(lw.columns)
+    assert added == {"d_hr", "reading_age_s", "bp_missing", "bl_carried", "no_baseline"}
+    for bp_field in ("systolic", "diastolic", "map", "pp", "d_map", "d_pp", "d_pulse",
+                     "d_systolic", "d_diastolic", "spo2"):
+        assert bp_field not in wc.columns
+    assert cv.feature_columns(wc) == ["d_hr"]                     # SpO2 never a feature
+
+
+def test_hr_baseline_is_b1_b2_and_b3_is_independent(session13):
+    v, _, _ = session13
+    hr = vt.heart_rate_readings(v, syn.SESSION13_START_S)
+    s1 = hr[hr["subject"] == 1].set_index("checkpoint")
+    base = (s1.loc["B1", "hr"] + s1.loc["B2", "hr"]) / 2
+    assert s1.loc["B3", "d_hr"] == pytest.approx(s1.loc["B3", "hr"] - base)
+    assert s1.loc["H3", "d_hr"] == pytest.approx(s1.loc["H3", "hr"] - base)
+
+
+def test_reactivity_table_five_readings_b3_outside_the_baseline(session13):
+    v, _, _ = session13
+    t = vt.bp_reactivity(v)
+    per = t.groupby("subject")["reading"].apply(list)
+    assert all(p == ["B1", "B2", "B3", "BP4", "BP5"] for p in per)
+    s1 = t[t["subject"] == 1].set_index("reading")
+    base = (s1.loc["B1", "systolic"] + s1.loc["B2", "systolic"]) / 2
+    assert s1.loc["B3", "d_systolic"] == pytest.approx(s1.loc["B3", "systolic"] - base)
+    assert list(t.loc[t["in_baseline"], "reading"].unique()) == ["B1", "B2"]
+    with pytest.raises(cv.ProvenanceError):
+        vt.reactivity_report(t)
+
+
+def test_no_cuff_inflation_touches_a_scored_window(session13):
+    v, lw, _ = session13
+    flag = cv.mark_cuff_overlap(lw, vt.cuff_intervals(v, syn.SESSION13_START_S))
+    assert flag.any() and not flag[lw["scored"]].any()
+
+
+def test_observability_alone_cannot_predict_condition(session13):
+    _, _, wc = session13
+    sc = wc[wc["scored"]].reset_index(drop=True)
+    sc.attrs.update(wc.attrs)
+    assert sc["bp_missing"].nunique() == 1                        # carries no information
+    res = fu.loso_compare(sc, ["bp_missing"], "y_binary", fu.uniform_eeg(2))
+    assert res["bal_acc_C"].mean() == pytest.approx(0.5)
+    assert fu.clock_only_control(sc, "y_binary")["bal_acc_clock_only"].mean() < 0.65
+
+
+def test_model_b_on_d_hr_is_identified_on_binary(session13):
+    _, _, wc = session13
+    sc = wc[wc["scored"]].reset_index(drop=True)
+    sc.attrs.update(wc.attrs)
+    F = syn.make_synthetic_eeg_features(sc, label_col="y_binary")
+    res = fu.loso_compare(sc, cv.feature_columns(sc), "y_binary",
+                          syn.synthetic_eeg_fit_predict(F, sc["y_binary"].to_numpy()))
+    assert res["b_identified"].all()
+    with pytest.raises(cv.ProvenanceError):
+        fu.paired_bootstrap_ci(res)
+
+
+def test_mapping_and_staleness_rules_are_unchanged():
+    d, h = cv.BPConfig(), vt.HR_CONFIG
+    assert d.max_staleness_s == h.max_staleness_s == 180.0
+    assert d.require_display_visible is h.require_display_visible is True
+
+
+def test_vitals_file_is_validated():
+    assert vt.parse_clock("-3:00") == -180 and vt.parse_clock("−2:35") == -155
+    assert vt.parse_clock("6:30") == 390
+    good = syn.make_synthetic_vitals(1)[vt.COLUMNS + ["status"]]
+    for bad, msg in ((good.assign(reading="H9"), "unknown reading"),
+                     (pd.concat([good, good.iloc[[0]]]), "more than one row"),
+                     (good.assign(systolic=np.nan), "cuff rows need")):
+        with pytest.raises(ValueError, match=msg):
+            vt.validate_vitals(cv.set_provenance(bad, cv.SYNTHETIC))
+
+
+def test_session_start_comes_from_the_o_marker():
+    m = _mk([(5.0, 0x8001), (5.01, 0x8001), (20.0, 0x8007)])
+    assert mk.session_start(m) == 5.0
+    with pytest.raises(mk.MarkerError):
+        mk.session_start(_mk([(20.0, 0x8007)]))

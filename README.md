@@ -1968,6 +1968,33 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Heart rate at window level, blood pressure reading-level (2026-10-17).**
+- **Window-level vitals feature:** `d_hr`, the change in heart rate from the mean of B1
+  and B2, in bpm (`bp/vitals.py`). Model B now carries `d_hr` instead of the three cuff
+  covariates. The fusion machinery, provenance gate and leakage controls are unchanged.
+- **Blood pressure is not a window feature.** Every inflation is outside the task phases
+  to protect the EEG, so no blood-pressure reading is contemporaneous with a task window.
+  - **Extending the 180 s staleness limit was rejected:** a task window would then carry
+    a pre-session reading, which encodes the subject, not the task.
+  - **Moving an inflation into a task was rejected:** it costs about half that phase's
+    EEG windows.
+- **Blood pressure result:** a per-subject reactivity table of five readings (B1, B2,
+  B3, BP4, BP5), with deltas in absolute mmHg from the mean of B1 and B2. B3 is
+  independent of the baseline. It is reported on its own, with this limitation: no
+  reading is taken during a task, so BP4 and BP5 measure post-task recovery, not the
+  task itself.
+- **Synthetic check (code path only):**
+  - every scored rest and task window carries `d_hr`, and no window carries a
+    blood-pressure field;
+  - model B is identified in every fold on binary task-versus-rest (it was unidentified
+    under the seven-inflation schedule);
+  - observability alone scores 0.500, and the clock-only control 0.538.
+- **Unchanged mapping rule, and its consequence:** the first 3 of 13 windows in each
+  task phase carry the previous phase's reading (H2 before Task A, the heart rate read
+  with BP4 before Task B).
+- **Data file:** `data/raw/own/vitals.csv` (header only until collection starts).
+  `BP_PROTOCOL.md` and its sheet are left as the 31-minute record.
+
 **Calibration anchor and ratings file (2026-10-16).**
 - **Calibration: the same rule, correctly anchored.** The calibration stretch is the
   first 25 s of the first rest recording.

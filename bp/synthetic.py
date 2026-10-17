@@ -221,3 +221,76 @@ def make_synthetic_ratings(readings: pd.DataFrame, seed: int = 5) -> pd.DataFram
             rows.append({"subject": subj, "session": sess, "phase": ph,
                          "rating": rng.choice(["low", "moderate", "high"], p=p)})
     return set_provenance(pd.DataFrame(rows), SYNTHETIC)
+
+
+# --------------------------------------------------------------------------- #
+# 13-minute session (PROTOCOL.md): vitals and windows. SYNTHETIC, code path only.
+# --------------------------------------------------------------------------- #
+
+SESSION13_START_S = 5.0          # GDF time of the 'o' marker (Play happens a moment before)
+SESSION13_PHASES = (("rest", 15, 195), ("task_A", 195, 375), ("recovery_A", 375, 495),
+                    ("task_B", 495, 675), ("recovery_B", 675, 795))   # s from 'o'
+SESSION13_END_S = 795.0
+CLOCK13 = {"B1": -180, "B2": -120, "B3": -60, "H1": 75, "H2": 135, "H3": 255, "H4": 345,
+           "BP4": 390, "H5": 555, "H6": 645, "BP5": 690}
+
+
+def _mmss(s: float) -> str:
+    sign = "-" if s < 0 else ""
+    s = abs(int(round(s)))
+    return f"{sign}{s // 60}:{s % 60:02d}"
+
+
+def make_synthetic_vitals(n_subjects: int = 8, seed: int = 17) -> pd.DataFrame:
+    """vitals.csv rows for synthetic 13-minute sessions: heart rate rises in the tasks,
+    partly recovers; blood pressure at B1-B3, BP4, BP5. Tagged synthetic."""
+    from .vitals import CUFF_READINGS, validate_vitals
+    rng = np.random.default_rng(seed)
+    task = {"H3", "H4", "H5", "H6"}
+    recovery = {"BP4", "BP5"}
+    rows = []
+    for i in range(n_subjects):
+        hr0, sys0, dia0 = rng.normal(72, 8), rng.normal(115, 8), rng.normal(74, 6)
+        gain = rng.normal(1.0, 0.3)
+        for r, clock in CLOCK13.items():
+            amp = 12.0 if r in task else (5.0 if r in recovery else 0.0)
+            row = {"subject": i + 1, "reading": r, "clock": _mmss(clock),
+                   "cuff_start": "", "shown": "", "systolic": np.nan, "diastolic": np.nan,
+                   "hr": round(float(hr0 + gain * amp + rng.normal(0, 2.0))),
+                   "spo2": int(rng.integers(96, 100)), "status": "OK"}
+            if r in CUFF_READINGS:
+                row.update(cuff_start=_mmss(clock), shown=_mmss(clock + CUFF_DURATION_S),
+                           systolic=round(float(sys0 + gain * amp * 0.8 + rng.normal(0, 3))),
+                           diastolic=round(float(dia0 + gain * amp * 0.4 + rng.normal(0, 2.5))))
+            rows.append(row)
+    return validate_vitals(set_provenance(pd.DataFrame(rows), SYNTHETIC))
+
+
+def make_synthetic_session13(vitals: pd.DataFrame, seed: int = 19) -> pd.DataFrame:
+    """Window grid (25 s / 12.5 s from the recording start) for each subject's 13-minute
+    session, labelled from markers built on the schedule and five synthetic ratings.
+    Returns the labelled window table (all windows; filter on `scored`)."""
+    from .labels import label_windows
+    from .markers import ANCHOR_CODES, PHASE_CODES, phases_from_markers
+    rng = np.random.default_rng(seed)
+    t0 = SESSION13_START_S
+    end = t0 + SESSION13_END_S + 5.0
+    wins, phases, ratings = [], [], []
+    for subj in sorted(vitals["subject"].unique()):
+        m = [(t0, ANCHOR_CODES[0]), (t0 + SESSION13_END_S, ANCHOR_CODES[1])]
+        for ph, a, b in SESSION13_PHASES:
+            m += [(t0 + a, PHASE_CODES[ph][0]), (t0 + b, PHASE_CODES[ph][1])]
+        phases.append(phases_from_markers(pd.DataFrame(m, columns=["onset_s", "code"]),
+                                          subj, 1, SYNTHETIC))
+        for ph, p in (("rest", [0.8, 0.2, 0.0]), ("task_A", [0.15, 0.45, 0.4]),
+                      ("recovery_A", [0.6, 0.35, 0.05]), ("task_B", [0.15, 0.45, 0.4]),
+                      ("recovery_B", [0.6, 0.35, 0.05])):
+            ratings.append({"subject": subj, "session": 1, "phase": ph,
+                            "rating": rng.choice(["low", "moderate", "high"], p=p)})
+        t = 0.0
+        while t + WIN_S <= end:
+            wins.append({"subject": subj, "session": 1, "win_start_s": t, "win_end_s": t + WIN_S})
+            t += STEP_S
+    w = set_provenance(pd.DataFrame(wins), SYNTHETIC)
+    ph = set_provenance(pd.concat(phases, ignore_index=True), SYNTHETIC)
+    return label_windows(w, ph, set_provenance(pd.DataFrame(ratings), SYNTHETIC))

@@ -65,7 +65,8 @@ class ProvenanceError(RuntimeError):
 @dataclass(frozen=True)
 class BPConfig:
     delta_mode: Literal["absolute", "percent"] = "absolute"
-    feature_set: Literal["sbp_dbp", "map_pp"] = "map_pp"
+    # "hr": the 13-minute protocol's window-level vitals feature (d_hr only, bp/vitals.py)
+    feature_set: Literal["sbp_dbp", "map_pp", "hr"] = "map_pp"
     # A reading older than this is treated as absent rather than carried forward.
     max_staleness_s: float = 180.0
     # Guard added either side of a cuff interval before excluding EEG windows.
@@ -85,6 +86,10 @@ class BPConfig:
     # midpoint of inflation.
     require_display_visible: bool = True
     include_pulse: bool = True
+    # The readings that define the baseline. A window whose most recent reading is one
+    # of these carries no observation (bl_carried). 31-minute schedule: BL1/BL2;
+    # 13-minute schedule (bp/vitals.py): B1/B2.
+    baseline_checkpoints: tuple = ("BL1", "BL2")
 
 
 def set_provenance(df: pd.DataFrame, provenance: str) -> pd.DataFrame:
@@ -341,9 +346,11 @@ def build_window_covariates(
         measures = ["map", "pp"]
     elif cfg.feature_set == "sbp_dbp":
         measures = ["systolic", "diastolic"]
+    elif cfg.feature_set == "hr":
+        measures = ["hr"]
     else:
         raise ValueError(cfg.feature_set)
-    if cfg.include_pulse:
+    if cfg.include_pulse and cfg.feature_set != "hr":
         measures = measures + ["pulse"]
 
     cols = [f"d_{m}" for m in measures]
@@ -386,7 +393,7 @@ def build_window_covariates(
         age[has] = ref[has] - r["reading_time_s"].to_numpy(dtype=float)[idx[has]]
         carried = np.full(len(w), "", dtype=object)
         carried[has] = r["checkpoint"].to_numpy()[idx[has]]
-        is_bl = np.isin(carried, BASELINE_CHECKPOINTS)
+        is_bl = np.isin(carried, cfg.baseline_checkpoints)
         out.loc[w.index[has & is_bl], "bl_carried"] = True
         fresh = has & (age <= cfg.max_staleness_s) & ~is_bl
 

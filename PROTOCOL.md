@@ -1,7 +1,7 @@
 # CPG 252: recording protocol
 
 **Settled 16 October 2026; amended 17 October 2026 (blood pressure, heart rate and
-SpO₂ added).** These are the final decisions for every own-data session. Follow them
+SpO₂ added; schedule times revised).** These are the final decisions for every own-data session. Follow them
 as written. Open items outside these decisions are listed at the end, under "Not
 covered by this protocol".
 
@@ -18,15 +18,20 @@ covered by this protocol".
     before.
 - **Placement rule:** every cuff inflation sits either **before the recording** or
   **inside a recovery phase**, so no scored EEG window is ever lost to one.
-  - Checked against this timeline: with the 25 s cuff and the 10 s exclusion margin
-    either side, none of the 38 scored windows overlaps an inflation.
+  - Checked against this timeline, swept across every position of the `o` press relative
+    to the window grid (0–12.5 s):
+    - **No overlaps:** with the 25 s cuff and the 10 s exclusion margin either side, no
+      scored window overlaps any of the five inflations.
+    - **Margins:** the gap between each task's last scored window and the next
+      exclusion zone is 20.0–32.0 s for both tasks.
   - **Oximeter readings need no exclusion:** nothing compresses the arm, and no muscle
     tension reaches the forehead sensor.
 - **Baseline:** the mean of **B1 and B2**, for both blood pressure and heart rate. **B3
   never enters the baseline;** it is an independent rest observation.
 - **Heart rate is the window-level vitals feature; blood pressure is not.**
   - **d_hr** is the change in heart rate from the B1/B2 baseline, in bpm. Rest windows
-    draw on B3, H1 and H2; task windows on H3–H6.
+    draw on B3, P1 and P2; task windows on P3–P6 only (no carry-forward from the
+    previous phase at any offset).
   - **Blood pressure** is reported separately, as a per-subject reactivity table:
     baseline (mean of B1 and B2), independent rest (B3), post-task-A (BP4) and
     post-task-B (BP5), with deltas in mmHg. It is never joined to windows and never
@@ -43,9 +48,30 @@ covered by this protocol".
 - **The previous seven-inflation schedule** (31-minute protocol) is kept, for the record
   only, in [BP_PROTOCOL.md](BP_PROTOCOL.md).
 
-**Door to door: about 20 minutes.**
-- About 6 minutes before the recording: fitting, two minutes of seated rest, then B1,
-  B2 and B3.
+**Why the times are what they are** (revised 17 October 2026)
+- **Baseline cuffs are 90 s apart** (B1 −4:00, B2 −2:30, B3 −1:00; previously 60 s
+  apart). Repeated inflations close together can raise each other through venous
+  congestion.
+- **BP4 and BP5 moved 15 s later,** to 6:45 and 11:45.
+  - With BP4 at 6:30, the last scored Task A window ended at 6:15 and the exclusion zone
+    began at 6:20. That 5 s margin meant a cuff started a few seconds early would clip a
+    real task window.
+  - At 6:45 the margin is 20 s. The same applies to Task B and BP5.
+- **The first in-task oximeter readings moved to 25 s after task start:** P3 at 3:40
+  and P5 at 8:40.
+  - **The problem:** with the first in-task reading a minute in, the first 3 of 13
+    windows in each task carried a reading from the previous phase.
+  - **The fix moves the reading; the mapping rule is unchanged.** The first scored
+    window of a phase can never end sooner than 25 s into that phase, wherever the `o`
+    press falls relative to the window grid. So a reading at +25 s gives zero
+    carry-forward at every offset.
+  - (+30 s gave one carry-forward window per task when `o` fell 0.5–5 s after a grid
+    point.)
+  - P4 and P6 stay at 5:45 and 10:45.
+
+**Door to door: about 21 minutes.**
+- About 7 minutes before the recording: fitting, two minutes of seated rest, then B1 at
+  −4:00, B2 at −2:30 and B3 at −1:00.
 - 13:15 of recording.
 - About a minute after.
 
@@ -55,23 +81,23 @@ recording starts.
 
 | Clock | Key | What | What to write |
 |---|---|---|---|
-| −3:00 | | B1: cuff | actual time, cuff start, number shown, SYS, DIA, HR, SpO₂ |
-| −2:00 | | B2: cuff | same |
+| −4:00 | | B1: cuff | actual time, cuff start, number shown, SYS, DIA, Pulse, SpO₂ |
+| −2:30 | | B2: cuff | same |
 | −1:00 | | B3: cuff | same |
 | 0:00 | o | session start | — |
 | 0:15 | q | rest starts — only when completely still | — |
-| 1:15 | | H1 | HR, SpO₂ |
-| 2:15 | | H2 | HR, SpO₂ |
+| 1:15 | | P1 | Pulse, SpO₂ |
+| 2:15 | | P2 | Pulse, SpO₂ |
 | 3:15 | a → rating → w | rest ends, Task A starts | rating + time |
-| 4:15 | | H3 | HR, SpO₂ |
-| 5:45 | | H4 | HR, SpO₂ |
+| 3:40 | | P3 | Pulse, SpO₂ |
+| 5:45 | | P4 | Pulse, SpO₂ |
 | 6:15 | s → rating → e | Task A ends, recovery starts | rating + time |
-| 6:30 | | BP4: start cuff | cuff start, shown, SYS, DIA, HR, SpO₂ |
+| 6:45 | | BP4: start cuff | cuff start, shown, SYS, DIA, Pulse, SpO₂ |
 | 8:15 | d → rating → r | recovery ends, Task B starts | rating + time |
-| 9:15 | | H5 | HR, SpO₂ |
-| 10:45 | | H6 | HR, SpO₂ |
+| 8:40 | | P5 | Pulse, SpO₂ |
+| 10:45 | | P6 | Pulse, SpO₂ |
 | 11:15 | f → rating → t | Task B ends, recovery starts | rating + time |
-| 11:30 | | BP5: start cuff | cuff start, shown, SYS, DIA, HR, SpO₂ |
+| 11:45 | | BP5: start cuff | cuff start, shown, SYS, DIA, Pulse, SpO₂ |
 | 13:15 | g → rating → p | recovery ends, session ends | rating + time |
 | — | STOP | square button, never close the windows | — |
 
@@ -88,8 +114,16 @@ recording starts.
 **Readings**
 - **Cuff (5):** B1, B2 and B3 before the recording, after two minutes of seated rest;
   BP4 and BP5 inside the two recovery phases.
-- **Oximeter:** worn on a finger for the whole session, and read **eight times** during
-  the recording: H1–H6, plus alongside BP4 and BP5.
+- **Oximeter:** read **eight times** during the recording: P1–P6, plus alongside BP4 and
+  BP5. ("Pulse" on the sheet is the oximeter's heart rate; P1–P6 replace the earlier
+  names H1–H6, which were ambiguous next to an "HR" column.)
+- **Oximeter placement:**
+  - **It stays clipped on for the whole recording.** Both tasks are spoken, so no hand
+    is needed for writing.
+  - **It goes on a finger of the hand on the arm without the cuff,** because inflation
+    cuts circulation below the cuff.
+  - **The 9–11 s settling time is paid once, before t = 0;** after that every reading is
+    a glance at a settled display.
 
 **Session anchors**
 - **o** (0x8001): immediately after pressing Play.
@@ -110,7 +144,8 @@ Phases never overlap. A gap of a few seconds between phases is expected and fine
 - Laptop with OpenViBE Acquisition Server and Designer, using the session scenario
   (section 8).
 - **Blood pressure cuff** (25 s per reading) on the upper arm.
-- **Pulse oximeter** on a finger of the other hand (9–11 s to a stable reading).
+- **Pulse oximeter** on a finger of the hand **without** the cuff (9–11 s to a stable
+  reading, once, before t = 0); clipped on for the whole recording.
 - **A printed Stroop sheet,** required for Task B (section 4).
 - Alcohol wipes for the forehead sensor and the ear clip.
 - A stopwatch or clock showing elapsed time, a pen, and the printed session sheet.
@@ -183,6 +218,17 @@ moderate, or high*:
   phase it records, with the time it was asked.
 - The two recovery ratings are recorded but not scored.
 
+**Why the rest rating is taken.** The rest rating records the participant's own report
+of how the baseline period felt. It is not a model target: the three-class self-report
+label is built from Task A and Task B ratings only (decided 2026-10-16). Its purpose is a
+manipulation check — if a participant reports high stress during rest, the baseline was
+not restful for them, and that must be visible when interpreting their data. Rest
+windows are deliberately excluded from the three-class target. Most participants rate
+rest low and tasks moderate or high, so including them would make the label largely a
+restatement of phase, and a model could then score above chance on self-reported stress
+purely by detecting task versus rest — a signal already present at about 0.75 balanced
+accuracy. That would manufacture an apparent positive result.
+
 ---
 
 ## 6. Operator session checklist (in order)
@@ -194,13 +240,14 @@ moderate, or high*:
 2. **Clean** the forehead sensor and the ear clip with alcohol.
 3. **Fit the headset.** Press the sensor firmly onto clean skin and clear all hair from
    under it.
-4. **Fit the cuff and the oximeter.** The cuff goes on the upper arm; the oximeter goes
-   on a finger of the other hand and stays on for the whole session.
+4. **Fit the cuff and the oximeter.** The cuff goes on the upper arm. The oximeter goes
+   on a finger of the hand **without** the cuff, because inflation cuts circulation below
+   it, and stays clipped on for the whole recording.
 5. **Confirm the Signal display shows a live trace.**
 6. **Read the participant instructions** (section 2).
-7. **Two minutes of seated rest,** then take **B1 at −3:00, B2 at −2:00 and B3 at
-   −1:00.** For each one, write the actual time, cuff start, number shown, SYS, DIA, HR
-   and SpO₂.
+7. **Two minutes of seated rest,** then take **B1 at −4:00, B2 at −2:30 and B3 at
+   −1:00** (90 s apart). For each one, write the actual time, cuff start, number shown,
+   SYS, DIA, Pulse and SpO₂.
 
 **Recording (13:15)**
 
@@ -209,15 +256,15 @@ moderate, or high*:
 9. **Press o (0:00).** From here, follow the session sheet row by row (timeline in
    section 1):
    - **0:15 q:** rest starts, only once the participant is completely still.
-   - **1:15 H1, 2:15 H2:** read HR and SpO₂.
+   - **1:15 P1, 2:15 P2:** read Pulse and SpO₂.
    - **3:15 a, rating, w:** rest ends, rate, Task A starts.
-   - **4:15 H3, 5:45 H4.**
+   - **3:40 P3, 5:45 P4.**
    - **6:15 s, rating, e:** Task A ends, rate, recovery starts.
-   - **6:30 BP4:** start the cuff; write cuff start, shown, SYS, DIA, HR and SpO₂.
+   - **6:45 BP4:** start the cuff; write cuff start, shown, SYS, DIA, Pulse and SpO₂.
    - **8:15 d, rating, r:** recovery ends, rate, Task B starts.
-   - **9:15 H5, 10:45 H6.**
+   - **8:40 P5, 10:45 P6.**
    - **11:15 f, rating, t:** Task B ends, rate, recovery starts.
-   - **11:30 BP5:** start the cuff; write the same six values.
+   - **11:45 BP5:** start the cuff; write the same six values.
    - **13:15 g, rating, p:** recovery ends, rate, session ends.
 10. **Press Stop with the toolbar button.** Never close the windows instead.
 
@@ -225,18 +272,18 @@ moderate, or high*:
 
 11. **Remove the cuff, the oximeter and the headset.**
 12. **Write the cuff and oximeter readings into `data/raw/own/vitals.csv`,** one row per
-    reading (B1, B2, B3, H1–H6, BP4, BP5), copied from the session sheet:
+    reading (B1, B2, B3, P1–P6, BP4, BP5), copied from the session sheet:
     ```
     subject,reading,clock,cuff_start,shown,systolic,diastolic,hr,spo2,status
-    7,B1,-3:00,-3:00,-2:35,118,76,72,98,OK
-    7,H1,1:15,,,,,74,98,OK
-    7,BP4,6:30,6:30,6:55,126,80,88,97,OK
+    7,B1,-4:00,-4:00,-3:35,118,76,72,98,OK
+    7,P1,1:15,,,,,74,98,OK
+    7,BP4,6:45,6:45,7:10,126,80,88,97,OK
     ```
     - `clock` is the elapsed time from **o**, negative before the recording. For B rows
-      use the actual clock time written on the sheet; for H rows, the planned time (the
+      use the actual clock time written on the sheet; for P rows, the planned time (the
       sheet has no actual-time box for them).
     - `cuff_start` and `shown` (mm:ss), and `systolic` and `diastolic`, are for cuff rows
-      only; leave them blank on H rows.
+      only; leave them blank on P rows.
     - `status` is `OK`, `LATE`, `ERR` or `MOVE`.
 13. **Write the five ratings into `data/raw/own/ratings.csv`,** one row each, copied from
     the session sheet:
@@ -344,14 +391,7 @@ acquisition server's own markers.
 
 ## 10. Not covered by this protocol
 
-1. **The first readings of each task phase come from the previous phase.** Under the
-   unchanged mapping rule (the most recent reading already displayed, at most 180 s
-   old), each task's first in-phase reading arrives about a minute in:
-   - **Task A:** 3 of its 13 windows carry H2, a rest reading.
-   - **Task B:** 3 of its 13 windows carry the heart rate read with BP4, a recovery
-     reading.
-   - **Rest:** windows carry B3 (2), H1 (5) and H2 (5).
-2. **The own-data analysis is not yet run end to end.** The pieces are built and tested
+1. **The own-data analysis is not yet run end to end.** The pieces are built and tested
    on synthetic sessions: the loader with phases from markers, labels, calibration at
    the rest marker, and `d_hr` with fusion (`bp/vitals.py`). No script yet joins them
    for real sessions.

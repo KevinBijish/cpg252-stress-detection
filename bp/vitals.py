@@ -5,24 +5,24 @@ File: data/raw/own/vitals.csv, one row per reading, copied from the session shee
 (forms/session_sheet.html):
 
     subject,reading,clock,cuff_start,shown,systolic,diastolic,hr,spo2,status
-    7,B1,-3:00,-3:00,-2:35,118,76,72,98,OK
-    7,H1,1:15,,,,,74,98,OK
-    7,BP4,6:30,6:30,6:55,126,80,88,97,OK
+    7,B1,-4:00,-4:00,-3:35,118,76,72,98,OK
+    7,P1,1:15,,,,,74,98,OK
+    7,BP4,6:45,6:45,7:10,126,80,88,97,OK
 
-  reading     B1 B2 B3 (cuff, before the recording), H1..H6 (oximeter only),
+  reading     B1 B2 B3 (cuff, before the recording), P1..P6 (oximeter only),
               BP4 BP5 (cuff, inside recovery)
   clock       elapsed mm:ss from the 'o' key (session start, marker 0x8001); negative
               before the recording (B rows: the actual clock time written on the sheet)
   cuff_start, shown   mm:ss on the same clock, cuff rows only (blank for H rows)
   systolic, diastolic mmHg, cuff rows only
-  hr          bpm from the oximeter (every row)
+  hr          bpm from the oximeter (every row; the sheet's "Pulse" column)
   spo2        %, recorded and NEVER a model feature (mental arithmetic does not cause
               desaturation; a correlation with condition would be movement artifact)
   status      OK / LATE usable; ERR / MOVE / blank-hr not usable
 
 Heart rate (window level, model B): d_hr = hr - mean(hr at B1, B2), in bpm. B3 is an
 independent rest observation and never enters the baseline. A heart-rate reading's time
-is when it was read: `shown` on cuff rows, `clock` on H rows. Windows are mapped to
+is when it was read: `shown` on cuff rows, `clock` on P rows. Windows are mapped to
 readings by bp.covariates.build_window_covariates, unchanged: the most recent reading
 already displayed when the window ends, at most max_staleness_s (180 s) old.
 
@@ -47,7 +47,7 @@ from .geometry import ROOT
 
 VITALS_PATH = os.path.join(ROOT, "data", "raw", "own", "vitals.csv")
 CUFF_READINGS = ("B1", "B2", "B3", "BP4", "BP5")
-OXIMETER_READINGS = ("H1", "H2", "H3", "H4", "H5", "H6")
+OXIMETER_READINGS = ("P1", "P2", "P3", "P4", "P5", "P6")
 READINGS = CUFF_READINGS + OXIMETER_READINGS
 BASELINE_READINGS = ("B1", "B2")
 ROLE = {"B1": "baseline", "B2": "baseline", "B3": "independent rest",
@@ -145,9 +145,9 @@ def cuff_intervals(v: pd.DataFrame, session_start_s: float) -> pd.DataFrame:
 
 def build_window_hr(windows: pd.DataFrame, v: pd.DataFrame,
                     session_start_s: float) -> pd.DataFrame:
-    """Windows with d_hr (the only vitals feature), reading_age_s and bp_missing, via the
-    unchanged mapping rule (bp.covariates.build_window_covariates). The column name
-    bp_missing is historical: here it means 'no fresh heart-rate reading'."""
+    """Windows with d_hr (the only vitals feature), reading_age_s and hr_missing, via the
+    unchanged mapping rule (bp.covariates.build_window_covariates). hr_missing = 1 means
+    no fresh heart-rate reading (renamed from bp_missing, 2026-10-17)."""
     hr = heart_rate_readings(v, session_start_s)
     out = build_window_covariates(windows, hr, HR_CONFIG)
     if get_provenance(v) != REAL or get_provenance(windows) != REAL:

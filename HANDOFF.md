@@ -27,7 +27,8 @@ in a 13-minute session:
 - **A standard cuff blood-pressure monitor:** 25 s per reading, measured on the device.
   Readings are copied by hand onto the session sheet and typed into a CSV file later. It
   has no connection to the EEG software.
-- **A pulse oximeter** on a finger: 9–11 s to a stable reading. It gives heart rate and
+- **A pulse oximeter** on a finger of the hand without the cuff, clipped on for the
+  whole recording: 9–11 s to a stable reading, paid once before the recording starts. It gives heart rate and
   SpO₂ (blood oxygen saturation). **SpO₂ is recorded but never used as a model
   feature:** mental arithmetic does not cause oxygen desaturation, so any link to the
   task would be movement artifact.
@@ -226,7 +227,7 @@ All are in `CLAUDE.md` and apply to every change.
 
 ### The 13-minute session (PROTOCOL.md, forms/session_sheet.html)
 
-Door to door about 20 minutes: about 6 minutes before the recording, 13:15 of
+Door to door about 21 minutes: about 7 minutes before the recording, 13:15 of
 recording, and about a minute after. Clock times count from the moment the operator
 presses the session-start key.
 
@@ -245,10 +246,12 @@ presses the session-start key.
   - Recovery windows are recorded but never scored.
 - **Phase timing:** phase start and end times come from **OpenViBE stimulation
   markers**, fired from the keyboard.
-- **Cuff readings:** B1, B2 and B3 at −3:00, −2:00 and −1:00, after two minutes of seated
-  rest and before the recording; BP4 at 6:30 and BP5 at 11:30, inside the recovery
+- **Cuff readings:** B1, B2 and B3 at −4:00, −2:30 and −1:00 (90 s apart, so repeated
+  inflations don't raise each other), after two minutes of seated rest and before the
+  recording; BP4 at 6:45 and BP5 at 11:45, inside the recovery
   phases.
-- **Oximeter readings:** H1–H6 at 1:15, 2:15, 4:15, 5:45, 9:15 and 10:45, plus
+- **Oximeter readings:** P1–P6 ("Pulse" on the sheet) at 1:15, 2:15, 3:40, 5:45, 8:40 and
+  10:45, plus
   alongside BP4 and BP5.
 - **Placement rule:** every cuff inflation sits before the recording or inside a
   recovery phase, so no scored EEG window is ever lost to one. (Inflation causes muscle
@@ -266,10 +269,11 @@ presses the session-start key.
     by arithmetic.
 - **Which reading a window gets:** the most recent reading already displayed when the
   window ends, if it is at most 180 s old.
-  - **Rest windows** draw on B3, H1 and H2; **task windows** mostly on H3–H6.
-  - **The first three windows of each task** still carry the previous phase's reading
-    (H2 before Task A, the recovery reading taken with BP4 before Task B), because the
-    first in-task reading comes about a minute in. The rule was kept unchanged.
+  - **Rest windows** draw on B3, P1 and P2; **task windows** on P3–P6 only.
+  - **The first in-task reading is 25 s after each task starts** (3:40 and 8:40). The
+    first scored window of a task never ends sooner than that, so no task window carries
+    the previous phase's reading, wherever the session-start key falls relative to the
+    window grid.
 
 ### Blood pressure is reported per reading, not per window
 

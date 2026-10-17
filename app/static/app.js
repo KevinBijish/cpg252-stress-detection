@@ -269,7 +269,7 @@ async function loadBP(e) {
     const g = c.getContext("2d"); g.scale(devicePixelRatio, devicePixelRatio);
     const end = j.windows[j.windows.length - 1].win_end_s, w = c.clientWidth;
     j.windows.forEach((r, k) => {
-      g.fillStyle = r.bp_missing === 0 ? css("--scored") : (r.bl_carried ? css("--calib") : css("--excluded"));
+      g.fillStyle = r.hr_missing === 0 ? css("--scored") : (r.bl_carried ? css("--calib") : css("--excluded"));
       g.fillRect((r.win_start_s / end) * w, (k % 2) * 16, Math.max(2, ((r.win_end_s - r.win_start_s) / end) * w - 1), 13);
     });
   });

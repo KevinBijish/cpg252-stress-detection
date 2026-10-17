@@ -108,8 +108,8 @@ def test_clock_columns_are_not_model_features(session):
     wc = session[4]
     feats = cv.feature_columns(wc)
     assert "reading_age_s" not in feats
-    assert "bp_missing" not in feats
-    for c in ("reading_age_s", "bp_missing"):
+    assert "hr_missing" not in feats
+    for c in ("reading_age_s", "hr_missing"):
         assert c in wc.columns
 
 
@@ -118,7 +118,7 @@ def test_no_window_uses_a_reading_that_had_not_finished(session):
     reading whose inflation was still running when the window ended."""
     _, _, d, _, wc = session
     usable = d[d["usable"]]
-    obs = wc[wc["bp_missing"] == 0]
+    obs = wc[wc["hr_missing"] == 0]
     for (subj, sess), g in obs.groupby(["subject", "session"]):
         r = usable[(usable["subject"] == subj) & (usable["session"] == sess)]
         assert (g["win_end_s"] >= r["display_s"].min()).all()
@@ -127,7 +127,7 @@ def test_no_window_uses_a_reading_that_had_not_finished(session):
 def test_observed_only_drops_missing_rows(session):
     wc = session[4]
     obs = cv.observed_only(wc)
-    assert (obs["bp_missing"] == 0).all()
+    assert (obs["hr_missing"] == 0).all()
     assert cv.feature_columns(obs) == cv.feature_columns(wc)
 
 
@@ -136,7 +136,7 @@ def test_baseline_carrying_windows_have_no_bp_observation(session):
     near zero by construction. No observed window carries a baseline reading."""
     _, _, d, _, wc = session
     assert wc["bl_carried"].any()
-    assert (wc.loc[wc["bl_carried"], "bp_missing"] == 1).all()
+    assert (wc.loc[wc["bl_carried"], "hr_missing"] == 1).all()
     usable = d[d["usable"]]
     for subj, g in cv.observed_only(wc).groupby("subject"):
         first_task = usable[(usable["subject"] == subj)
@@ -170,7 +170,7 @@ def test_binary_task_vs_rest_leaves_b_unidentified_and_c_equals_a(session):
 
 
 def test_clock_only_control_flags_the_binary_schedule_leak(session):
-    """Diagnostic: on binary task-versus-rest the schedule alone (bp_missing) separates
+    """Diagnostic: on binary task-versus-rest the schedule alone (hr_missing) separates
     the classes. This is why B never acts on unobserved windows."""
     wc = _binary_table(session)
     ctrl = fu.clock_only_control(wc, "y_binary")
@@ -245,7 +245,7 @@ def test_absolute_deltas_of_all_four_measures_are_rank_two(session):
 def test_emitted_feature_set_is_full_rank(session):
     _, _, _, _, wc = session
     cols = [c for c in cv.feature_columns(wc) if c.startswith("d_")]
-    M = wc.loc[wc["bp_missing"] == 0, cols].to_numpy()
+    M = wc.loc[wc["hr_missing"] == 0, cols].to_numpy()
     assert np.linalg.matrix_rank(M, tol=1e-8) == len(cols)
 
 
@@ -254,14 +254,14 @@ def test_emitted_feature_set_is_full_rank(session):
 def test_no_covariate_sees_the_future(session):
     _, _, d, _, wc = session
     usable = d[d["usable"]]
-    for subj, w in wc[wc["bp_missing"] == 0].groupby("subject"):
+    for subj, w in wc[wc["hr_missing"] == 0].groupby("subject"):
         first_reading = usable[usable["subject"] == subj]["reading_time_s"].min()
         assert (w["win_end_s"] >= first_reading).all()
 
 
 def test_reading_age_is_consistent(session):
     _, _, _, _, wc = session
-    obs = wc[wc["bp_missing"] == 0]
+    obs = wc[wc["hr_missing"] == 0]
     assert (obs["reading_age_s"] >= 0).all()
     assert (obs["reading_age_s"] <= cv.BPConfig().max_staleness_s).all()
 
@@ -273,12 +273,12 @@ def test_stale_readings_become_missing():
     w = syn.make_synthetic_windows(r)
     tight = cv.build_window_covariates(w, d, cv.BPConfig(max_staleness_s=45.0))
     loose = cv.build_window_covariates(w, d, cv.BPConfig(max_staleness_s=600.0))
-    assert tight["bp_missing"].sum() > loose["bp_missing"].sum()
+    assert tight["hr_missing"].sum() > loose["hr_missing"].sum()
 
 
 def test_missing_rows_are_zero_filled_and_flagged(session):
     _, _, _, _, wc = session
-    miss = wc[wc["bp_missing"] == 1]
+    miss = wc[wc["hr_missing"] == 1]
     for c in [c for c in cv.feature_columns(wc) if c.startswith("d_")]:
         assert (miss[c] == 0).all()
     assert wc[[c for c in cv.feature_columns(wc)]].notna().all().all()
@@ -437,7 +437,7 @@ def _no_baseline_session():
 def test_no_baseline_session_is_not_zero_filled_as_observed():
     _, d, wc = _no_baseline_session()
     s1 = wc[wc["subject"] == "S01"]
-    assert (s1["bp_missing"] == 1).all() and s1["no_baseline"].all()
+    assert (s1["hr_missing"] == 1).all() and s1["no_baseline"].all()
     assert not cv.observed_only(wc)["subject"].eq("S01").any()
     assert d.loc[d["subject"] == "S01", "d_map"].isna().all()
 
@@ -857,14 +857,14 @@ def test_every_rest_and_task_window_carries_d_hr(session13):
     _, _, wc = session13
     sc = wc[wc["scored"]]
     assert set(sc["phase_name"]) == {"rest", "task_A", "task_B"}
-    assert (sc["bp_missing"] == 0).all() and sc["d_hr"].notna().all()
+    assert (sc["hr_missing"] == 0).all() and sc["d_hr"].notna().all()
     assert not sc["bl_carried"].any()
 
 
 def test_no_window_carries_a_blood_pressure_field(session13):
     _, lw, wc = session13
     added = set(wc.columns) - set(lw.columns)
-    assert added == {"d_hr", "reading_age_s", "bp_missing", "bl_carried", "no_baseline"}
+    assert added == {"d_hr", "reading_age_s", "hr_missing", "bl_carried", "no_baseline"}
     for bp_field in ("systolic", "diastolic", "map", "pp", "d_map", "d_pp", "d_pulse",
                      "d_systolic", "d_diastolic", "spo2"):
         assert bp_field not in wc.columns
@@ -877,7 +877,7 @@ def test_hr_baseline_is_b1_b2_and_b3_is_independent(session13):
     s1 = hr[hr["subject"] == 1].set_index("checkpoint")
     base = (s1.loc["B1", "hr"] + s1.loc["B2", "hr"]) / 2
     assert s1.loc["B3", "d_hr"] == pytest.approx(s1.loc["B3", "hr"] - base)
-    assert s1.loc["H3", "d_hr"] == pytest.approx(s1.loc["H3", "hr"] - base)
+    assert s1.loc["P3", "d_hr"] == pytest.approx(s1.loc["P3", "hr"] - base)
 
 
 def test_reactivity_table_five_readings_b3_outside_the_baseline(session13):
@@ -903,8 +903,8 @@ def test_observability_alone_cannot_predict_condition(session13):
     _, _, wc = session13
     sc = wc[wc["scored"]].reset_index(drop=True)
     sc.attrs.update(wc.attrs)
-    assert sc["bp_missing"].nunique() == 1                        # carries no information
-    res = fu.loso_compare(sc, ["bp_missing"], "y_binary", fu.uniform_eeg(2))
+    assert sc["hr_missing"].nunique() == 1                        # carries no information
+    res = fu.loso_compare(sc, ["hr_missing"], "y_binary", fu.uniform_eeg(2))
     assert res["bal_acc_C"].mean() == pytest.approx(0.5)
     assert fu.clock_only_control(sc, "y_binary")["bal_acc_clock_only"].mean() < 0.65
 

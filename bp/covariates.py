@@ -80,7 +80,7 @@ class BPConfig:
     # for experimental phase. They are computed and kept in the frame for the
     # clock-only leakage control, and they are NOT model inputs.
     emit_reading_age: bool = False
-    emit_bp_missing: bool = False
+    emit_hr_missing: bool = False
     # A reading is visible to a window only once the cuff has finished and the
     # number has appeared, even though its physiological timestamp is the
     # midpoint of inflation.
@@ -358,18 +358,18 @@ def build_window_covariates(
     for c in cols:
         out[c] = np.nan
     out["reading_age_s"] = np.nan
-    out["bp_missing"] = 1.0
+    out["hr_missing"] = 1.0
     # A window whose most recent reading is BL1 or BL2 has NO BP observation: its deltas
     # are taken against the mean of BL1 and BL2, so they are near zero by construction
     # (half the within-baseline spread, which varies by subject). Flagged here, left
-    # bp_missing = 1, dropped by observed_only(); model A keeps it and C gates to A.
+    # hr_missing = 1, dropped by observed_only(); model A keeps it and C gates to A.
     out["bl_carried"] = False
     no_bl = no_baseline_sessions(readings_with_deltas)
     out["no_baseline"] = pd.MultiIndex.from_frame(out[["subject", "session"]]).isin(
         pd.MultiIndex.from_frame(no_bl)) if len(no_bl) else False
 
     # Readings of a session without a baseline have NaN deltas: they are not usable
-    # covariates, so those windows stay bp_missing = 1 and observed_only() drops them.
+    # covariates, so those windows stay hr_missing = 1 and observed_only() drops them.
     usable = readings_with_deltas[readings_with_deltas["usable"]
                                   & readings_with_deltas["has_baseline"]]
 
@@ -402,10 +402,10 @@ def build_window_covariates(
             for c in cols:
                 out.loc[w.index[fresh], c] = src[c].to_numpy()
             out.loc[w.index[fresh], "reading_age_s"] = age[fresh]
-            out.loc[w.index[fresh], "bp_missing"] = 0.0
+            out.loc[w.index[fresh], "hr_missing"] = 0.0
 
     # Explicit missing encoding: zero-fill the deltas (0 == "no change from
-    # baseline observed") and let bp_missing carry the fact. Scaling happens
+    # baseline observed") and let hr_missing carry the fact. Scaling happens
     # later, inside the training fold, over observed rows only.
     for c in cols:
         out[c] = out[c].fillna(0.0)
@@ -414,9 +414,9 @@ def build_window_covariates(
     out.attrs["bp_feature_columns"] = (
         cols
         + (["reading_age_s"] if cfg.emit_reading_age else [])
-        + (["bp_missing"] if cfg.emit_bp_missing else [])
+        + (["hr_missing"] if cfg.emit_hr_missing else [])
     )
-    out.attrs["clock_columns"] = ["reading_age_s", "bp_missing"]
+    out.attrs["clock_columns"] = ["reading_age_s", "hr_missing"]
     return out
 
 
@@ -430,19 +430,19 @@ def observed_only(window_covariates: pd.DataFrame) -> pd.DataFrame:
 
     Model B is defined on these rows only. Keeping the missing rows with
     zero-filled deltas leaves the measurement schedule visible to the model
-    through the zero pattern, which is the same leak `bp_missing` was.
+    through the zero pattern, which is the same leak `hr_missing` was.
     """
-    out = window_covariates[window_covariates["bp_missing"] == 0].copy()
+    out = window_covariates[window_covariates["hr_missing"] == 0].copy()
     out.attrs.update(window_covariates.attrs)
     return out
 
 
 def coverage_table(window_covariates: pd.DataFrame, label_col: str = "label") -> pd.DataFrame:
     """Readings-per-class check. Empty cells mean model B is unidentified there."""
-    obs = window_covariates[window_covariates["bp_missing"] == 0]
+    obs = window_covariates[window_covariates["hr_missing"] == 0]
     return (
         obs.pivot_table(
-            index="subject", columns=label_col, values="bp_missing", aggfunc="size"
+            index="subject", columns=label_col, values="hr_missing", aggfunc="size"
         )
         .fillna(0)
         .astype(int)

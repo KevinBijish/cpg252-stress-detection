@@ -539,7 +539,7 @@ def bp():
             "deltas": _frame(deltas, ["checkpoint", "usable", "has_baseline", "d_map", "d_pp",
                                       "d_pulse"]),
             "no_baseline_sessions": _frame(no_bl, ["subject", "session"]),
-            "windows": _frame(wc, ["win_start_s", "win_end_s", "phase", "bp_missing",
+            "windows": _frame(wc, ["win_start_s", "win_end_s", "phase", "hr_missing",
                                    "bl_carried", "reading_age_s", "d_map", "d_pp", "d_pulse"]),
             "window_provenance": CV.get_provenance(wc),
             "n_windows": len(wc), "n_observed": len(observed),

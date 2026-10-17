@@ -18,7 +18,7 @@ from the oximeter, bp/vitals.py), observed on rest and task windows alike, so it
 identified on binary task-versus-rest; blood pressure never reaches a window there. The
 notes below on rest windows being unobserved describe the retained 31-minute
 seven-inflation schedule (BP_PROTOCOL.md). It is fitted only on windows with a BP observation
-(bp_missing == 0); everywhere else, C gates to A. Rest windows have no BP observation
+(hr_missing == 0); everywhere else, C gates to A. Rest windows have no BP observation
 (their only readings are the baseline pair, see covariates.build_window_covariates), so
 on binary task-versus-rest B has a single class among observed windows, is
 unidentified, and C == A: C - A is 0 by construction (CLAUDE.md, protocol limitation).
@@ -84,18 +84,18 @@ def bp_model(C: float = 1.0) -> Pipeline:
 
 
 def log_pool(p_eeg: np.ndarray, p_bp: np.ndarray, alpha: float,
-             bp_missing: np.ndarray | None = None, eps: float = 1e-9) -> np.ndarray:
+             hr_missing: np.ndarray | None = None, eps: float = 1e-9) -> np.ndarray:
     """p proportional to p_eeg**alpha * p_bp**(1-alpha), row-normalised.
 
-    alpha is the weight on EEG. Where bp_missing is set the BP branch is gated
+    alpha is the weight on EEG. Where hr_missing is set the BP branch is gated
     out entirely, so model C degrades to model A rather than to a confident
     guess built on a zero-filled covariate vector.
     """
     if not 0.0 <= alpha <= 1.0:
         raise ValueError("alpha must lie in [0, 1]")
     a = np.full(len(p_eeg), float(alpha))
-    if bp_missing is not None:
-        a = np.where(np.asarray(bp_missing, dtype=bool), 1.0, a)
+    if hr_missing is not None:
+        a = np.where(np.asarray(hr_missing, dtype=bool), 1.0, a)
     a = a[:, None]
     out = np.exp(a * np.log(p_eeg + eps) + (1 - a) * np.log(p_bp + eps))
     return out / out.sum(axis=1, keepdims=True)
@@ -103,18 +103,18 @@ def log_pool(p_eeg: np.ndarray, p_bp: np.ndarray, alpha: float,
 
 def select_alpha(p_eeg_tr: np.ndarray, p_bp_tr: np.ndarray, y_tr: np.ndarray,
                  groups_tr: np.ndarray, grid: tuple = ALPHA_GRID,
-                 bp_missing: np.ndarray | None = None) -> float:
+                 hr_missing: np.ndarray | None = None) -> float:
     """Pick the EEG weight using TRAINING subjects' inner out-of-fold posteriors only.
 
     Scored as the mean of per-subject balanced accuracies so that subjects with
     more windows do not dominate the choice. Ties go to the larger alpha, i.e.
     to the EEG-only end, so a weight is only moved off 1.0 by evidence. Rows in
-    bp_missing are gated to EEG, exactly as at test time.
+    hr_missing are gated to EEG, exactly as at test time.
     """
     classes = np.unique(y_tr)
     best_a, best_s = 1.0, -np.inf
     for a in grid:
-        pooled = log_pool(p_eeg_tr, p_bp_tr, float(a), bp_missing=bp_missing)
+        pooled = log_pool(p_eeg_tr, p_bp_tr, float(a), hr_missing=hr_missing)
         pred = classes[pooled.argmax(1)]
         per_subj = [
             balanced_accuracy_score(y_tr[groups_tr == g], pred[groups_tr == g])
@@ -201,7 +201,7 @@ def loso_compare(
 ):
     """
     windows: the FULL scored window table (A and C are scored on every row), with
-    `bp_missing` marking rows that have no BP observation.
+    `hr_missing` marking rows that have no BP observation.
 
     eeg_fit_predict(train_idx, test_idx) -> (proba, classes): fits model A on the rows
     train_idx of `windows` (integer positions) and predicts test_idx. It is called for
@@ -218,7 +218,7 @@ def loso_compare(
     X = windows[feature_cols].to_numpy(dtype=float)
     classes = np.unique(y)
     eeg = _checked_eeg(eeg_fit_predict, groups, classes)
-    observed = (~windows["bp_missing"].to_numpy(dtype=bool) if "bp_missing" in windows.columns
+    observed = (~windows["hr_missing"].to_numpy(dtype=bool) if "hr_missing" in windows.columns
                 else np.ones(len(windows), dtype=bool))
 
     rows, oof = [], []
@@ -241,8 +241,8 @@ def loso_compare(
             sel = g_tr == h
             pb_inner[sel], gate_inner[sel], _ = _bp_branch(
                 X, y, observed, tr[~sel], tr[sel], classes, C)
-        alpha = select_alpha(pa_inner, pb_inner, y[tr], groups[tr], grid, bp_missing=gate_inner)
-        pc_te = log_pool(pa_te, pb_te, alpha, bp_missing=gate_te)
+        alpha = select_alpha(pa_inner, pb_inner, y[tr], groups[tr], grid, hr_missing=gate_inner)
+        pc_te = log_pool(pa_te, pb_te, alpha, hr_missing=gate_te)
 
         pred = {"A": classes[pa_te.argmax(1)], "C": classes[pc_te.argmax(1)]}
         obs_te = te[observed[te]]
@@ -407,14 +407,14 @@ def clock_only_control(
 ) -> pd.DataFrame:
     """
     Leakage diagnostic (not a model of record). LOSO logistic regression on
-    [reading_age_s, bp_missing] ALONE, over every scored window: the two quantities set
+    [reading_age_s, hr_missing] ALONE, over every scored window: the two quantities set
     by the measurement schedule rather than by physiology. Well above chance means the
     schedule carries the label; on binary task-versus-rest it does by design (rest
     windows are the unobserved ones), which is why B never acts on unobserved windows.
     """
     y = windows[label_col].to_numpy()
     groups = windows[group_col].to_numpy()
-    X = windows[["reading_age_s", "bp_missing"]].to_numpy(dtype=float)
+    X = windows[["reading_age_s", "hr_missing"]].to_numpy(dtype=float)
     classes = np.unique(y)
     rows = []
     for g in np.unique(groups):

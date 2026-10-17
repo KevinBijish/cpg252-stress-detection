@@ -140,16 +140,31 @@ second format.
 - Our own collection: 30 participants. **The 13-minute session collects EEG, blood
   pressure, heart rate and SpO₂** (PROTOCOL.md, amended 2026-10-17). It has five phases:
   rest 0:15–3:15, task A (paced serial subtraction) 3:15–6:15, recovery 6:15–8:15,
-  task B (Stroop) 8:15–11:15, recovery 11:15–13:15. Door to door about 20 minutes.
+  task B (Stroop) 8:15–11:15, recovery 11:15–13:15. Door to door about 21 minutes.
   - **This supersedes the 2026-10-16 EEG-only entry.** Why it changed: a pulse oximeter
     is now available, and the cuff was measured at 25 s per reading rather than the
     38 s assumed before. (The EEG-only decision rested on an in-task inflation costing
     about half a task phase's windows, an estimate computed at 38 s.)
-  - **Schedule:** cuff readings **B1 −3:00, B2 −2:00, B3 −1:00** (after two minutes of
-    seated rest, before the recording), **BP4 6:30** and **BP5 11:30** (inside the
-    recovery phases). The oximeter is worn for the whole session and read eight times:
-    **H1 1:15, H2 2:15, H3 4:15, H4 5:45, H5 9:15, H6 10:45**, plus alongside BP4 and
-    BP5. The timeline matches `forms/session_sheet.html` row for row.
+  - **Schedule (times revised 2026-10-17):**
+    - **Cuff:** **B1 −4:00, B2 −2:30, B3 −1:00**, 90 s apart so repeated inflations
+      don't raise each other through venous congestion, after two minutes of seated rest
+      and before the recording. Then **BP4 6:45** and **BP5 11:45**, inside the recovery
+      phases.
+    - **Oximeter readings (P1–P6, "Pulse" on the sheet; formerly H1–H6):** **P1 1:15,
+      P2 2:15, P3 3:40, P4 5:45, P5 8:40, P6 10:45**, plus alongside BP4 and BP5.
+    - **Oximeter placement:** clipped on for the whole recording (both tasks are
+      spoken), on the hand of the arm **without** the cuff (inflation cuts circulation
+      below it). The 9–11 s settling time is paid once, before t = 0.
+    - The timeline matches `forms/session_sheet.html` row for row.
+    - **Why BP4 and BP5 sit 15 s later than before:** at 6:30 the last scored Task A
+      window (ending 6:15) was only 5 s from the exclusion zone (6:20), so a cuff started
+      early would clip a task window. At 6:45 the margin is 20 s; the same applies to
+      Task B and BP5.
+    - **Why P3 and P5 sit at +25 s:** the first scored window of a phase can never end
+      sooner than 25 s into it, wherever the `o` press falls relative to the grid. So a
+      reading at +25 s means no task window ever carries the previous phase's reading,
+      at every offset. This is fixed by placing the reading; the mapping rule is
+      unchanged.
   - **Placement rule:** every cuff inflation sits either before the recording or inside
     a recovery phase, so no scored EEG window is ever lost to one. **Oximeter readings
     need no exclusion:** nothing compresses the arm, and no muscle tension reaches the
@@ -161,12 +176,12 @@ second format.
     two that defined the baseline, so their deltas were near zero by arithmetic.
   - **Heart rate is the window-level vitals feature; blood pressure is not (2026-10-17).**
     - **Window feature:** `d_hr`, heart rate minus the mean heart rate at B1 and B2, in
-      bpm. Rest windows draw on B3, H1 and H2; task windows on H3–H6. Model B carries
-      `d_hr` only, instead of the three cuff covariates.
+      bpm. Rest windows draw on B3, P1 and P2; task windows on P3–P6 only. Model B
+      carries `d_hr` only, instead of the three cuff covariates.
     - **Unchanged:** the mapping rule (the most recent reading already displayed when
-      the window ends) and the 180 s staleness limit. As a consequence, the first 3
-      windows of each task phase carry the previous phase's reading (H2, or the heart
-      rate read with BP4).
+      the window ends) and the 180 s staleness limit. With P3 and P5 at +25 s, the
+      carry-forward count is zero in both tasks at every `o` offset, and the maximum
+      reading age on any scored window is 124.5 s.
     - **Why blood pressure is not at window level:** every cuff inflation is placed outside the task phases to protect the EEG,
       so no blood-pressure reading is ever contemporaneous with a task window.
       - **Extending the staleness limit was considered and rejected:** a task window would
@@ -183,7 +198,7 @@ second format.
       are on the session sheet's clock (0 at the `o` marker), placed on the GDF timeline
       with `markers.session_start`.
     - **Leakage:** fusion's controls are unchanged. Every scored window is observed, so
-      observability carries no information (C scores 0.500 on `bp_missing` alone in the
+      observability carries no information (C scores 0.500 on `hr_missing` alone in the
       synthetic check).
   - **Labels: five circled ratings per session** (low / moderate / high), one after each
     phase (rest, task_A, recovery_A, task_B, recovery_B), each with its time asked
@@ -219,13 +234,15 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   sensitivity check only.
   - **Excluded:** `d_systolic` and `d_diastolic`, which are linearly redundant with
     `d_map`/`d_pp`.
-  - **Also excluded from model features:** `reading_age_s`, `bp_missing`, protocol timing
+  - **Also excluded from model features:** `reading_age_s`, `hr_missing`, protocol timing
     and phase. They correlate with condition by protocol design and would leak the label.
 - **Window-to-reading mapping:** the most recent reading already displayed when the
   window ends, if it is at most 180 s old (`max_staleness_s`); no phase check. Windows
   within ±10 s of any cuff inflation are excluded (see below).
+  - The window flag `hr_missing` (renamed from `bp_missing` on 2026-10-17) = 1 means the
+    window has no fresh reading; the same flag serves the 31-minute path.
   - **A window whose most recent reading is BL1 or BL2 has no BP observation** (flagged
-    `bl_carried`, `bp_missing = 1`). Its deltas are taken against the mean of BL1 and
+    `bl_carried`, `hr_missing = 1`). Its deltas are taken against the mean of BL1 and
     BL2, so they are near zero by construction: half the within-baseline spread, which
     varies by subject. `observed_only` drops these windows; model A keeps them and C
     gates to A there. In practice every rest window is unobserved.

@@ -231,8 +231,8 @@ SESSION13_START_S = 5.0          # GDF time of the 'o' marker (Play happens a mo
 SESSION13_PHASES = (("rest", 15, 195), ("task_A", 195, 375), ("recovery_A", 375, 495),
                     ("task_B", 495, 675), ("recovery_B", 675, 795))   # s from 'o'
 SESSION13_END_S = 795.0
-CLOCK13 = {"B1": -180, "B2": -120, "B3": -60, "H1": 75, "H2": 135, "H3": 255, "H4": 345,
-           "BP4": 390, "H5": 555, "H6": 645, "BP5": 690}
+CLOCK13 = {"B1": -240, "B2": -150, "B3": -60, "P1": 75, "P2": 135, "P3": 220, "P4": 345,
+           "BP4": 405, "P5": 520, "P6": 645, "BP5": 705}
 
 
 def _mmss(s: float) -> str:
@@ -246,7 +246,7 @@ def make_synthetic_vitals(n_subjects: int = 8, seed: int = 17) -> pd.DataFrame:
     partly recovers; blood pressure at B1-B3, BP4, BP5. Tagged synthetic."""
     from .vitals import CUFF_READINGS, validate_vitals
     rng = np.random.default_rng(seed)
-    task = {"H3", "H4", "H5", "H6"}
+    task = {"P3", "P4", "P5", "P6"}
     recovery = {"BP4", "BP5"}
     rows = []
     for i in range(n_subjects):

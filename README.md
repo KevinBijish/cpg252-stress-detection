@@ -1968,6 +1968,37 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Session times revised; renames (2026-10-17, later the same day).**
+- **Baseline cuffs** at −4:00, −2:30 and −1:00, 90 s apart against venous congestion
+  from repeated inflations.
+- **BP4 and BP5 moved to 6:45 and 11:45.**
+  - At 6:30, the last scored Task A window (ending 6:15) sat only 5 s before the
+    exclusion zone (6:20), so a cuff started a few seconds early would clip a task
+    window.
+  - The margin is now 20–32 s for both tasks.
+- **First in-task oximeter readings moved to 25 s after task start** (3:40 and 8:40).
+  - The first scored window of a phase never ends sooner than 25 s into it, so no task
+    window carries the previous phase's reading at any position of the `o` press. Before,
+    3 of 13 windows per task did.
+  - Fixed by placing the reading; the mapping rule and the 180 s staleness limit are
+    unchanged. +30 s was checked first and still left one carry-forward window per task
+    when `o` fell 0.5–5 s after a grid point.
+- **Verification** (real code path; `o` swept from 0 to 12.5 s after a grid point):
+  - carry-forward 0 in both tasks at every offset;
+  - no scored window overlaps any inflation;
+  - maximum reading age 124.5 s, against the 180 s limit;
+  - B3's age on early rest windows at most 109.5 s;
+  - `d_hr` on every scored window.
+- **Renames:**
+  - the oximeter readings are now P1–P6 (formerly H1–H6), with "Pulse" as the sheet's
+    column header;
+  - the window flag is now `hr_missing` (formerly `bp_missing`) in all code and tests.
+
+  Dated entries below keep the names in use at the time.
+- **The oximeter stays clipped on for the whole recording,** on the hand of the arm
+  without the cuff. Both tasks are spoken, and inflation cuts circulation below the
+  cuff.
+
 **Heart rate at window level, blood pressure reading-level (2026-10-17).**
 - **Window-level vitals feature:** `d_hr`, the change in heart rate from the mean of B1
   and B2, in bpm (`bp/vitals.py`). Model B now carries `d_hr` instead of the three cuff

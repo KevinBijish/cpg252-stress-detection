@@ -38,7 +38,7 @@ def main() -> None:
     print(f"subjects flagged unsettled baseline: "
           f"{int(baselines['baseline_unsettled'].sum())}/{len(baselines)}")
     print(f"windows            : {len(wc)}  "
-          f"({(wc['bp_missing'] == 0).mean():.0%} with a fresh BP reading)")
+          f"({(wc['hr_missing'] == 0).mean():.0%} with a fresh BP reading)")
 
     overlap = cv.mark_cuff_overlap(windows, readings, cfg)
     task = windows["phase"] == "task"
@@ -47,7 +47,7 @@ def main() -> None:
 
     cols = cv.feature_columns(wc)
     print(f"feature columns    : {cols}")
-    obs = wc.loc[wc['bp_missing'] == 0, [c for c in cols if c.startswith('d_')]]
+    obs = wc.loc[wc['hr_missing'] == 0, [c for c in cols if c.startswith('d_')]]
     print("condition number of emitted deltas: "
           f"{np.linalg.cond(obs.to_numpy()):.1f}")
 
@@ -74,7 +74,7 @@ def main() -> None:
     print("  " + ", ".join(f"{a:g}: {n}" for a, n in fu.alpha_distribution(res).items()))
 
     ctrl = fu.clock_only_control(wc, "label")
-    print(f"\nclock-only leakage control (reading_age_s + bp_missing alone): "
+    print(f"\nclock-only leakage control (reading_age_s + hr_missing alone): "
           f"{ctrl['bal_acc_clock_only'].mean():.3f}")
     print("  chance for 3 classes is 0.333 - anything well above it means the\n"
           "  measurement schedule, not physiology, is carrying the label.")

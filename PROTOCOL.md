@@ -40,6 +40,8 @@ them).
 
 Phases never overlap. A gap of **10–15 s** between phases is expected and fine.
 
+**Session forms:** the printable session documents live in [forms/](forms/). Start with `forms/session_sheet.html` (open it in a browser, Ctrl+P, A4, one page per session).
+
 **Equipment**
 - NeuroSky MindWave Mobile headset, charged.
 - Laptop with OpenViBE Acquisition Server and Designer, using the session scenario

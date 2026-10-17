@@ -10,11 +10,15 @@ modalities: single-channel EEG and intermittent cuff blood pressure.
 
 ## Hardware (fixed — do not propose alternatives)
 - NeuroSky MindWave Mobile: **one channel, FP1, ear-clip reference, 512 Hz native**
-- Cuff blood pressure monitor: **intermittent readings only.** **Not used in the
-  settled session protocol, which is EEG-only** (PROTOCOL.md; decided 2026-10-16). The
-  seven-inflation schedule is retained in BP_PROTOCOL.md (31-minute protocol) for a
-  possible later batch.
-- **No pulse oximeter.** SpO2 and continuous heart rate are OUT OF SCOPE.
+- Cuff blood pressure monitor: **intermittent readings only, 25 s per reading**
+  (measured on the device, 2026-10-17; 38 s was an earlier assumption). Used in the
+  13-minute session: five readings (PROTOCOL.md).
+- **Pulse oximeter** (available since 2026-10-17): finger clip, **9–11 s to a stable
+  reading**. It gives heart rate and SpO₂, read intermittently (eight times per
+  recording); there is no continuous heart-rate stream.
+  - **SpO₂ is recorded and never used as a model feature.** Mental arithmetic does not
+    cause oxygen desaturation, so any correlation with task condition would be movement
+    artifact.
 
 ## Project history that matters
 Mid-semester evaluation failed on three counts: too few references, no real
@@ -133,13 +137,34 @@ second format.
 - **Mendeley NeuroSky** (gy4sbnn389) — **unusable**: a short row every ~3 s leaves
   2 gap-free windows in 45 subjects, and joining failed rule 6. Loader kept for the
   record; do not report results from it.
-- Our own collection: 30 participants, **EEG-only sessions** (PROTOCOL.md): rest 3 min,
-  task A (paced serial subtraction) 3 min, recovery 2 min, task B (Stroop) 3 min,
-  recovery 2 min; 13 minutes of recording.
-  - **Why no cuff (2026-10-16):** rest is 3 min and would have to hold the 25 s
-    calibration window plus two baseline readings. An in-task inflation removes about
-    half of that phase's EEG windows (7 of 13), which is too high a cost for a branch
-    whose binary contribution is zero by construction.
+- Our own collection: 30 participants. **The 13-minute session collects EEG, blood
+  pressure, heart rate and SpO₂** (PROTOCOL.md, amended 2026-10-17). It has five phases:
+  rest 0:15–3:15, task A (paced serial subtraction) 3:15–6:15, recovery 6:15–8:15,
+  task B (Stroop) 8:15–11:15, recovery 11:15–13:15. Door to door about 20 minutes.
+  - **This supersedes the 2026-10-16 EEG-only entry.** Why it changed: a pulse oximeter
+    is now available, and the cuff was measured at 25 s per reading rather than the
+    38 s assumed before. (The EEG-only decision rested on an in-task inflation costing
+    about half a task phase's windows, an estimate computed at 38 s.)
+  - **Schedule:** cuff readings **B1 −3:00, B2 −2:00, B3 −1:00** (after two minutes of
+    seated rest, before the recording), **BP4 6:30** and **BP5 11:30** (inside the
+    recovery phases). The oximeter is worn for the whole session and read eight times:
+    **H1 1:15, H2 2:15, H3 4:15, H4 5:45, H5 9:15, H6 10:45**, plus alongside BP4 and
+    BP5. The timeline matches `forms/session_sheet.html` row for row.
+  - **Placement rule:** every cuff inflation sits either before the recording or inside
+    a recovery phase, so no scored EEG window is ever lost to one. **Oximeter readings
+    need no exclusion:** nothing compresses the arm, and no muscle tension reaches the
+    forehead sensor.
+  - **Baseline rule:** baseline is the **mean of B1 and B2** for both blood pressure and
+    heart rate. **B3 is an independent rest observation and never enters the
+    baseline.** This is what makes rest-versus-task estimable for the heart-rate branch.
+    The old seven-inflation schedule could not test it: its only rest readings were the
+    two that defined the baseline, so their deltas were near zero by arithmetic.
+  - **Open:** the `bp/` code still implements the seven-inflation schedule (FAM, BL1,
+    BL2, A1, A2, B1, B2, and cuff pulse only), and does not yet read this schedule.
+    Under the existing window-to-reading rule, no cuff reading falls inside a task
+    phase. Task A windows carry no BP; the first Task B windows carry BP4, a recovery
+    reading. A blood-pressure task-versus-rest contrast is therefore not a task
+    measurement; heart rate (H3–H6 inside the tasks) is.
   - **Labels: five circled ratings per session** (low / moderate / high), one after each
     phase (rest, task_A, recovery_A, task_B, recovery_B), each with its time asked
     (`bp/labels.py`, `bp/bp_ratings_template.csv`), entered after each session into
@@ -159,8 +184,10 @@ second format.
   once and its first version is lost.
 
 ## Blood pressure branch (frozen 2026-10-07, amended 2026-10-08 and 2026-10-09; supersedes all earlier versions)
-**Applies to the retained 31-minute protocol (BP_PROTOCOL.md) only.** The settled
-session protocol is EEG-only (2026-10-16). The `bp/` package and its tests are kept.
+**Written for, and implemented in `bp/` for, the retained 31-minute seven-inflation
+protocol (BP_PROTOCOL.md).** The 13-minute session's schedule, placement rule, baseline
+rule (mean of B1 and B2; B3 independent) and SpO₂ exclusion are under "Our own
+collection" above. `bp/` has not yet been adapted to them.
 BP is NOT a learned branch. It is participant-normalised covariates fused at the
 decision level, implemented in `bp/` (see `bp/README.md`). Do not change any item below
 after BP data has been seen. The 2026-10-08 amendment was made before any BP data
@@ -244,7 +271,9 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   recordings carry the markers, phase tables are synthetic, behind the provenance gate.
 
 ## EEG windows overlapping cuff inflation
-(31-minute BP protocol only; EEG-only sessions have no inflations.)
+(Applies to every cuff inflation. In the 13-minute session, the placement rule puts
+every inflation before the recording or inside recovery, so no scored window is lost.
+Oximeter readings need no exclusion.)
 Cuff inflation causes EMG contamination at FP1. Exclude every window overlapping
 `inflation_start` to `inflation_end` plus a 10 s margin either side. Log and
 report how many windows this removes. This is the same rule as the BP spec's "±10 s of

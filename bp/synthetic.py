@@ -21,7 +21,9 @@ from .geometry import STEP_S, WIN_S
 # Protocol timeline in seconds from the session T0 marker.
 # Frozen seven-inflation schedule: FAM (discarded), BL1, BL2, then ONE in-task
 # reading and one post-task reading for each of the two stressors.
-CUFF_DURATION_S = 38.0
+# Cuff start -> number shown. Measured on the device at 25 s per reading (2026-10-17);
+# 38 s was an earlier assumption. Exclusion windows derive from cuff start and display.
+CUFF_DURATION_S = 25.0
 
 T_FAM = 60.0
 T_BL1 = 180.0

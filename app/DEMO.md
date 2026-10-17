@@ -182,7 +182,7 @@ deliberately not here. There are no controls on this screen.
   2. parsed readings: FAM … B2, statuses DISCARD / OK;
   3. status counts;
   4. baseline and deltas;
-  5. observed vs unobserved windows: *51 of 147*, with a blue, amber and grey strip;
+  5. observed vs unobserved windows: *54 of 147*, with a blue, amber and grey strip;
   6. two A vs C cards (binary and three-class). Each ends with a purple box,
      *"Reporting path … ProvenanceError: synthetic data reached a reporting path –
      refusing."* That refusal is the safety check working. Say so if you narrate.

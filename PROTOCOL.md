@@ -1,33 +1,82 @@
 # CPG 252: recording protocol
 
-**Settled 16 October 2026.** These are the final decisions for every own-data session.
-Follow them as written. Open items that are outside these decisions are listed at the
-end, under "Not covered by this protocol".
+**Settled 16 October 2026; amended 17 October 2026 (blood pressure, heart rate and
+SpO₂ added).** These are the final decisions for every own-data session. Follow them
+as written. Open items outside these decisions are listed at the end, under "Not
+covered by this protocol".
 
 ---
 
 ## 1. Session at a glance
 
-**The session is EEG-only: no blood-pressure cuff inflations** (decided 16 October 2026).
-- **Why:** rest lasts 3 minutes and would have to hold the 25 s calibration window plus
-  two baseline cuff readings. An inflation inside a 3-minute task removes about half of
-  that phase's EEG windows: 7 of the 13 windows on the 25 s / 12.5 s grid, for an
-  inflation at +90 s lasting ~38 s, plus the 10 s exclusion margin either side. That is
-  too high a cost for a branch whose binary contribution is zero by construction
-  (CLAUDE.md, blood-pressure protocol limitation).
-- **The seven-inflation schedule is kept** in [BP_PROTOCOL.md](BP_PROTOCOL.md), tied to
-  the 31-minute protocol, for a possible later batch.
+**The 13-minute session collects EEG, blood pressure, heart rate and SpO₂** (amended
+17 October 2026). This supersedes the 16 October entry that made it EEG-only.
+- **Why it changed:**
+  - **A pulse oximeter is now available,** so heart rate and SpO₂ can be read without
+    the cuff.
+  - **The cuff takes 25 s per reading,** measured on the device, not the 38 s assumed
+    before.
+- **Placement rule:** every cuff inflation sits either **before the recording** or
+  **inside a recovery phase**, so no scored EEG window is ever lost to one.
+  - Checked against this timeline: with the 25 s cuff and the 10 s exclusion margin
+    either side, none of the 38 scored windows overlaps an inflation.
+  - **Oximeter readings need no exclusion:** nothing compresses the arm, and no muscle
+    tension reaches the forehead sensor.
+- **Baseline:** the mean of **B1 and B2**, for both blood pressure and heart rate. **B3
+  never enters the baseline;** it is an independent rest observation.
+- **SpO₂** is recorded and **never used as a model feature.** Mental arithmetic does not
+  cause oxygen desaturation, so any correlation with task condition would be movement
+  artifact.
+- **The previous seven-inflation schedule** (31-minute protocol) is kept, for the record
+  only, in [BP_PROTOCOL.md](BP_PROTOCOL.md).
 
-Five phases, 13 minutes of recording (about **14 minutes** including the gaps between
-them).
+**Door to door: about 20 minutes.**
+- About 6 minutes before the recording: fitting, two minutes of seated rest, then B1,
+  B2 and B3.
+- 13:15 of recording.
+- About a minute after.
 
-| # | Phase | Duration | Start key | End key |
-|---|---|---|:---:|:---:|
-| 1 | Rest | 3 min | **q** (0x8007) | **a** (0x8008) |
-| 2 | Task A: paced serial subtraction | 3 min | **w** (0x8101) | **s** (0x8102) |
-| 3 | Recovery after A | 2 min | **e** (0x8103) | **d** (0x8104) |
-| 4 | Task B: Stroop colour-word | 3 min | **r** (0x8105) | **f** (0x8106) |
-| 5 | Recovery after B | 2 min | **t** (0x8107) | **g** (0x8108) |
+**Timeline** (identical, row for row, to [forms/session_sheet.html](forms/session_sheet.html)).
+Clock = elapsed time from the moment you press **o**. Negative times are before the
+recording starts.
+
+| Clock | Key | What | What to write |
+|---|---|---|---|
+| −3:00 | | B1: cuff | actual time, cuff start, number shown, SYS, DIA, HR, SpO₂ |
+| −2:00 | | B2: cuff | same |
+| −1:00 | | B3: cuff | same |
+| 0:00 | o | session start | — |
+| 0:15 | q | rest starts — only when completely still | — |
+| 1:15 | | H1 | HR, SpO₂ |
+| 2:15 | | H2 | HR, SpO₂ |
+| 3:15 | a → rating → w | rest ends, Task A starts | rating + time |
+| 4:15 | | H3 | HR, SpO₂ |
+| 5:45 | | H4 | HR, SpO₂ |
+| 6:15 | s → rating → e | Task A ends, recovery starts | rating + time |
+| 6:30 | | BP4: start cuff | cuff start, shown, SYS, DIA, HR, SpO₂ |
+| 8:15 | d → rating → r | recovery ends, Task B starts | rating + time |
+| 9:15 | | H5 | HR, SpO₂ |
+| 10:45 | | H6 | HR, SpO₂ |
+| 11:15 | f → rating → t | Task B ends, recovery starts | rating + time |
+| 11:30 | | BP5: start cuff | cuff start, shown, SYS, DIA, HR, SpO₂ |
+| 13:15 | g → rating → p | recovery ends, session ends | rating + time |
+| — | STOP | square button, never close the windows | — |
+
+**Phases**
+
+| # | Phase | Clock | Duration | Start key | End key |
+|---|---|---|---|:---:|:---:|
+| 1 | Rest | 0:15–3:15 | 3 min | **q** (0x8007) | **a** (0x8008) |
+| 2 | Task A: paced serial subtraction | 3:15–6:15 | 3 min | **w** (0x8101) | **s** (0x8102) |
+| 3 | Recovery after A | 6:15–8:15 | 2 min | **e** (0x8103) | **d** (0x8104) |
+| 4 | Task B: Stroop colour-word | 8:15–11:15 | 3 min | **r** (0x8105) | **f** (0x8106) |
+| 5 | Recovery after B | 11:15–13:15 | 2 min | **t** (0x8107) | **g** (0x8108) |
+
+**Readings**
+- **Cuff (5):** B1, B2 and B3 before the recording, after two minutes of seated rest;
+  BP4 and BP5 inside the two recovery phases.
+- **Oximeter:** worn on a finger for the whole session, and read **eight times** during
+  the recording: H1–H6, plus alongside BP4 and BP5.
 
 **Session anchors**
 - **o** (0x8001): immediately after pressing Play.
@@ -38,29 +87,33 @@ them).
 2. Ask the stress rating (section 5) and write it down with the time.
 3. Fire the next phase's **start** key.
 
-Phases never overlap. A gap of **10–15 s** between phases is expected and fine.
+Phases never overlap. A gap of a few seconds between phases is expected and fine.
 
-**Session forms:** the printable session documents live in [forms/](forms/). Start with `forms/session_sheet.html` (open it in a browser, Ctrl+P, A4, one page per session).
+**Session forms:** the printable session documents live in [forms/](forms/). Use
+`forms/session_sheet.html`: open it in a browser, Ctrl+P, A4, one page per session.
 
 **Equipment**
 - NeuroSky MindWave Mobile headset, charged.
 - Laptop with OpenViBE Acquisition Server and Designer, using the session scenario
   (section 8).
+- **Blood pressure cuff** (25 s per reading) on the upper arm.
+- **Pulse oximeter** on a finger of the other hand (9–11 s to a stable reading).
 - **A printed Stroop sheet,** required for Task B (section 4).
 - Alcohol wipes for the forehead sensor and the ear clip.
-- A stopwatch or clock showing elapsed time, a pen, and a rating sheet with five rows
-  (Rest, Task A, Recovery after A, Task B, Recovery after B), each with its own
-  time-asked box. The rating block of `bp/bp_recording_sheet.html` has this layout;
-  the cuff rows on that sheet are not used in this protocol.
+- A stopwatch or clock showing elapsed time, a pen, and the printed session sheet.
 
 ---
 
 ## 2. Participant instructions (read aloud before starting)
 
-> "Thank you for taking part. The session takes about fifteen minutes. It has five
+> "Thank you for taking part. The session takes about twenty minutes. First I'll take
+> your blood pressure three times while you sit quietly. Then the recording has five
 > parts: three minutes of resting, three minutes of mental arithmetic, two minutes of
 > rest, three minutes of a colour-naming task, and two more minutes of rest. Between
 > the parts I'll ask you how stressed you felt.
+>
+> The cuff on your arm will tighten a few times; that is normal. The clip on your
+> finger measures your pulse. Please keep that hand still and resting.
 >
 > The headset only listens. It picks up tiny electrical signals from your forehead.
 > Nothing is sent into your head, and it can't hurt you.
@@ -113,36 +166,52 @@ Ask exactly:
 
 ## 6. Operator session checklist (in order)
 
+**Before the recording (about 6 minutes)**
 1. **Change the file name.** Open the **GDF file writer** box and set Filename to
    `C:/Users/kevin/cpg252/data/raw/own/S<nn>.gdf`, where `<nn>` is the session number
    (S01, S02, …). **If you forget, the previous session is overwritten.**
 2. **Clean** the forehead sensor and the ear clip with alcohol.
 3. **Fit the headset.** Press the sensor firmly onto clean skin and clear all hair from
    under it.
-4. **Confirm the Signal display shows a live trace** before starting.
-5. **Read the participant instructions** (section 2).
-6. **Press Play.** Then click the small *"Use your keyboard to send stimulations"*
-   window so it has keyboard focus. **Do not click anything else for the rest of the
-   session.**
-7. **Press o.**
-8. **Run the five phases** (section 1). For each one: start key, phase, end key,
-   rating with its time.
-   - Rest: q … a, then rate.
-   - Task A: w … s, then rate.
-   - Recovery: e … d, then rate.
-   - Task B: r … f, then rate.
-   - Recovery: t … g, then rate.
-9. **Press p.**
+4. **Fit the cuff and the oximeter.** The cuff goes on the upper arm; the oximeter goes
+   on a finger of the other hand and stays on for the whole session.
+5. **Confirm the Signal display shows a live trace.**
+6. **Read the participant instructions** (section 2).
+7. **Two minutes of seated rest,** then take **B1 at −3:00, B2 at −2:00 and B3 at
+   −1:00.** For each one, write the actual time, cuff start, number shown, SYS, DIA, HR
+   and SpO₂.
+
+**Recording (13:15)**
+
+8. **Press Play.** Then click the small *"Use your keyboard to send stimulations"*
+   window so it has keyboard focus. **Do not click anything else until Stop.**
+9. **Press o (0:00).** From here, follow the session sheet row by row (timeline in
+   section 1):
+   - **0:15 q:** rest starts, only once the participant is completely still.
+   - **1:15 H1, 2:15 H2:** read HR and SpO₂.
+   - **3:15 a, rating, w:** rest ends, rate, Task A starts.
+   - **4:15 H3, 5:45 H4.**
+   - **6:15 s, rating, e:** Task A ends, rate, recovery starts.
+   - **6:30 BP4:** start the cuff; write cuff start, shown, SYS, DIA, HR and SpO₂.
+   - **8:15 d, rating, r:** recovery ends, rate, Task B starts.
+   - **9:15 H5, 10:45 H6.**
+   - **11:15 f, rating, t:** Task B ends, rate, recovery starts.
+   - **11:30 BP5:** start the cuff; write the same six values.
+   - **13:15 g, rating, p:** recovery ends, rate, session ends.
 10. **Press Stop with the toolbar button.** Never close the windows instead.
-11. **Write the five ratings into `data/raw/own/ratings.csv`,** one row each, copied from
-    the rating sheet:
+
+**After the recording (about a minute, then the same day)**
+
+11. **Remove the cuff, the oximeter and the headset.**
+12. **Write the five ratings into `data/raw/own/ratings.csv`,** one row each, copied from
+    the session sheet:
     ```
     subject,phase,rating,time_asked
-    7,rest,low,03:10
-    7,task_a,high,06:25
-    7,recovery_a,moderate,08:40
-    7,task_b,moderate,11:50
-    7,recovery_b,low,14:05
+    7,rest,low,03:15
+    7,task_a,high,06:15
+    7,recovery_a,moderate,08:15
+    7,task_b,moderate,11:15
+    7,recovery_b,low,13:15
     ```
     - `subject` is the session number without the S (S07 → 7).
     - `phase` is exactly `rest`, `task_a`, `recovery_a`, `task_b` or `recovery_b`.
@@ -150,7 +219,7 @@ Ask exactly:
     - `time_asked` is the mm:ss written on the sheet.
     - Add rows; never edit another session's. If a rating wasn't asked, leave its row
       out: those windows are left unlabelled, which is not an error.
-12. **Run the recording through the gate the same day** (section 7).
+13. **Run the recording through the gate the same day** (section 7).
 
 **Key rules**
 - **Each phase key is pressed once, in order.** A wrong or repeated phase key can't be
@@ -158,6 +227,8 @@ Ask exactly:
   write down the time and the key and carry on. Don't press extra keys to "fix" it.
 - **OpenViBE writes every key press twice,** milliseconds apart. That's expected; the
   analysis treats the same marker within 250 ms as one event.
+- **Cuff and oximeter times are written on the sheet, not keyed.** The c and v keys are
+  not used.
 
 ---
 
@@ -178,8 +249,6 @@ From PowerShell in `C:\Users\kevin\cpg252`:
    - A refusal prints `refused: held-sample fraction …` with the measured figure.
    - Either way, the quality report (`reports/gdf_quality/S<nn>.json`) and the
      `manifest.csv` row are written.
-   - `--phase 1` is a placeholder: the loader takes one phase value per file, while a
-     session file holds all five phases.
 2. **Check the markers:**
    ```
    .venv\Scripts\python.exe -m bp.markers data\raw\own\S<nn>.gdf
@@ -219,7 +288,7 @@ acquisition server's own markers.
 | e / d | recovery after A start / end |
 | r / f | Task B start / end |
 | t / g | recovery after B start / end |
-| c / v | cuff inflation start / number shown: not used in this EEG-only protocol (see [BP_PROTOCOL.md](BP_PROTOCOL.md)) |
+| c / v | cuff inflation start / number shown: not used (cuff times are written on the session sheet) |
 
 ---
 
@@ -240,7 +309,16 @@ acquisition server's own markers.
 
 ## 10. Not covered by this protocol
 
-Nothing is currently open. Calibration is anchored at the rest marker, and ratings are
-read from `data/raw/own/ratings.csv` (both since 16 October).
-- **The rest phase must last at least 25 s,** the calibration stretch. At 3 minutes it
-  does; a session whose rest is shorter is refused at calibration.
+1. **Analysis code for the 13-minute schedule.** The `bp/` package still implements the
+   retained seven-inflation schedule. That covers its checkpoint names (FAM, BL1, BL2,
+   A1, A2, B1, B2), its BL1/BL2 baseline, and cuff-only pulse. It does not yet read B1–B3,
+   BP4, BP5, the H readings or SpO₂, or take heart rate from the oximeter.
+2. **No cuff reading falls inside a task phase.** Under the BP mapping rule (the most
+   recent reading at most 180 s old), on this timeline:
+   - **Task A windows carry no BP observation.**
+   - **The first five Task B windows carry BP4, a recovery reading.**
+   - **Rest windows carry B3** (7 of 12).
+
+   So a blood-pressure task-versus-rest contrast would compare a pre-recording reading
+   with a recovery reading, not with a task reading. Heart rate is not affected: H3–H6
+   are read inside the tasks, and H1–H2 inside rest.

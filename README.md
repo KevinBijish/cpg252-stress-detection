@@ -1935,6 +1935,39 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
     gate, so it yields no windows.
   - test01 is still refused.
 
+**Session protocol amended: blood pressure, heart rate and SpO₂ (2026-10-17).**
+- **Supersedes the 2026-10-16 EEG-only decision** above.
+- **Why:**
+  - **A pulse oximeter is now available** (9–11 s to a stable reading).
+  - **The cuff was measured at 25 s per reading,** not the 38 s assumed before.
+  - **The earlier in-task exclusion estimates were computed at 38 s.** That covers the
+    "7 of 13 task windows" figure behind the EEG-only decision, and the planned cuff
+    times of the 31-minute schedule.
+  - `bp/synthetic.py`'s `CUFF_DURATION_S`, the readings template, the old recording
+    sheet's planned times and `BP_PROTOCOL.md` now use 25 s.
+- **Schedule** ([PROTOCOL.md](PROTOCOL.md), [forms/session_sheet.html](forms/session_sheet.html)):
+  - **Cuff:** B1, B2 and B3 at −3:00, −2:00 and −1:00, before the recording; BP4 at 6:30
+    and BP5 at 11:30, inside recovery.
+  - **Oximeter:** read at H1–H6 (1:15, 2:15, 4:15, 5:45, 9:15 and 10:45), plus alongside
+    BP4 and BP5.
+- **Placement rule:** every inflation sits before the recording or inside recovery.
+  Checked on this timeline with a 25 s cuff and a ±10 s margin: none of the 38 scored
+  windows (12 rest, 13 Task A, 13 Task B) overlaps an inflation. Oximeter readings need
+  no exclusion.
+- **Baseline:** the mean of B1 and B2, for blood pressure and heart rate. B3 is an
+  independent rest observation, so rest versus task is estimable for heart rate. Under
+  the old schedule it was not: the only rest readings defined the baseline.
+- **SpO₂** is recorded but never used as a model feature, because desaturation is not
+  expected from mental arithmetic, so any correlation would be movement artifact.
+- **Open: no cuff reading falls inside a task phase.** With the current mapping (the
+  most recent reading at most 180 s old):
+  - Task A windows carry no BP;
+  - the first 5 of 13 Task B windows carry BP4, a recovery reading;
+  - 7 of 12 rest windows carry B3.
+
+  Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
+  implements the seven-inflation schedule and has not been adapted to this one.
+
 **Calibration anchor and ratings file (2026-10-16).**
 - **Calibration: the same rule, correctly anchored.** The calibration stretch is the
   first 25 s of the first rest recording.

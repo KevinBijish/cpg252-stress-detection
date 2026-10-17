@@ -1,8 +1,8 @@
 subject,session,checkpoint,cuff_start_mmss,display_mmss,systolic,diastolic,pulse,arm,posture,status,notes
-P01,1,FAM,00:22,01:00,118,76,74,left,seated,DISCARD,familiarisation
-P01,1,BL1,02:22,03:00,113,73,70,left,seated,OK,
-P01,1,BL2,07:22,08:00,111,71,69,left,seated,OK,
-P01,1,A1,11:30,12:08,127,81,83,left,seated,OK,
-P01,1,A2,16:00,16:38,117,75,74,left,seated,OK,
-P01,1,B1,22:30,23:08,126,80,82,left,seated,OK,
-P01,1,B2,27:00,27:38,116,74,73,left,seated,OK,
+P01,1,FAM,00:35,01:00,118,76,74,left,seated,DISCARD,familiarisation
+P01,1,BL1,02:35,03:00,113,73,70,left,seated,OK,
+P01,1,BL2,07:35,08:00,111,71,69,left,seated,OK,
+P01,1,A1,11:30,11:55,127,81,83,left,seated,OK,
+P01,1,A2,16:00,16:25,117,75,74,left,seated,OK,
+P01,1,B1,22:30,22:55,126,80,82,left,seated,OK,
+P01,1,B2,27:00,27:25,116,74,73,left,seated,OK,

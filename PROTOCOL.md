@@ -166,13 +166,21 @@ Phases never overlap. A gap of a few seconds between phases is expected and fine
 
 ## 5. Stress rating (after every phase)
 
-Ask exactly:
+**Each rating is about the phase that has just ended,** never the one about to start.
+Ask it after firing the phase's end key and before firing the next start key, using
+exactly these words (past tense, naming the span), then offer the three answers *low,
+moderate, or high*:
 
-> **"How stressed did you feel during that part — low, moderate, or high?"**
+| Clock | Rating records | Say exactly |
+|---|---|---|
+| 3:15 | **rest** (0:15–3:15) | "How stressed did you feel during the last 3 minutes?" |
+| 6:15 | **task_a** (3:15–6:15) | "How stressed did you feel during the task you just did?" |
+| 8:15 | **recovery_a** (6:15–8:15) | "How stressed did you feel during the last 2 minutes?" |
+| 11:15 | **task_b** (8:15–11:15) | "How stressed did you feel during the task you just did?" |
+| 13:15 | **recovery_b** (11:15–13:15) | "How stressed did you feel during the last 2 minutes?" |
 
-- **Five ratings per session:** Rest, Task A, Recovery after A, Task B, Recovery after
-  B.
-- **Write each rating with the time it was asked.**
+- **Five ratings per session.** Write each on the session sheet in the slot named for the
+  phase it records, with the time it was asked.
 - The two recovery ratings are recorded but not scored.
 
 ---

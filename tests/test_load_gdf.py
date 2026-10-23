@@ -64,28 +64,76 @@ def test_pass_path_on_clean_real_stretch():
 PASSING = os.path.join(ROOT, "data", "raw", "own", "markertest02.gdf")   # 3.7% held
 
 
-def test_load_recording_end_to_end_on_a_passing_file():
-    """The full pass path on real data: gate, holds, filtering, windowing, resampling,
-    and the returned arrays in the frozen interface (Fp1 at 200 Hz, 25 s windows on the
-    12.5 s grid, (n, 5000) float32, subject as the grouping key)."""
-    from preprocess import STEP_S, WIN_S
-    out = L.load_recording(PASSING, subject=0, phase=1)   # as gated; report unchanged
-    X = out["X"]
-    assert X.dtype == np.float32 and X.ndim == 2
-    assert X.shape[1] == int(WIN_S * L.TARGET_FS) == 5000
-    n = len(X)
-    assert n >= 1 and np.isfinite(X).all()
-    assert out["subject"].shape == (n,) and (out["subject"] == 0).all()
-    # phases come from the file's markers, not the phase argument: markertest02's rest
-    # lasts 0.9 s (16.05-16.93 s), so its one 0-25 s window straddles it and is unscored
-    assert list(out["phase_name"]) == ["straddle"] * n
-    assert (out["phase"] == 0).all() and not out["scored"].any()
-    assert (out["y_binary"] == -1).all()
-    assert np.allclose(out["t_start"] % STEP_S, 0)            # on the 12.5 s grid
+def test_markertest02_is_refused_only_for_missing_markers():
+    """markertest02 passed the held-sample gate (3.7%) and was the end-to-end pass-path
+    fixture. Under the marker-presence gate (2026-10-23) it is refused: it carries 4 of the
+    12 required codes. It still passes scaling, signal presence and held samples. No real
+    own recording passes every gate yet, so the full pass path has no real-data fixture."""
+    try:
+        L.load_recording(PASSING, subject=0, phase=1)
+    except L.GDFQualityError as e:
+        msg = str(e)
+    else:
+        raise AssertionError("markertest02 passed without its task/recovery markers")
+    for code in ("0x8101", "0x8102", "0x8103", "0x8104", "0x8105", "0x8106", "0x8107", "0x8108"):
+        assert code in msg
+    assert "0x8001" not in msg and "held-sample" not in msg and "no signal" not in msg
     report = json.load(open(os.path.join(L.REPORT_DIR, "markertest02.json"), encoding="utf-8"))
-    assert report["passed"] is True and report["window_count"] == n
-    print(f"PASS end-to-end: markertest02 held {report['held_fraction_overall']:.1%}, "
-          f"{n} window(s) of shape {X.shape[1:]} {X.dtype}, t = {out['t_start'].tolist()}")
+    assert report["gates"] == {"scaling": True, "signal": True, "markers": False, "held": True}
+    print("PASS markertest02: refused only for 8 missing task/recovery markers")
+
+
+NO_EVENT_TABLE = os.path.join(ROOT, "data", "raw", "own", "markertest06.gdf")
+
+
+def test_signal_without_markers_is_refused_for_both_marker_reasons():
+    """markertest06: 13.4 min of real signal and no event table. MNE's reader raised
+    a bare IndexError on it; the marker gate now refuses it first and names every missing
+    code. It passes scaling and signal presence (real signal), and the held-sample gate
+    alone (~4.0%) would have passed it, which is why the marker gate exists."""
+    try:
+        L.load_recording(NO_EVENT_TABLE, subject=0, phase=1)
+    except L.GDFQualityError as e:
+        msg = str(e)
+    else:
+        raise AssertionError("markertest06 passed")
+    assert "no event table" in msg
+    for code in L.REQUIRED_MARKERS:
+        assert f"0x{code:04X}" in msg
+    report = json.load(open(os.path.join(L.REPORT_DIR, "markertest06.json"), encoding="utf-8"))
+    assert report["gates"] == {"scaling": True, "signal": True, "markers": False, "held": True}
+    assert abs(report["held_fraction_overall"] - 0.0401) < 0.001     # the held gate alone passes
+    assert report["signal"]["std_counts"] > 90 and report["signal"]["distinct_values"] > 1500
+    try:
+        L.subject_from_name(NO_EVENT_TABLE)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("markertest06.gdf accepted as a participant file")
+    print("PASS markertest06: refused for no event table and all 12 codes; real signal")
+
+
+def test_scaling_and_signal_gates_on_every_own_recording():
+    """Every own recording is whole 12-bit counts x 2**-65 and carries signal."""
+    for f in ("markertest06", "test01", "test02", "markertest02", "markertest03"):
+        raw = L.read_gdf_raw(os.path.join(ROOT, "data", "raw", "own", f + ".gdf"))
+        ok, counts, resid, peak = L.scaling_check(raw["samples"])
+        sig = L.signal_profile(counts)
+        assert ok and resid <= 2 ** -13 + 1e-9 and peak <= 2048 + 2 ** -13 + 1e-9, (f, resid, peak)
+        assert sig["std_counts"] >= 60 and sig["distinct_values"] >= 500, (f, sig)
+    print("PASS scaling and signal presence on all five own recordings")
+
+
+def test_gates_refuse_flat_and_misscaled_input():
+    flat = np.zeros(512 * 60)
+    ok, counts, _, _ = L.scaling_check(flat)
+    sig = L.signal_profile(counts)
+    assert ok and sig["std_counts"] < L.SIGNAL_MIN_STD_COUNTS
+    assert sig["distinct_values"] < L.SIGNAL_MIN_DISTINCT
+    raw = L.read_gdf_raw(os.path.join(ROOT, "data", "raw", "own", "test01.gdf"))
+    assert not L.scaling_check(raw["samples"] * 1e6)[0]            # microvolt-scaled: refused
+    assert not L.scaling_check(raw["samples"] * 1.5)[0]            # off-grid: refused
+    print("PASS flat input fails signal presence; misscaled input fails the scaling check")
 
 
 def test_subject_comes_from_the_file_name_or_an_override():
@@ -209,7 +257,10 @@ def test_ratings_file_is_validated(tmp_path):
 if __name__ == "__main__":
     test_pilot_is_refused_with_measured_fraction()
     test_pass_path_on_clean_real_stretch()
-    test_load_recording_end_to_end_on_a_passing_file()
+    test_markertest02_is_refused_only_for_missing_markers()
+    test_signal_without_markers_is_refused_for_both_marker_reasons()
+    test_scaling_and_signal_gates_on_every_own_recording()
+    test_gates_refuse_flat_and_misscaled_input()
     test_subject_comes_from_the_file_name_or_an_override()
     test_phase_table_is_read_from_the_markers()
     import tempfile

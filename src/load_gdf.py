@@ -17,6 +17,24 @@ wholly inside rest, task_A or task_B. --phase is ONLY a fallback for marker-less
 scored False. A marker-less file with no --phase is refused. Markers that break the
 scheme raise bp.markers.MarkerError (refused, never repaired).
 
+Gates, all run on every file and all reported (a refusal names EVERY failed gate):
+  1. Scaling check (first). Read straight from the GDF bytes, never through MNE or the
+     header's digital min/max: samples are 12-bit device counts x 2**-65
+     (COUNT_QUANTUM). counts = samples / 2**-65 must be integers to within 1e-3
+     (OpenViBE's internal float32 leaves up to 2**-13 = 1.22e-4 of residue) and lie
+     within +/-2048, else "unrecognized sample scaling".
+  2. Signal presence, in device counts: refused if std < 5 counts or fewer than 50
+     distinct values. Report-only: min / 5th percentile / median of the std of
+     consecutive 25 s blocks, so a partially dead recording is visible.
+  3. Marker presence, BEFORE MNE reads the file (MNE's GDF reader raises IndexError on a
+     missing event table): refused if there is no event table, or if any of the 12
+     required scheme codes (REQUIRED_MARKERS) is missing; the message names them.
+     0x8310-0x8312 (drift correction) are counted and reported, never gated.
+  4. Held samples (below).
+  Report-only, never gated: the header's physical min/max and digital min/max. The
+  digital bytes are float64 2.0 written into fields GDF 1.x specifies as int64, so they
+  read as +/-2.0 or +/-4.6e18 depending on the reader; never use them for a gate.
+
 Held-sample gate, applied to the raw signal BEFORE any filtering, windowing or resampling:
   - detection reused from src/inspect_gdf.py (held_profile: a sample equal to the
     previous one is "held", i.e. a reading the device did not deliver and the
@@ -87,6 +105,8 @@ from scipy.signal import resample_poly
 
 import pandas as pd
 
+import struct
+
 import manifest
 from inspect_gdf import RAIL_HI, RAIL_LO, held_profile, near_flat_segments, rail_profile
 from preprocess import highpass, win_samples
@@ -104,7 +124,87 @@ SEGMENT_S      = 10.0
 
 
 class GDFQualityError(RuntimeError):
-    """Raised when a recording fails the held-sample gate."""
+    """Raised when a recording fails any gate (scaling, signal, markers, held samples)."""
+
+
+COUNT_QUANTUM = 2.0 ** -65         # one 12-bit device count, as OpenViBE stores it
+SCALING_TOL = 1e-3                 # sub-count residue allowed (float32 leaves <= 1.22e-4)
+FULL_SCALE_COUNTS = 2048
+SIGNAL_MIN_STD_COUNTS = 5.0        # fixed 2026-10-23; real files 69.6-631.9 counts
+SIGNAL_MIN_DISTINCT = 50           # fixed 2026-10-23; real files 516-2757 values
+REQUIRED_MARKERS = (0x8001, 0x8002, 0x8007, 0x8008, 0x8101, 0x8102,
+                    0x8103, 0x8104, 0x8105, 0x8106, 0x8107, 0x8108)
+DRIFT_CODES = (0x8310, 0x8311, 0x8312)
+
+
+def read_gdf_raw(path):
+    """Header fields, samples and event table straight from the GDF 1.x bytes (one
+    channel, float64), without MNE. events is None when the file has no event table."""
+    b = open(path, "rb").read()
+    ns = struct.unpack("<I", b[252:256])[0]
+    nrec = struct.unpack("<q", b[236:244])[0]
+    if ns != 1:
+        raise GDFQualityError(f"{path}: expected one channel, header says {ns}")
+    o = 256 + 16 * ns + 80 * ns + 8 * ns
+    pmin, pmax = struct.unpack("<dd", b[o:o + 16])
+    dmin_f, dmax_f = struct.unpack("<dd", b[o + 16:o + 32])
+    dmin_i, dmax_i = struct.unpack("<qq", b[o + 16:o + 32])
+    spr = struct.unpack("<I", b[o + 32 + 80 * ns:o + 36 + 80 * ns])[0]
+    gdftype = struct.unpack("<I", b[o + 36 + 80 * ns:o + 40 + 80 * ns])[0]
+    if gdftype != 17:
+        raise GDFQualityError(f"{path}: sample type {gdftype}, expected 17 (float64)")
+    start = 256 + 256 * ns
+    end = start + nrec * spr * 8
+    x = np.frombuffer(b[start:end], "<f8")
+    events = None
+    if len(b) - end >= 8:
+        n = struct.unpack("<I", b[end + 4:end + 8])[0]
+        pos = np.frombuffer(b[end + 8:end + 8 + 4 * n], "<u4")
+        codes = np.frombuffer(b[end + 8 + 4 * n:end + 8 + 6 * n], "<u2").astype(int)
+        events = {"n": int(n), "codes": codes, "onset_s": (pos.astype(float) - 1) / NATIVE_FS}
+    return {"version": b[:8].decode("ascii", "replace").strip(), "samples": x,
+            "physical_min": pmin, "physical_max": pmax,
+            "digital_bytes_as_float64": [dmin_f, dmax_f], "digital_bytes_as_int64": [dmin_i, dmax_i],
+            "events": events, "event_table_bytes": len(b) - end}
+
+
+def scaling_check(x):
+    """(ok, counts, max sub-count residue, max |count|): samples / 2**-65 must be whole
+    device counts (to SCALING_TOL) within +/-FULL_SCALE_COUNTS."""
+    counts = x / COUNT_QUANTUM
+    resid = float(np.abs(counts - np.round(counts)).max()) if len(x) else 0.0
+    peak = float(np.abs(counts).max()) if len(x) else 0.0
+    return resid <= SCALING_TOL and peak <= FULL_SCALE_COUNTS + SCALING_TOL, counts, resid, peak
+
+
+def signal_profile(counts, fs=NATIVE_FS, block_s=25.0):
+    """std and distinct values of the device counts; report-only block-std summary."""
+    c = np.round(counts)
+    blk = int(block_s * fs)
+    stds = np.array([c[i:i + blk].std() for i in range(0, len(c) - blk + 1, blk)])
+    return {"std_counts": float(c.std()), "distinct_values": int(np.unique(c).size),
+            "block_std_min": float(stds.min()) if len(stds) else None,
+            "block_std_p5": float(np.percentile(stds, 5)) if len(stds) else None,
+            "block_std_median": float(np.median(stds)) if len(stds) else None,
+            "block_s": block_s}
+
+
+def marker_check(events):
+    """(reasons, info): no event table, or required codes missing. Drift codes counted."""
+    if events is None:
+        return (["no event table (no markers at all)",
+                 "required markers missing: " + ", ".join(f"0x{c:04X}" for c in REQUIRED_MARKERS)],
+                {"event_table": False, "n_events": 0,
+                 "required_missing": [f"0x{c:04X}" for c in REQUIRED_MARKERS],
+                 "drift_codes": {f"0x{c:04X}": 0 for c in DRIFT_CODES}})
+    present = set(events["codes"].tolist())
+    missing = [c for c in REQUIRED_MARKERS if c not in present]
+    info = {"event_table": True, "n_events": events["n"],
+            "required_missing": [f"0x{c:04X}" for c in missing],
+            "drift_codes": {f"0x{c:04X}": int((events["codes"] == c).sum()) for c in DRIFT_CODES}}
+    reasons = (["required markers missing: " + ", ".join(f"0x{c:04X}" for c in missing)]
+               if missing else [])
+    return reasons, info
 
 
 SUBJECT_NAME = re.compile(r"^S(\d+)\.gdf$", re.IGNORECASE)
@@ -202,6 +302,7 @@ def _report(path, report):
     manifest.update("own", [path], meta={path: {
         "held_fraction": round(report["held_fraction_overall"], 6),
         "held_threshold": HELD_THRESHOLD, "gate": "pass" if report["passed"] else "fail",
+        "gates": report.get("gates"),
         "quality_report": os.path.relpath(out, ROOT).replace(os.sep, "/")}})
     return out
 
@@ -258,10 +359,28 @@ def window_at(x, start_s, fs=NATIVE_FS):
 def load_recording(path, subject, phase=None):
     """Gate one GDF and return its windows; raises GDFQualityError on refusal. Phases come
     from the file's markers; `phase` is only the fallback for a marker-less file."""
-    x = read_fp1(path)
     fs = NATIVE_FS
+    raw = read_gdf_raw(path)                            # no MNE before the marker gate
+    reasons = []
+    scaling_ok, counts, resid, peak = scaling_check(raw["samples"])
+    if not scaling_ok:
+        reasons.append(f"unrecognized sample scaling (samples / 2**-65: max residue {resid:.3g}, "
+                       f"max |count| {peak:.6g})")
+    sig = signal_profile(counts)
+    signal_ok = (sig["std_counts"] >= SIGNAL_MIN_STD_COUNTS
+                 and sig["distinct_values"] >= SIGNAL_MIN_DISTINCT)
+    if scaling_ok and not signal_ok:
+        reasons.append(f"no signal: std {sig['std_counts']:.3g} counts (minimum "
+                       f"{SIGNAL_MIN_STD_COUNTS:g}), {sig['distinct_values']} distinct values "
+                       f"(minimum {SIGNAL_MIN_DISTINCT})")
+    marker_reasons, marker_info = marker_check(raw["events"])
+    reasons += marker_reasons
+    # held and rail as before, from MNE's reading, when MNE can read the file (it needs an
+    # event table); otherwise from the device counts (held equality is unaffected by scale)
+    x = read_fp1(path) if raw["events"] is not None else np.round(counts)
     overall, segments = held_profile(x, fs, SEGMENT_S)
-    passed = overall <= HELD_THRESHOLD                  # the gate: held samples only
+    held_ok = overall <= HELD_THRESHOLD                 # the held-sample gate
+    passed = held_ok and scaling_ok and signal_ok and not marker_reasons
     rail, rail_lo, rail_hi, rail_segs = rail_profile(x, fs, SEGMENT_S)   # reported, not gated
     report = {
         "file": os.path.relpath(path, ROOT).replace(os.sep, "/"),
@@ -279,6 +398,18 @@ def load_recording(path, subject, phase=None):
                      for (a, b, f), (_, _, r) in zip(segments, rail_segs, strict=True)],
         "holds": None, "window_count": 0, "windows_dropped_for_holds": None,
         "cuff_exclusion_applied": False,
+        "gates": {"scaling": scaling_ok, "signal": bool(signal_ok),
+                  "markers": not marker_reasons, "held": held_ok},
+        "refusal_reasons": None,
+        "scaling": {"quantum": COUNT_QUANTUM, "max_residue_counts": resid,
+                    "max_abs_counts": peak, "tolerance": SCALING_TOL},
+        "signal": {**sig, "min_std_counts": SIGNAL_MIN_STD_COUNTS,
+                   "min_distinct_values": SIGNAL_MIN_DISTINCT},
+        "markers": marker_info,
+        "header_report_only": {"version": raw["version"],
+                               "physical_min": raw["physical_min"], "physical_max": raw["physical_max"],
+                               "digital_bytes_as_float64": raw["digital_bytes_as_float64"],
+                               "digital_bytes_as_int64": raw["digital_bytes_as_int64"]},
     }
     worst = max(segments, key=lambda s: s[2])
     print(f"{report['file']}: held {overall:.1%} overall (threshold {HELD_THRESHOLD:.0%}), "
@@ -287,13 +418,19 @@ def load_recording(path, subject, phase=None):
           f"({rail_lo} at {RAIL_LO}, {rail_hi} at {RAIL_HI}; reported, not gated)")
     for (a, b, f), (_, _, r) in zip(segments, rail_segs):
         print(f"    {a:6.0f}-{b:6.0f} s  held {f:6.1%}  rail {r:6.2%}")
+    print(f"    signal: std {sig['std_counts']:.1f} counts, {sig['distinct_values']} distinct; "
+          f"markers: {marker_info['n_events']} events, missing "
+          f"{marker_info['required_missing'] or 'none'}")
+    if not held_ok:
+        reasons.append(f"held-sample fraction {overall:.1%} ({overall:.4f}) exceeds the "
+                       f"{HELD_THRESHOLD:.0%} threshold; effective rate "
+                       f"~{report['effective_sample_rate_hz']:.0f} Hz of {fs}")
     if not passed:
+        report["refusal_reasons"] = reasons
         out = _report(path, report)
         raise GDFQualityError(
-            f"{report['file']} refused: held-sample fraction {overall:.1%} "
-            f"({overall:.4f}) exceeds the {HELD_THRESHOLD:.0%} threshold; "
-            f"effective rate ~{report['effective_sample_rate_hz']:.0f} Hz of {fs}. "
-            f"Report: {os.path.relpath(out, ROOT)}")
+            f"{report['file']} refused: " + "; ".join(reasons)
+            + f". Report: {os.path.relpath(out, ROOT)}")
 
     W, t0, dropped, holds = windows_from_signal(x, fs)
     report.update({"holds": [{"start_s": a, "end_s": b, "level": round(float(l), 2)}

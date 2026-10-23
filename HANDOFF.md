@@ -312,18 +312,21 @@ presses the session-start key.
 
 ## 6. Hardware situation
 
-- **The quality gate.** Every own recording passes through a **held-sample gate**
-  (`src/load_gdf.py`): a file with more than 6% held samples is refused outright. The
-  threshold was fixed from the clean stretches of the pilot data.
-- **No participant has been recorded yet.** Four own recordings exist, and only one
-  passes:
+- **The quality gates** (`src/load_gdf.py`). Every own recording must pass four:
+  - **sample scaling:** whole 12-bit device counts;
+  - **signal presence:** std of at least 5 counts and at least 50 distinct values;
+  - **marker presence:** all 12 session and phase markers;
+  - **held samples:** no more than 6% held.
+- **No participant has been recorded yet, and none of the five own recordings passes all
+  four gates.** All five carry real signal:
 
-| File | Length | Held samples | Gate |
-|---|---:|---:|---|
-| `test01.gdf` | 135.9 s | 41.4% | refused |
-| `test02.gdf` | 62.3 s | 34.3% | refused |
-| `markertest02.gdf` | 28.3 s | **3.7%** | **passed** |
-| `markertest03.gdf` | 63.7 s | 9.4% | refused |
+| File | Length | Held samples | Markers | Result |
+|---|---:|---:|---|---|
+| `test01.gdf` | 135.9 s | 41.4% | none of ours | refused |
+| `test02.gdf` | 62.3 s | 34.3% | none of ours | refused |
+| `markertest02.gdf` | 28.3 s | 3.7% | 4 of 12 | refused (markers) |
+| `markertest03.gdf` | 63.7 s | 9.4% | all 12 | refused (held samples) |
+| `markertest06.gdf` | 803.8 s | 4.0% | no event table | refused (markers) |
 
 - **Expect to record roughly one session in two again.**
 - **The cause of the held samples is not established.** The files show OpenViBE

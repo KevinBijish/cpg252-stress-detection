@@ -7,7 +7,7 @@
   "header_fs": 512,
   "held_fraction_overall": 0.03690927906174543,
   "held_threshold": 0.06,
-  "passed": true,
+  "passed": false,
   "effective_sample_rate_hz": 493.1,
   "rail_values": [
     -2048,
@@ -38,8 +38,65 @@
       "rail_fraction": 0.0
     }
   ],
-  "holds": [],
-  "window_count": 1,
-  "windows_dropped_for_holds": 0,
-  "cuff_exclusion_applied": false
+  "holds": null,
+  "window_count": 0,
+  "windows_dropped_for_holds": null,
+  "cuff_exclusion_applied": false,
+  "gates": {
+    "scaling": true,
+    "signal": true,
+    "markers": false,
+    "held": true
+  },
+  "refusal_reasons": [
+    "required markers missing: 0x8101, 0x8102, 0x8103, 0x8104, 0x8105, 0x8106, 0x8107, 0x8108"
+  ],
+  "scaling": {
+    "quantum": 2.710505431213761e-20,
+    "max_residue_counts": 2.2113324519068556e-05,
+    "max_abs_counts": 371.0000221133245,
+    "tolerance": 0.001
+  },
+  "signal": {
+    "std_counts": 69.55169864687618,
+    "distinct_values": 516,
+    "block_std_min": 63.413528875418955,
+    "block_std_p5": 63.413528875418955,
+    "block_std_median": 63.413528875418955,
+    "block_s": 25.0,
+    "min_std_counts": 5.0,
+    "min_distinct_values": 50
+  },
+  "markers": {
+    "event_table": true,
+    "n_events": 16,
+    "required_missing": [
+      "0x8101",
+      "0x8102",
+      "0x8103",
+      "0x8104",
+      "0x8105",
+      "0x8106",
+      "0x8107",
+      "0x8108"
+    ],
+    "drift_codes": {
+      "0x8310": 0,
+      "0x8311": 0,
+      "0x8312": 0
+    }
+  },
+  "header_report_only": {
+    "version": "GDF 1.25",
+    "physical_min": -1.7014117331926443e+38,
+    "physical_max": 1.7014117331926443e+38,
+    "digital_bytes_as_float64": [
+      -2.0,
+      1.9999999999999998
+    ],
+    "digital_bytes_as_int64": [
+      -4611686018427387904,
+      4611686018427387903
+    ]
+  }
 }

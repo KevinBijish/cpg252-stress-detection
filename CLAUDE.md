@@ -398,9 +398,23 @@ commands for every dataset, including the Nirabi subject list, are in the README
   and `evaluation.scored_split` (calib / scored / calibrated rows) are the single
   definition of the rows every consumer uses. Subjects without a calibration window
   are excluded from calibration mode only; the stretch is never moved.
-- **Own GDF data goes through `src/load_gdf.py` only.** Its held-sample gate (reusing
-  `inspect_gdf.held_profile`) refuses any recording with more than 6% held samples by
-  raising; never bypass it, lower it after seeing data, or fill gaps.
+- **Own GDF data goes through `src/load_gdf.py` only.** Four gates, all run on every
+  file, and a refusal names every failure (2026-10-23). Never bypass a gate, move a
+  threshold after seeing data, or fill gaps.
+  1. **Scaling (raw bytes, before MNE):** samples are 12-bit device counts × 2⁻⁶⁵
+     (`COUNT_QUANTUM`). Counts must be whole to within 1e-3 and within ±2048, else
+     "unrecognized sample scaling". Never use the header's digital min/max for a gate:
+     they are float64 2.0 in int64 fields, so they read as ±2.0 or ±4.6e18. They are
+     logged report-only.
+  2. **Signal presence, in counts:** refused if std < 5 or fewer than 50 distinct
+     values. Fixed; real files are 69.6–631.9 std and 516–2,757 distinct values.
+  3. **Marker presence (before MNE, whose reader raises on a missing event table):**
+     refused without an event table or without any of the 12 required codes
+     (`REQUIRED_MARKERS`); the missing codes are named. 0x8310–0x8312 are reported,
+     never gated.
+  4. **Held samples:** refused above 6% (`inspect_gdf.held_profile`).
+  No own recording passes all four yet (README, 2026-10-23); the `--phase` fallback for
+  marker-less files is unreachable while the marker gate stands.
   - **Subject** comes from an `S<nn>.gdf` file name (`--subject` overrides it); any other
     name without `--subject` is refused.
   - **Phases come from the file's markers** (`bp/markers.py`): each window is tagged

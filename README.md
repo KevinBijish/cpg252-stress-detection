@@ -1968,6 +1968,61 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Scaling, signal-presence and marker-presence gates (2026-10-23).**
+- **What prompted them:** `markertest06.gdf` (13.4 min) holds good signal and no
+  event table, so no markers at all.
+  - **It would have cleared the held-sample gate** at 4.01%.
+  - **It was refused only by accident.** MNE's GDF reader raises a bare `IndexError` on
+    a missing event table, so the loader crashed instead of refusing with a reason.
+  - **Two gates were added because of it:** marker presence, which also catches empty
+    recordings like this one, and signal presence.
+- **A misreading, corrected here.** The file was first read as "no EEG" (stored-sample
+  std 2.56e-18). That was a misinterpretation of the storage scaling: OpenViBE stores 12-bit
+  device counts × 2⁻⁶⁵ (full scale ±2048 counts = ±2⁻⁵⁴ = 5.551e-17).
+  - In counts the file has std 94.6, 1,586 distinct values and a 1/f spectrum (relative
+    delta 0.633, against 0.078 for white noise). It contains real signal.
+  - Every own recording is stored on this scale.
+  - The header's digital min/max cannot be used: they are float64 2.0 written into fields
+    GDF 1.x specifies as int64, so they read as ±2.0 or ±4.6e18 depending on the reader.
+    They are logged, report-only.
+- **The gates** (`src/load_gdf.py`, run on the raw GDF bytes before MNE). Every gate runs,
+  and a refusal names every failed one:
+  1. **Scaling:** counts = samples / 2⁻⁶⁵ must be whole numbers to within 1e-3 and within
+     ±2048, else "unrecognized sample scaling". OpenViBE's internal float32 leaves up to
+     2⁻¹³ (1.22e-4) of sub-count residue; all five files show exactly that, and pass.
+  2. **Signal presence, in device counts:** refused if std < 5 counts or fewer than 50
+     distinct values.
+     - **Not a tuning knob.** Observed std across the five own recordings is 69.6, 94.6,
+       229.3, 576.9 and 631.9 counts, with 516 to 2,757 distinct values. A dead channel
+       gives std near zero and a handful of distinct values.
+     - **Both thresholds sit in a gap of more than an order of magnitude on each side,**
+       so their exact values cannot change any decision. Fixed now, never revisited.
+     - **Report-only:** min, 5th percentile and median of the std of consecutive 25 s
+       blocks, so a partially dead recording is visible.
+  3. **Marker presence:** refused with no event table, or with any of the 12 required
+     codes missing (0x8001, 0x8002, 0x8007, 0x8008, 0x8101–0x8108); the message names the
+     missing codes. Drift-correction codes 0x8310–0x8312 are counted and never gate. An
+     unexpected marker still refuses the session, and 0x8100 is still ignored.
+  4. **Held samples,** unchanged at 6%.
+- **Regression on every own recording:**
+
+| Recording | Length | Counts std | Distinct values | Held | Rail | Scaling | Signal | Markers | Held gate | Result |
+|---|---:|---:|---:|---:|---:|---|---|---|---|---|
+| test01 | 135.9 s | 229.3 | 1,693 | 41.37% | 0.16% | pass | pass | **fail**: no scheme codes (drift codes only) | **fail** | refused |
+| test02 | 62.3 s | 631.9 | 2,757 | 34.33% | 4.53% | pass | pass | **fail**: no scheme codes (drift codes only) | **fail** | refused |
+| markertest02 | 28.3 s | 69.6 | 516 | 3.69% | 0.00% | pass | pass | **fail**: 0x8101–0x8108 missing | pass | **refused (previously passed)** |
+| markertest03 | 63.7 s | 576.9 | 2,357 | 9.38% | 4.95% | pass | pass | pass (all 12) | **fail** | refused |
+| markertest06 | 803.8 s | 94.6 | 1,586 | 4.01% | 0.02% | pass | pass | **fail**: no event table, all 12 missing | pass | refused |
+
+- **No own recording passes all gates.** `markertest02`, the only file that passed before,
+  is now refused because it carries only 4 of the 12 required markers. The thresholds
+  were not weakened.
+  - **Consequences:**
+    - No real recording can exercise `load_recording`'s full pass path end to end; the
+      windowing path keeps its real-data test on test01's first 60 s.
+    - The `--phase` fallback for marker-less files can no longer be reached, because a
+      file without markers is refused.
+
 **Session times revised; renames (2026-10-17, later the same day).**
 - **Baseline cuffs** at −4:00, −2:30 and −1:00, 90 s apart against venous congestion
   from repeated inflations.

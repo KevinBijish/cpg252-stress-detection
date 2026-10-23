@@ -376,11 +376,14 @@ acquisition server's own markers.
 
 ## 9. Known constraints
 
-- **About half of sessions may need recording again.** Three of the four own recordings
-  so far have failed the 6% held-sample gate: test01 (41.4%), test02 (34.3%) and
-  markertest03 (9.4%). Only markertest02 (3.7%) passed. Of the two most recent
-  recordings (16 October, with the session scenario), one passed and one failed. Expect
-  to record roughly one session in two again.
+- **About half of sessions may need recording again.**
+  - **Held samples:** three of the five own recordings fail the 6% held-sample gate:
+    test01 (41.4%), test02 (34.3%) and markertest03 (9.4%).
+  - **Markers:** a session is also refused if any of the 12 phase and anchor markers is
+    missing. The marker tests markertest02 (held 3.7%, only 4 markers) and
+    markertest06 (held 4.0%, no markers at all) fail on that alone.
+  - **Expect to record roughly one session in two again,** and check the markers the
+    same day (section 7).
 - **OpenViBE writes every keyboard marker twice,** 3.9–37.1 ms apart. The parser
   collapses same-code markers within 250 ms into one event.
 - **Speaking the task answers puts muscle activity into the Fp1 signal.** This is a

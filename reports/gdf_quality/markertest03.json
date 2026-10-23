@@ -65,5 +65,53 @@
   "holds": null,
   "window_count": 0,
   "windows_dropped_for_holds": null,
-  "cuff_exclusion_applied": false
+  "cuff_exclusion_applied": false,
+  "gates": {
+    "scaling": true,
+    "signal": true,
+    "markers": true,
+    "held": false
+  },
+  "refusal_reasons": [
+    "held-sample fraction 9.4% (0.0938) exceeds the 6% threshold; effective rate ~464 Hz of 512"
+  ],
+  "scaling": {
+    "quantum": 2.710505431213761e-20,
+    "max_residue_counts": 0.00012207031977595761,
+    "max_abs_counts": 2048.00012207032,
+    "tolerance": 0.001
+  },
+  "signal": {
+    "std_counts": 576.9452068260102,
+    "distinct_values": 2357,
+    "block_std_min": 320.6699787495934,
+    "block_std_p5": 346.3605481984846,
+    "block_std_median": 577.5756732385057,
+    "block_s": 25.0,
+    "min_std_counts": 5.0,
+    "min_distinct_values": 50
+  },
+  "markers": {
+    "event_table": true,
+    "n_events": 48,
+    "required_missing": [],
+    "drift_codes": {
+      "0x8310": 0,
+      "0x8311": 0,
+      "0x8312": 0
+    }
+  },
+  "header_report_only": {
+    "version": "GDF 1.25",
+    "physical_min": -1.7014117331926443e+38,
+    "physical_max": 1.7014117331926443e+38,
+    "digital_bytes_as_float64": [
+      -2.0,
+      1.9999999999999998
+    ],
+    "digital_bytes_as_int64": [
+      -4611686018427387904,
+      4611686018427387903
+    ]
+  }
 }

@@ -301,5 +301,52 @@
       -4611686018427387904,
       4611686018427387903
     ]
+  },
+  "worst_segment_held": {
+    "start_s": 120.0,
+    "end_s": 130.0,
+    "held_fraction": 0.041602
+  },
+  "per_phase": {
+    "rest": {
+      "start_sample": 16494,
+      "end_sample": 34308,
+      "duration_s": 34.793,
+      "grid_slots": 1,
+      "windows_dropped_for_holds": 0,
+      "windows_kept": 1
+    },
+    "task_A": {
+      "start_sample": 51994,
+      "end_sample": 69966,
+      "duration_s": 35.1016,
+      "grid_slots": 0,
+      "windows_dropped_for_holds": 0,
+      "windows_kept": 0
+    },
+    "recovery_A": {
+      "start_sample": 87935,
+      "end_sample": 111103,
+      "duration_s": 45.25,
+      "grid_slots": 2,
+      "windows_dropped_for_holds": 0,
+      "windows_kept": 2
+    },
+    "task_B": {
+      "start_sample": 129088,
+      "end_sample": 146809,
+      "duration_s": 34.6113,
+      "grid_slots": 0,
+      "windows_dropped_for_holds": 0,
+      "windows_kept": 0
+    },
+    "recovery_B": {
+      "start_sample": 164656,
+      "end_sample": 182624,
+      "duration_s": 35.0938,
+      "grid_slots": 1,
+      "windows_dropped_for_holds": 0,
+      "windows_kept": 1
+    }
   }
 }

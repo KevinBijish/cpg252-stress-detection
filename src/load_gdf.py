@@ -499,6 +499,9 @@ def load_recording(path, subject, phase=None, ratings_path=None):
                                "digital_bytes_as_int64": raw["digital_bytes_as_int64"]},
     }
     worst = max(segments, key=lambda s: s[2])
+    # a burst can cost several windows while barely moving the overall fraction
+    report["worst_segment_held"] = {"start_s": round(worst[0], 3), "end_s": round(worst[1], 3),
+                                    "held_fraction": round(worst[2], 6)}
     print(f"{report['file']}: held {overall:.1%} overall (threshold {HELD_THRESHOLD:.0%}), "
           f"~{report['effective_sample_rate_hz']:.0f} Hz effective; worst 10 s segment "
           f"{worst[0]:.0f}-{worst[1]:.0f} s at {worst[2]:.1%}; rail saturation {rail:.2%} "
@@ -552,6 +555,22 @@ def load_recording(path, subject, phase=None, ratings_path=None):
         else:
             print("  WARNING: no rest phase markers; calibration will refuse this session")
         names = phase_of_window_samples(phases, starts, w).astype(str)
+        # per phase: grid slots wholly inside it, how many holds removed, how many kept
+        _, step = win_samples(fs)
+        slots = phase_of_window_samples(phases, np.arange(0, len(x) - w + 1, step), w)
+        grid_names = names[:n]                  # the calibration window is off-grid
+        report["per_phase"] = {
+            p.phase: {"start_sample": int(p.start_sample), "end_sample": int(p.end_sample),
+                      "duration_s": round((p.end_sample - p.start_sample) / fs, 4),
+                      "grid_slots": int((slots == p.phase).sum()),
+                      "windows_dropped_for_holds": int((slots == p.phase).sum()
+                                                       - (grid_names == p.phase).sum()),
+                      "windows_kept": int((grid_names == p.phase).sum())}
+            for p in phases.itertuples()}
+        _report(path, report)
+        for ph_name, v in report["per_phase"].items():
+            print(f"    {ph_name:11s} {v['duration_s']:8.2f} s  grid slots {v['grid_slots']:2d}  "
+                  f"dropped for holds {v['windows_dropped_for_holds']:2d}  kept {v['windows_kept']:2d}")
         phase_int = np.array([PHASE_INT.get(p, 0) for p in names], dtype=int)
         scored = np.isin(names, SCORED_PHASES)
         y_binary, y_three, labelled = session_labels(names, subject, read_ratings(ratings_path))

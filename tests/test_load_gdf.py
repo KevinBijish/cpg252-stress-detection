@@ -250,6 +250,12 @@ def test_cli_on_markertest05_with_fixture_ratings_is_blocked_from_reporting():
     r = subprocess.run(cli + ["--out", "dryrun_markertest05"], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr
     npz = os.path.join(ROOT, "data", "processed", "dryrun_markertest05_windows.npz")
+    rep = json.load(open(os.path.join(ROOT, "reports", "gdf_quality", "markertest05.json")))
+    assert rep["worst_segment_held"] == {"start_s": 210.0, "end_s": 220.0, "held_fraction": 0.379102}
+    assert {p: (v["grid_slots"], v["windows_dropped_for_holds"], v["windows_kept"])
+            for p, v in rep["per_phase"].items()} == {
+        "rest": (1, 0, 1), "task_A": (2, 2, 0), "recovery_A": (1, 0, 1),
+        "task_B": (1, 0, 1), "recovery_B": (1, 0, 1)}
     d = dict(np.load(npz))
     assert d["X"].shape == (33, 5000) and d["X"].dtype == np.float32
     assert (d["provenance"] == "synthetic").all()

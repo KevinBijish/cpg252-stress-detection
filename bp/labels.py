@@ -82,6 +82,31 @@ def phase_of_windows(phases: pd.DataFrame, t_start, win_s: float) -> np.ndarray:
     return _assign(subj, sess, t, t + win_s, phases)
 
 
+def phase_of_window_samples(phases: pd.DataFrame, start, win: int) -> np.ndarray:
+    """phase_of_windows in integer samples, for a real recording (src/load_gdf.py):
+    `start` are window start sample indices, `win` the window length in samples, and the
+    phase table must carry start_sample / end_sample (bp.markers with fs). A window is
+    inside a phase iff start_sample <= start and start + win <= end_sample, compared as
+    integers, so no rounding of a marker time can move a window across a boundary."""
+    phases = validate_phases(phases)
+    for c in ("start_sample", "end_sample"):
+        if c not in phases:
+            raise ValueError(f"phase table has no {c} column; it was not built in samples")
+    s = np.asarray(start)
+    if s.size and not np.issubdtype(s.dtype, np.integer):
+        raise TypeError(f"window starts must be integer sample indices, got {s.dtype}")
+    s = s.astype(np.int64)
+    if int(win) != win:
+        raise TypeError(f"window length must be a whole number of samples, got {win!r}")
+    if phases.empty:
+        return np.full(len(s), "straddle", dtype=object)
+    p = phases.assign(start_s=phases["start_sample"].astype(np.int64),
+                      end_s=phases["end_sample"].astype(np.int64))
+    subj = np.full(len(s), phases["subject"].iloc[0], dtype=object)
+    sess = np.full(len(s), phases["session"].iloc[0], dtype=object)
+    return _assign(subj, sess, s, s + int(win), p)
+
+
 def _assign(subject, session, lo, hi, phases):
     """Phase whose interval contains [lo, hi] (a point when lo == hi), else 'straddle'."""
     out = np.full(len(lo), "straddle", dtype=object)

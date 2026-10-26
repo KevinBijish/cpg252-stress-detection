@@ -1,7 +1,7 @@
 {
   "file": "data/raw/own/markertest03.gdf",
   "subject": 0,
-  "phase": 1,
+  "phase": null,
   "duration_s": 63.688,
   "samples": 32608,
   "header_fs": 512,
@@ -100,6 +100,16 @@
       "0x8311": 0,
       "0x8312": 0
     }
+  },
+  "reader_alignment": {
+    "samples_ours": 32608,
+    "samples_mne": 32608,
+    "fs_ours": 512,
+    "fs_mne": 512.0,
+    "events_ours": 48,
+    "events_mne": 48,
+    "events_disagreeing": 0,
+    "agree": true
   },
   "header_report_only": {
     "version": "GDF 1.25",

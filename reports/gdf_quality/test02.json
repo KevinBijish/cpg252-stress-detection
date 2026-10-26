@@ -1,7 +1,7 @@
 {
   "file": "data/raw/own/test02.gdf",
   "subject": 0,
-  "phase": 1,
+  "phase": null,
   "duration_s": 62.312,
   "samples": 31904,
   "header_fs": 512,
@@ -114,6 +114,16 @@
       "0x8311": 186,
       "0x8312": 184
     }
+  },
+  "reader_alignment": {
+    "samples_ours": 31904,
+    "samples_mne": 31904,
+    "fs_ours": 512,
+    "fs_mne": 512.0,
+    "events_ours": 393,
+    "events_mne": 393,
+    "events_disagreeing": 0,
+    "agree": true
   },
   "header_report_only": {
     "version": "GDF 1.25",

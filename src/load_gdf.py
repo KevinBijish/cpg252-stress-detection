@@ -9,13 +9,22 @@ whose name is not S<nn>.gdf and has no --subject is refused.
 
 Phase: for a file carrying our scheme's phase markers (bp/markers.py), the phase table
 is read from the markers and each window is tagged with the phase its whole span falls
-inside (bp.labels.phase_of_windows). A window straddling a boundary, or outside every
+inside (bp.labels.phase_of_window_samples). A window straddling a boundary, or outside every
 phase, is 'straddle' and unscored. Integer `phase` keeps the interface meaning: 1 rest,
 2 task (task_A / task_B), 0 for recovery and straddle. `scored` is True for windows
 wholly inside rest, task_A or task_B. --phase is ONLY a fallback for marker-less files
 (e.g. the pilots test01 / test02): every window gets that phase, phase_name 'unmarked',
 scored False. A marker-less file with no --phase is refused. Markers that break the
 scheme raise bp.markers.MarkerError (refused, never repaired).
+
+Integer samples throughout (2026-10-26): marker positions come from our own parse of the
+GDF event table (read_gdf_raw: 0-based index = POS - 1), never from MNE's annotation
+onsets, which are rounded to 6 decimals. Phase boundaries, window starts and the
+calibration cut are integer sample indices at 512 Hz, and every comparison between them
+is made in samples. Seconds (t_start, rest_start_s, ...) are display copies. Because the
+samples come from MNE and the markers from our parse, the two readers must agree on the
+file (reader_alignment: sample count, sampling rate, and every event's code and sample
+index); a disagreement refuses the file.
 
 Gates, all run on every file and all reported (a refusal names EVERY failed gate):
   1. Scaling check (first). Read straight from the GDF bytes, never through MNE or the
@@ -73,9 +82,10 @@ Labels (files with phase markers):
 Calibration (files with phase markers): the same rule as for every dataset - the first
 25 s of the first rest recording - anchored at the rest START MARKER (0x8007) instead of
 t = 0, because a session's rest begins at its marker. One extra window is cut exactly at
-the rest marker (snapped to the nearest sample), through the same hold/high-pass path as
-the grid windows; it is the calibration window. The scoring grid itself is unchanged.
-rest_start_s / rest_end_s / phase_source are stored per window, and
+the rest marker's sample index, through the same hold/high-pass path as the grid
+windows; it is the calibration window. The scoring grid itself is unchanged.
+start_sample / native_fs / rest_start_sample / rest_end_sample / phase_source are stored
+per window (and rest_start_s / rest_end_s as display copies), and
 baseline_bandpower.calibration_split uses them: calibration window = the one at the
 marker, and every window overlapping [rest start, rest start + 25 s) is excluded from
 scoring. A session whose rest phase is shorter than 25 s loads, but calibration_split
@@ -139,10 +149,16 @@ DRIFT_CODES = (0x8310, 0x8311, 0x8312)
 
 def read_gdf_raw(path):
     """Header fields, samples and event table straight from the GDF 1.x bytes (one
-    channel, float64), without MNE. events is None when the file has no event table."""
+    channel, float64), without MNE. events is None when the file has no event table.
+
+    Event positions are kept as integers. GDF's POS is 1-based (MNE's reader subtracts 1
+    the same way), so the 0-based sample index is POS - 1; every POS must lie in
+    [1, n_samples], else the file is refused. onset_s = sample / fs is for display and
+    logging only: every comparison uses `sample`."""
     b = open(path, "rb").read()
     ns = struct.unpack("<I", b[252:256])[0]
     nrec = struct.unpack("<q", b[236:244])[0]
+    dur_num, dur_den = struct.unpack("<II", b[244:252])     # record duration, s (rational)
     if ns != 1:
         raise GDFQualityError(f"{path}: expected one channel, header says {ns}")
     o = 256 + 16 * ns + 80 * ns + 8 * ns
@@ -156,13 +172,22 @@ def read_gdf_raw(path):
     start = 256 + 256 * ns
     end = start + nrec * spr * 8
     x = np.frombuffer(b[start:end], "<f8")
+    if spr * dur_den % dur_num:
+        raise GDFQualityError(f"{path}: {spr} samples per {dur_num}/{dur_den} s record is "
+                              "not a whole sampling rate")
+    fs = spr * dur_den // dur_num
     events = None
     if len(b) - end >= 8:
         n = struct.unpack("<I", b[end + 4:end + 8])[0]
-        pos = np.frombuffer(b[end + 8:end + 8 + 4 * n], "<u4")
+        pos = np.frombuffer(b[end + 8:end + 8 + 4 * n], "<u4").astype(np.int64)
         codes = np.frombuffer(b[end + 8 + 4 * n:end + 8 + 6 * n], "<u2").astype(int)
-        events = {"n": int(n), "codes": codes, "onset_s": (pos.astype(float) - 1) / NATIVE_FS}
-    return {"version": b[:8].decode("ascii", "replace").strip(), "samples": x,
+        if n and (pos.min() < 1 or pos.max() > len(x)):
+            raise GDFQualityError(f"{path}: event POS outside [1, {len(x)}] (min {pos.min()}, "
+                                  f"max {pos.max()}); POS is 1-based, so this file breaks "
+                                  "the convention")
+        events = {"n": int(n), "codes": codes, "sample": pos - 1,
+                  "onset_s": (pos - 1) / fs}
+    return {"version": b[:8].decode("ascii", "replace").strip(), "samples": x, "fs": int(fs),
             "physical_min": pmin, "physical_max": pmax,
             "digital_bytes_as_float64": [dmin_f, dmax_f], "digital_bytes_as_int64": [dmin_i, dmax_i],
             "events": events, "event_table_bytes": len(b) - end}
@@ -284,14 +309,52 @@ def phase_table(path, subject):
     return BPM.phase_table_from_gdf(path, subject, 1)
 
 
-def read_fp1(path):
+def _read_mne(path):
     raw = mne.io.read_raw_gdf(path, preload=True, verbose="ERROR")
     if raw.info["sfreq"] != NATIVE_FS:
         raise GDFQualityError(f"{path}: header sampling rate {raw.info['sfreq']:g} Hz, "
                               f"expected {NATIVE_FS}")
     if len(raw.ch_names) != 1:
         raise GDFQualityError(f"{path}: expected one channel (Fp1), got {raw.ch_names}")
-    return raw.get_data()[0] * 1e6
+    return raw
+
+
+def read_fp1(path):
+    return _read_mne(path).get_data()[0] * 1e6
+
+
+def reader_alignment(parsed, mne_raw):
+    """(reasons, info): our byte parse and MNE must agree on the same file, since the
+    samples come from MNE and the markers from our parse. Sample count and sampling rate
+    must match, and every event must match in code and in sample index. MNE's annotation
+    onsets are rounded to 6 decimals (at most 2.6e-4 samples at 512 Hz), so rounding
+    onset * fs to the nearest integer recovers its index exactly."""
+    reasons = []
+    n_ours, n_mne = len(parsed["samples"]), int(mne_raw.n_times)
+    if n_ours != n_mne:
+        reasons.append(f"readers disagree on sample count: ours {n_ours}, MNE {n_mne}")
+    if parsed["fs"] != mne_raw.info["sfreq"]:
+        reasons.append(f"readers disagree on sampling rate: ours {parsed['fs']}, "
+                       f"MNE {mne_raw.info['sfreq']:g}")
+    ann = mne_raw.annotations
+    ev = parsed["events"]
+    mne_idx = np.round(np.asarray(ann.onset) * mne_raw.info["sfreq"]).astype(np.int64)
+    mne_codes = [int(d) if str(d).isdigit() else None for d in ann.description]
+    if len(mne_idx) != ev["n"]:
+        reasons.append(f"readers disagree on event count: ours {ev['n']}, MNE {len(mne_idx)}")
+        n_bad = None
+    else:
+        bad = (mne_idx != ev["sample"]) | (np.array(mne_codes, dtype=object) != ev["codes"])
+        n_bad = int(bad.sum())
+        if n_bad:
+            i = int(np.flatnonzero(bad)[0])
+            reasons.append(f"readers disagree on {n_bad} of {ev['n']} events (first: ours "
+                           f"0x{ev['codes'][i]:04X} at sample {ev['sample'][i]}, MNE "
+                           f"{mne_codes[i]} at sample {mne_idx[i]})")
+    return reasons, {"samples_ours": n_ours, "samples_mne": n_mne, "fs_ours": parsed["fs"],
+                     "fs_mne": float(mne_raw.info["sfreq"]), "events_ours": ev["n"],
+                     "events_mne": len(mne_idx), "events_disagreeing": n_bad,
+                     "agree": not reasons}
 
 
 def _report(path, report):
@@ -307,20 +370,26 @@ def _report(path, report):
     return out
 
 
-def windows_from_signal(x, fs=NATIVE_FS):
+def grid_windows(x, fs=NATIVE_FS):
     """For a signal that has PASSED the gate: split at near-flat holds, high-pass each
     hold-free run, keep grid windows lying wholly inside one run, resample each to 200 Hz.
-    Returns (windows at 200 Hz, start times in s, grid windows dropped, holds)."""
+    Returns (windows at 200 Hz, start sample indices (int), grid windows dropped, holds)."""
     runs, xf, holds = _prepare(x, fs)
     w, s = win_samples(fs)
-    W, t0, dropped = [], [], 0
+    W, starts, dropped = [], [], 0
     for start in range(0, len(x) - w + 1, s):
         if any(a <= start and start + w <= b for a, b in runs):
             W.append(_resample(xf, start, w))
-            t0.append(start / fs)
+            starts.append(start)
         else:
             dropped += 1
-    return W, t0, dropped, holds
+    return W, starts, dropped, holds
+
+
+def windows_from_signal(x, fs=NATIVE_FS):
+    """grid_windows with start times in seconds, for display (start / fs)."""
+    W, starts, dropped, holds = grid_windows(x, fs)
+    return W, [s / fs for s in starts], dropped, holds
 
 
 def _prepare(x, fs):
@@ -344,16 +413,18 @@ def _resample(xf, start, w):
     return resample_poly(seg - seg.mean(), 25, 64)          # 512 * 25 / 64 = 200 Hz
 
 
-def window_at(x, start_s, fs=NATIVE_FS):
-    """One window starting at start_s (snapped to the nearest sample), cut through the
-    same hold / high-pass / resample path as the grid windows. Returns (window, snapped
-    start in s), or (None, snapped start) if it is not wholly inside one hold-free run."""
+def window_at_sample(x, start, fs=NATIVE_FS):
+    """One window starting at sample index `start` (an integer, e.g. a marker's), cut
+    through the same hold / high-pass / resample path as the grid windows. Returns the
+    window, or None if it is not wholly inside one hold-free run."""
+    if start != int(start):
+        raise TypeError(f"window start must be an integer sample index, got {start!r}")
     runs, xf, _ = _prepare(x, fs)
     w, _ = win_samples(fs)
-    start = int(round(start_s * fs))
+    start = int(start)
     if start >= 0 and any(a <= start and start + w <= b for a, b in runs):
-        return _resample(xf, start, w), start / fs
-    return None, start / fs
+        return _resample(xf, start, w)
+    return None
 
 
 def load_recording(path, subject, phase=None):
@@ -377,10 +448,18 @@ def load_recording(path, subject, phase=None):
     reasons += marker_reasons
     # held and rail as before, from MNE's reading, when MNE can read the file (it needs an
     # event table); otherwise from the device counts (held equality is unaffected by scale)
-    x = read_fp1(path) if raw["events"] is not None else np.round(counts)
+    align_reasons, align_info = [], None
+    if raw["events"] is not None:
+        mraw = _read_mne(path)
+        x = mraw.get_data()[0] * 1e6
+        # two readers of one file (samples from MNE, markers from our parse): must agree
+        align_reasons, align_info = reader_alignment(raw, mraw)
+        reasons += align_reasons
+    else:
+        x = np.round(counts)
     overall, segments = held_profile(x, fs, SEGMENT_S)
     held_ok = overall <= HELD_THRESHOLD                 # the held-sample gate
-    passed = held_ok and scaling_ok and signal_ok and not marker_reasons
+    passed = held_ok and scaling_ok and signal_ok and not marker_reasons and not align_reasons
     rail, rail_lo, rail_hi, rail_segs = rail_profile(x, fs, SEGMENT_S)   # reported, not gated
     report = {
         "file": os.path.relpath(path, ROOT).replace(os.sep, "/"),
@@ -406,6 +485,7 @@ def load_recording(path, subject, phase=None):
         "signal": {**sig, "min_std_counts": SIGNAL_MIN_STD_COUNTS,
                    "min_distinct_values": SIGNAL_MIN_DISTINCT},
         "markers": marker_info,
+        "reader_alignment": align_info,                 # None: no event table, MNE cannot read
         "header_report_only": {"version": raw["version"],
                                "physical_min": raw["physical_min"], "physical_max": raw["physical_max"],
                                "digital_bytes_as_float64": raw["digital_bytes_as_float64"],
@@ -432,38 +512,39 @@ def load_recording(path, subject, phase=None):
             f"{report['file']} refused: " + "; ".join(reasons)
             + f". Report: {os.path.relpath(out, ROOT)}")
 
-    W, t0, dropped, holds = windows_from_signal(x, fs)
+    W, starts, dropped, holds = grid_windows(x, fs)
     report.update({"holds": [{"start_s": a, "end_s": b, "level": round(float(l), 2)}
                              for a, b, l in holds],
                    "window_count": len(W), "windows_dropped_for_holds": dropped})
     _report(path, report)                       # hashes the file: the marker read needs it
     n = len(W)
-    w, _ = win_samples(fs)                      # native-rate window, as windows_from_signal
+    w, _ = win_samples(fs)                      # native-rate window, as grid_windows
     phases = phase_table(path, subject)
-    W, t0 = list(W), list(t0)
-    rest_start = rest_end = np.nan
+    W, starts = list(W), list(starts)
+    rest_start = rest_end = -1                  # sample indices; -1 = no rest phase
     if phases is not None:
-        from bp.labels import SCORED_PHASES, phase_of_windows
+        from bp.labels import SCORED_PHASES, phase_of_window_samples
         if phase is not None:
             print(f"  {report['file']} carries phase markers: --phase {phase} ignored")
         rest = phases[phases["phase"] == "rest"]
         if len(rest):
-            # calibration window: exactly at the rest start marker, same cutting path
-            cw, rest_start = window_at(x, float(rest["start_s"].iloc[0]), fs)
-            rest_end = float(rest["end_s"].iloc[0])
-            if rest_end - rest_start < CALIB_S:
-                print(f"  WARNING: rest phase lasts {rest_end - rest_start:.1f} s, shorter "
-                      f"than the {CALIB_S:g} s calibration stretch; calibration will refuse "
-                      "this session")
+            # calibration window: exactly at the rest start marker's sample, same cutting path
+            rest_start = int(rest["start_sample"].iloc[0])
+            rest_end = int(rest["end_sample"].iloc[0])
+            cw = window_at_sample(x, rest_start, fs)
+            if rest_end - rest_start < int(CALIB_S * fs):
+                print(f"  WARNING: rest phase lasts {(rest_end - rest_start) / fs:.1f} s, "
+                      f"shorter than the {CALIB_S:g} s calibration stretch; calibration "
+                      "will refuse this session")
             elif cw is None:
-                print(f"  calibration window at the rest marker ({rest_start:.3f} s) "
+                print(f"  calibration window at the rest marker ({rest_start / fs:.3f} s) "
                       "touches a hold: no calibration window")
             else:
                 W.append(cw)
-                t0.append(rest_start)
+                starts.append(rest_start)
         else:
             print("  WARNING: no rest phase markers; calibration will refuse this session")
-        names = phase_of_windows(phases, t0, w / fs).astype(str)
+        names = phase_of_window_samples(phases, starts, w).astype(str)
         phase_int = np.array([PHASE_INT.get(p, 0) for p in names], dtype=int)
         scored = np.isin(names, SCORED_PHASES)
         y_binary, y_three, labelled = session_labels(names, subject, read_ratings())
@@ -482,12 +563,17 @@ def load_recording(path, subject, phase=None):
         labelled = np.zeros(n, dtype=bool)
         source = "argument"
     n = len(W)
+    starts = np.array(starts, dtype=np.int64)
+    sec = lambda v: v / fs if v >= 0 else np.nan          # display copies only
     return {"X": np.array(W, dtype=np.float32).reshape(n, TARGET_FS * w // fs),
-            "t_start": np.array(t0, dtype=float), "subject": np.full(n, subject),
+            "t_start": starts / fs, "start_sample": starts, "native_fs": np.full(n, fs),
+            "subject": np.full(n, subject),
             "phase": phase_int, "phase_name": names, "scored": scored,
             "y_binary": y_binary, "y_three": y_three, "labelled": labelled,
-            "phase_source": np.full(n, source), "rest_start_s": np.full(n, rest_start),
-            "rest_end_s": np.full(n, rest_end)}
+            "phase_source": np.full(n, source),
+            "rest_start_sample": np.full(n, rest_start, dtype=np.int64),
+            "rest_end_sample": np.full(n, rest_end, dtype=np.int64),
+            "rest_start_s": np.full(n, sec(rest_start)), "rest_end_s": np.full(n, sec(rest_end))}
 
 
 def main():

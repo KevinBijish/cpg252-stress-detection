@@ -62,7 +62,9 @@ CALIB_S = 25              # first 25 s of the first rest recording -> the window
 
 
 def calibration_split(phase, t_start, win_s, subj, trial=None, calib_s=CALIB_S,
-                      rest_start=None, rest_end=None, phase_source=None):
+                      rest_start=None, rest_end=None, phase_source=None,
+                      start_sample=None, rest_start_sample=None, rest_end_sample=None,
+                      native_fs=None):
     """calib: windows lying wholly inside the first calib_s of each subject's FIRST rest
     recording (lowest trial number among their rest windows, when a trial array exists).
     usable: every window that does not overlap that calibration stretch.
@@ -71,7 +73,12 @@ def calibration_split(phase, t_start, win_s, subj, trial=None, calib_s=CALIB_S,
     t = 0. For our session files (phase_source == "markers", from src/load_gdf.py) rest
     starts at its marker: the same rule, anchored at rest_start (the snapped marker time
     stored per window). Raises if such a session has no rest phase or a rest phase
-    shorter than calib_s."""
+    shorter than calib_s.
+
+    When the npz carries start_sample / rest_start_sample / rest_end_sample / native_fs
+    (every session file written by src/load_gdf.py), a session's windows are compared
+    with its rest stretch in integer samples; the seconds path remains only for arrays
+    without them (synthetic code-path checks)."""
     first = phase == 1
     if trial is not None:
         first_trial = {s: trial[(subj == s) & (phase == 1)].min()
@@ -84,6 +91,25 @@ def calibration_split(phase, t_start, win_s, subj, trial=None, calib_s=CALIB_S,
     session = np.asarray(phase_source) == "markers"
     for s in np.unique(subj[session]):
         m = session & (subj == s)
+        if start_sample is not None:                    # integer samples
+            fs = int(np.asarray(native_fs)[m][0])
+            w, c = win_s * fs, calib_s * fs
+            if w != int(w) or c != int(c):
+                raise ValueError(f"subject {s}: {win_s} s / {calib_s} s is not a whole "
+                                 f"number of samples at {fs} Hz")
+            w, c = int(w), int(c)
+            r0 = int(np.asarray(rest_start_sample)[m][0])
+            r1 = int(np.asarray(rest_end_sample)[m][0])
+            if r0 < 0:
+                raise ValueError(f"subject {s}: session has no rest phase markers, so it "
+                                 "has no calibration stretch")
+            if r1 - r0 < c:
+                raise ValueError(f"subject {s}: rest phase lasts {(r1 - r0) / fs:.1f} s, "
+                                 f"shorter than the {calib_s:g} s calibration stretch")
+            k = np.asarray(start_sample)[m].astype(np.int64)
+            calib[m] = (phase[m] == 1) & (k >= r0) & (k + w <= r0 + c)
+            usable[m] = ~((k < r0 + c) & (k + w > r0))
+            continue
         r0, r1 = float(np.asarray(rest_start)[m][0]), float(np.asarray(rest_end)[m][0])
         if not np.isfinite(r0):
             raise ValueError(f"subject {s}: session has no rest phase markers, so it has "

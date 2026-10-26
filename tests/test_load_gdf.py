@@ -159,11 +159,89 @@ def test_phase_table_is_read_from_the_markers():
     print("PASS markertest03: five phases from markers; test01: no markers (fallback)")
 
 
+OWN = os.path.join(ROOT, "data", "raw", "own")
+WITH_EVENTS = ["test01", "test02", "markertest02", "markertest03", "throw4"]
+
+
+def test_readers_agree_on_every_own_recording_with_an_event_table():
+    """Samples come from MNE, markers from our parse: both readers must agree on sample
+    count, sampling rate and every event's code and 0-based sample index (POS - 1).
+    throw4's second rest marker is POS 16495 -> sample 16494 -> 32.21484375 s."""
+    for f in WITH_EVENTS:
+        p = os.path.join(OWN, f + ".gdf")
+        raw = L.read_gdf_raw(p)
+        reasons, info = L.reader_alignment(raw, L._read_mne(p))
+        assert reasons == [] and info["agree"], (f, reasons)
+        assert raw["fs"] == 512 and info["samples_ours"] == info["samples_mne"]
+        ev = raw["events"]
+        assert ev["sample"].dtype.kind == "i"
+        assert 0 <= ev["sample"].min() and ev["sample"].max() < len(raw["samples"])
+    ev = L.read_gdf_raw(os.path.join(OWN, "throw4.gdf"))["events"]
+    i = [k for k, (c, s) in enumerate(zip(ev["codes"], ev["sample"])) if c == 0x8007][2]
+    assert ev["sample"][i] == 16494 and ev["onset_s"][i] == 32.21484375
+    print(f"PASS readers agree on {len(WITH_EVENTS)} own recordings; throw4 rest marker "
+          "POS 16495 -> sample 16494 -> 32.21484375 s")
+
+
+def test_reader_disagreement_refuses():
+    import mne
+    p = os.path.join(OWN, "throw4.gdf")
+    raw, mraw = L.read_gdf_raw(p), L._read_mne(p)
+    a = mraw.annotations
+    mraw.set_annotations(mne.Annotations(a.onset + 1 / 512, a.duration, a.description))
+    reasons, info = L.reader_alignment(raw, mraw)
+    assert len(reasons) == 1 and "disagree on 52 of 52 events" in reasons[0], reasons
+    print("PASS a one-sample event disagreement between the readers is a refusal reason")
+
+
+def test_throw4_pass_path_in_samples():
+    """TEST ONLY: throw4.gdf (dry run) with the first q press (sample 7545) dropped in
+    memory, standing in for the operator's paper record. Exercises load_recording's full
+    pass path: the calibration window is cut at the rest marker's sample, tagged rest,
+    and found by calibration_split in samples."""
+    sys.path.insert(0, ROOT)
+    from bp import markers as mk
+    from baseline_bandpower import calibration_split
+    orig = mk._gdf_events
+    def drop_first_q(path):
+        m, fs = orig(path)
+        return m[~((m["code"] == 0x8007) & (m["sample"] < 10000))], fs
+    mk._gdf_events = drop_first_q
+    try:
+        d = L.load_recording(os.path.join(OWN, "throw4.gdf"), L.subject_from_name("throw4.gdf", 99))
+    finally:
+        mk._gdf_events = orig
+    assert d["X"].shape == (29, 5000) and d["X"].dtype == np.float32
+    assert d["start_sample"].dtype.kind == "i"
+    cal = d["start_sample"] == 16494
+    assert cal.sum() == 1 and d["phase_name"][cal][0] == "rest" and d["phase"][cal][0] == 1
+    assert (d["rest_start_sample"] == 16494).all() and (d["rest_end_sample"] == 34308).all()
+    calib, usable = calibration_split(d["phase"], d["t_start"], 25.0, d["subject"],
+                                      phase_source=d["phase_source"],
+                                      start_sample=d["start_sample"],
+                                      rest_start_sample=d["rest_start_sample"],
+                                      rest_end_sample=d["rest_end_sample"],
+                                      native_fs=d["native_fs"])
+    assert list(np.flatnonzero(calib)) == [28]
+    counts = {p: int((d["phase_name"][:28] == p).sum()) for p in
+              ("rest", "task_A", "recovery_A", "task_B", "recovery_B", "straddle")}
+    assert counts == {"rest": 1, "task_A": 0, "recovery_A": 2, "task_B": 0,
+                      "recovery_B": 1, "straddle": 24}, counts
+    print(f"PASS throw4 pass path: 28 grid + 1 calibration window, grid {counts}; "
+          "calibration window tagged rest and found by calibration_split")
+
+
 # --- a synthetic session (code-path check only; no number from it is reported) -------
 
 def _synthetic_session(tmp_dir, rows=None, rest=(5.0, 200.0)):
     """Markers for a 14-minute session -> phase table, a 25 s / 12.5 s grid from t = 0
-    plus the calibration window at the rest marker, and a ratings file."""
+    plus the calibration window at the rest marker, and a ratings file.
+
+    This runs the seconds path (phase_of_windows, calibration_split without samples).
+    It passed before the integer-sample change only because its marker times (5.0,
+    200.0, ...) happen to be exact in floating point. A real marker, rounded by MNE to 6
+    decimals, broke the same comparison (2026-10-26, throw4.gdf); real files now go
+    through phase_of_window_samples and the sample path of calibration_split."""
     import pandas as pd
     sys.path.insert(0, ROOT)
     from bp import covariates as cv, markers as mk
@@ -263,6 +341,9 @@ if __name__ == "__main__":
     test_gates_refuse_flat_and_misscaled_input()
     test_subject_comes_from_the_file_name_or_an_override()
     test_phase_table_is_read_from_the_markers()
+    test_readers_agree_on_every_own_recording_with_an_event_table()
+    test_reader_disagreement_refuses()
+    test_throw4_pass_path_in_samples()
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         test_session_labels_and_calibration(d)

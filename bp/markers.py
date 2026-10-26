@@ -16,9 +16,14 @@ experimenter's keyboard / Lua stimulator at the instant the event happens:
 
 Rules the parser enforces (a session that breaks one is refused, not repaired):
   - each phase appears at most once per session, as a start followed by its own end
-  - a phase code that appears more than once after collapsing (a second press 250 ms or
-    more after the first) is refused, naming the code and every onset; neither press is
-    taken, because only the operator's paper record says which one was meant
+  - a phase code or session anchor (0x8001 / 0x8002) that appears more than once after
+    collapsing (a second press 250 ms or more after the first) is refused, naming the
+    code and every onset; neither press is taken, because only the operator's paper
+    record says which one was meant
+  - real markers are integer sample indices from our own parse of the GDF event table
+    (load_gdf.read_gdf_raw, index = POS - 1), never MNE's annotation onsets (rounded to
+    6 decimals). Collapsing, ordering and phase boundaries are then compared in samples;
+    seconds are for display only
   - phases do not overlap (an end must come before the next phase's start)
   - a start with no end, or an end with no start, is an error
   - duplicates are collapsed (collapse_duplicates): two markers with the SAME code less
@@ -81,20 +86,33 @@ def keyboard_map(path: str = KEYBOARD_MAP) -> pd.DataFrame:
 DUPLICATE_WINDOW_S = 0.250     # fixed in advance (see module docstring); do not tune
 
 
-def collapse_duplicates(markers: pd.DataFrame,
-                        window_s: float = DUPLICATE_WINDOW_S) -> pd.DataFrame:
+def _key(markers: pd.DataFrame, fs):
+    """(column, scale): compare in integer samples when the markers carry a `sample`
+    column and fs is given (real GDF markers), else in seconds (synthetic tables)."""
+    if fs is not None and "sample" in markers:
+        return "sample", int(fs)
+    return "onset_s", 1
+
+
+def collapse_duplicates(markers: pd.DataFrame, window_s: float = DUPLICATE_WINDOW_S,
+                        fs=None) -> pd.DataFrame:
     """One row per event: a marker whose code matches the last KEPT marker of that code,
     less than window_s after it, is a duplicate and is dropped (the earlier onset is
     kept). Measured from the kept onset, not from the previous duplicate, so a chain of
-    presses cannot merge into one event. Codes never merge with other codes."""
-    m = markers[["onset_s", "code"]].sort_values(["code", "onset_s"], kind="stable")
+    presses cannot merge into one event. Codes never merge with other codes. With fs and
+    a `sample` column, the comparison is in samples (250 ms = 128 samples at 512 Hz)."""
+    col, scale = _key(markers, fs)
+    window = window_s * scale
+    if col == "sample" and window != int(window):
+        raise ValueError(f"{window_s} s is not a whole number of samples at {fs} Hz")
+    m = markers.sort_values(["code", col], kind="stable")
     keep, last = [], {}
-    for i, (t, code) in zip(m.index, m.itertuples(index=False)):
-        if code in last and t - last[code] < window_s:
+    for i, t, code in zip(m.index, m[col], m["code"]):
+        if code in last and t - last[code] < window:
             continue
         last[code] = t
         keep.append(i)
-    return markers.loc[keep].sort_values(["onset_s", "code"], kind="stable")
+    return markers.loc[keep].sort_values([col, "code"], kind="stable")
 
 
 _START = {s: ph for ph, (s, _) in PHASE_CODES.items()}
@@ -106,45 +124,62 @@ class MarkerError(ValueError):
 
 
 def phases_from_markers(markers: pd.DataFrame, subject, session,
-                        provenance: str) -> pd.DataFrame:
-    """markers: onset_s (GDF seconds), code (int). Returns subject, session, phase,
-    start_s, end_s, one row per marked phase, tagged with `provenance`."""
-    m = collapse_duplicates(markers[["onset_s", "code"]])
-    m = m[m["code"].isin(list(_START) + list(_END))]
-    for code, t in m.groupby("code", sort=True)["onset_s"]:
-        if len(t) > 1:          # a second press is ambiguous: the paper record resolves it
-            at = [f"{v:.3f} s" for v in t]
+                        provenance: str, fs=None) -> pd.DataFrame:
+    """markers: onset_s (GDF seconds), code (int), and for real GDF markers `sample` (the
+    0-based integer index from the event table). Returns subject, session, phase,
+    start_s, end_s, one row per marked phase, tagged with `provenance`.
+
+    With fs and a `sample` column, every comparison is made in integer samples, and the
+    table also carries start_sample / end_sample; start_s / end_s are then sample / fs,
+    for display only. Without them (synthetic tables) the comparisons are in seconds."""
+    col, scale = _key(markers, fs)
+    cols = ["onset_s", "code"] + (["sample"] if col == "sample" else [])
+    m = collapse_duplicates(markers[cols], fs=fs)
+    sec = (lambda k: k / scale) if col == "sample" else (lambda k: k)
+    # a second press of a phase key or a session anchor is ambiguous: the paper record
+    # resolves it, so it is refused, naming the code and every onset
+    for code, k in m[m["code"].isin(list(_START) + list(_END) + list(ANCHOR_CODES))
+                     ].groupby("code", sort=True)[col]:
+        if len(k) > 1:
+            at = [f"{sec(v):.3f} s" for v in k]
             raise MarkerError(
                 f"{subject}/{session}: repeated marker 0x{code:04X} ({NAMES[code]}) at "
                 + (", ".join(at[:-1]) + " and " + at[-1])
                 + f", more than {DUPLICATE_WINDOW_S * 1000:.0f} ms apart; refused, not "
                 "resolved: check the operator's paper record")
+    m = m[m["code"].isin(list(_START) + list(_END))]
     rows, open_phase, seen = [], None, set()
-    for t, code in m.itertuples(index=False):
+    for k, code in zip(m[col], m["code"]):
+        t = sec(k)
         if code in _START:
             ph = _START[code]
             if open_phase is not None:
                 raise MarkerError(f"{subject}/{session}: {ph} starts at {t:.3f} s while "
-                                  f"{open_phase[0]} (started {open_phase[1]:.3f} s) is open")
+                                  f"{open_phase[0]} (started {sec(open_phase[1]):.3f} s) is open")
             if ph in seen:
                 raise MarkerError(f"{subject}/{session}: {ph} marked twice")
-            open_phase = (ph, t)
+            open_phase = (ph, k)
         else:
             ph = _END[code]
             if open_phase is None or open_phase[0] != ph:
                 raise MarkerError(f"{subject}/{session}: end of {ph} at {t:.3f} s "
                                   "without its start")
-            if t <= open_phase[1]:
+            if k <= open_phase[1]:
                 raise MarkerError(f"{subject}/{session}: {ph} ends before it starts")
-            rows.append({"subject": subject, "session": session, "phase": ph,
-                         "start_s": open_phase[1], "end_s": t})
+            row = {"subject": subject, "session": session, "phase": ph,
+                   "start_s": sec(open_phase[1]), "end_s": t}
+            if col == "sample":
+                row.update(start_sample=int(open_phase[1]), end_sample=int(k))
+            rows.append(row)
             seen.add(ph)
             open_phase = None
     if open_phase is not None:
         raise MarkerError(f"{subject}/{session}: {open_phase[0]} started at "
-                          f"{open_phase[1]:.3f} s and never ended")
-    return set_provenance(pd.DataFrame(
-        rows, columns=["subject", "session", "phase", "start_s", "end_s"]), provenance)
+                          f"{sec(open_phase[1]):.3f} s and never ended")
+    columns = ["subject", "session", "phase", "start_s", "end_s"]
+    if col == "sample":
+        columns += ["start_sample", "end_sample"]
+    return set_provenance(pd.DataFrame(rows, columns=columns), provenance)
 
 
 def session_start(markers: pd.DataFrame) -> float:
@@ -157,13 +192,24 @@ def session_start(markers: pd.DataFrame) -> float:
     return float(o.iloc[0])
 
 
+def _gdf_events(path: str):
+    """(markers, fs) from our own parse of the GDF event table (load_gdf.read_gdf_raw),
+    never from MNE's annotations, whose onsets are rounded to 6 decimals. markers:
+    sample (0-based int, POS - 1), onset_s (sample / fs, display only), code."""
+    from load_gdf import read_gdf_raw           # src/ is on sys.path via bp.geometry
+    raw = read_gdf_raw(path)
+    ev = raw["events"]
+    if ev is None:
+        return pd.DataFrame({"sample": pd.Series(dtype="int64"),
+                             "onset_s": pd.Series(dtype=float),
+                             "code": pd.Series(dtype=int)}), raw["fs"]
+    return pd.DataFrame({"sample": ev["sample"], "onset_s": ev["onset_s"],
+                         "code": ev["codes"]}), raw["fs"]
+
+
 def read_gdf_markers(path: str) -> pd.DataFrame:
-    """onset_s, code for every annotation in a GDF (MNE gives codes as decimal strings)."""
-    import mne
-    ann = mne.io.read_raw_gdf(path, preload=False, verbose="ERROR").annotations
-    keep = [d.isdigit() for d in ann.description]
-    return pd.DataFrame({"onset_s": ann.onset[keep],
-                         "code": [int(d) for d, k in zip(ann.description, keep) if k]})
+    """sample, onset_s, code for every event in a GDF's event table (our own parse)."""
+    return _gdf_events(path)[0]
 
 
 def _hashed_in_manifest(path: str) -> bool:
@@ -182,7 +228,8 @@ def phase_table_from_gdf(path: str, subject, session) -> pd.DataFrame:
     if not _hashed_in_manifest(path):
         raise MarkerError(f"{path} is not in manifest.csv with a matching SHA-256; hash it "
                           "(python src/manifest.py own <file>) before building labels from it")
-    return phases_from_markers(read_gdf_markers(path), subject, session, REAL)
+    markers, fs = _gdf_events(path)
+    return phases_from_markers(markers, subject, session, REAL, fs=fs)
 
 
 def main():
@@ -190,18 +237,19 @@ def main():
     A check only: the result is not tagged real and is never reported."""
     import sys
     path = sys.argv[1]
-    m = read_gdf_markers(path)
+    m, fs = _gdf_events(path)
     raw = m[m["code"].isin(list(NAMES))]
-    found = collapse_duplicates(raw)
+    found = collapse_duplicates(raw, fs=fs)
     print(f"{path}: {len(m)} markers, {len(found)} from our scheme"
           + (f" ({len(raw) - len(found)} duplicates < {DUPLICATE_WINDOW_S * 1000:.0f} ms "
              "collapsed)" if len(raw) > len(found) else ""))
-    for t, c in found.itertuples(index=False):
-        print(f"  {t:9.3f} s  0x{c:04X}  {NAMES[c]}")
+    for s, t, c in zip(found["sample"], found["onset_s"], found["code"]):
+        print(f"  sample {s:7d}  {t:9.3f} s  0x{c:04X}  {NAMES[c]}")
     try:
-        ph = phases_from_markers(m, "check", 1, "synthetic")
+        ph = phases_from_markers(m, "check", 1, "synthetic", fs=fs)
         print("Phase table (check only, not tagged real):")
-        print(ph[["phase", "start_s", "end_s"]].to_string(index=False) if len(ph) else "  no phases")
+        print(ph[["phase", "start_sample", "end_sample", "start_s", "end_s"]].to_string(index=False)
+              if len(ph) else "  no phases")
     except MarkerError as e:
         print(f"REFUSED: {e}")
 

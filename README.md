@@ -1968,6 +1968,76 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Marker positions in integer samples (2026-10-26).** This supersedes "snapped to the
+nearest sample" in the 2026-10-16 calibration entry.
+- **The failure.** The dry run `throw4.gdf` was the first file to pass every gate.
+  - Its rest marker is stored as POS 16495, which is sample 16494 or 32.21484375 s exactly.
+  - MNE's annotations round event times to 6 decimals, so it read as 32.214844.
+  - The calibration window, cut at sample 16494, then started 4×10⁻⁷ s "before" rest. It
+    was tagged straddle, and `calibration_split` found no calibration window.
+  - In calibration mode (the primary analysis) the session would have dropped out
+    silently.
+- **Why the fix is general, not local.** The event table stores exact integer sample
+  positions.
+  - The failure came from converting one to seconds, letting MNE round it to 6 decimals,
+    and comparing it with a window boundary derived from that same integer.
+  - A 4×10⁻⁷ s discrepancy decided whether a window was inside a phase or straddling it.
+  - That comparison happens at every phase boundary, not only the rest marker. Roughly
+    half of all sessions could silently drop a window at any phase start: those where
+    the rounding goes up. markertest03's rest marker rounds that way.
+  - Tagging the calibration window as rest would have fixed the one symptom and left the
+    class of error alive.
+- **What changed.**
+  - Marker positions come from our own parse of the GDF event table, never from MNE.
+  - Phase boundaries, window starts and the calibration cut are integer sample indices,
+    and every comparison is made in samples. Seconds are kept for display and logging.
+  - A repeated session anchor (0x8001 or 0x8002) is now refused the same way as a
+    repeated phase marker, naming the code and both onsets.
+- **The POS convention.** GDF's POS is 1-based, so the 0-based index is POS − 1.
+  - MNE's reader subtracts 1 the same way.
+  - On all five own recordings with an event table (test01, test02, markertest02,
+    markertest03 and throw4), every POS lies in [1, n_samples]. Our index equals MNE's
+    internal event index for every event, and sample counts agree.
+  - Neither reader can show the convention independently, since no event sits at
+    sample 0 or n.
+  - The loader now refuses a file whose POS falls outside [1, n], or whose two readers
+    disagree on sample count, rate, or any event's code or index. The samples come from
+    MNE and the markers from our parse, so both readers must agree.
+- **throw4 after the fix** (subject 99; the first q dropped in memory, test only).
+  - The calibration window at sample 16494 is tagged rest and found by
+    `calibration_split`.
+  - The straddle count drops from 25 to 24. That drop is exactly the calibration window;
+    the 24 grid straddles are unchanged. Of those, 19 cross a phase boundary and 5 lie in
+    unmarked gaps between phases: in this dry run each phase end and the next start were
+    about 35 s apart.
+
+**Minimum phase duration for a guaranteed window (2026-10-26).**
+- **The window grid starts at the start of the recording, not at any phase marker.**
+  Windows are 25 s long and start every 12.5 s from sample 0 (`src/preprocess.py`). A
+  window is scored only if it lies wholly inside a phase.
+- **Arithmetic.** For a phase [a, b], a window starting at s fits if a ≤ s and
+  s + 25 ≤ b, so s must fall in [a, b − 25]. That interval is D − 25 s long, where
+  D = b − a. Grid starts are 12.5 s apart, so a closed interval contains one at every grid
+  offset only if it is at least 12.5 s long: D − 25 ≥ 12.5, so **D ≥ 37.5 s**.
+  - In general, **D ≥ 25 + 12.5·n guarantees n windows.** A shorter phase may still get
+    a window, depending on where its marker falls relative to the grid.
+  - A 180 s protocol phase is guaranteed ⌊(180 − 25) / 12.5⌋ = 12 windows, and gets 13
+    at some offsets.
+- **Dry run `throw4.gdf` matches this.** Its phases ran about 35 s (below 37.5 s) and
+  45.25 s:
+
+  | Phase | Duration | Windows |
+  |---|---:|---:|
+  | rest | 34.79 s | 1 |
+  | task A | 35.10 s | 0 |
+  | recovery A | 45.25 s | 2 |
+  | task B | 34.61 s | 0 |
+  | recovery B | 35.09 s | 1 |
+
+  The rest window is from the grid. The extra calibration window cut at the rest marker
+  is not counted.
+- **A phase with no window loads without error;** it just contributes no rows.
+
 **Scaling, signal-presence and marker-presence gates (2026-10-23).**
 - **What prompted them:** `markertest06.gdf` (13.4 min) holds good signal and no
   event table, so no markers at all.

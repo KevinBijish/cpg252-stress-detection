@@ -157,6 +157,16 @@
       "0x8312": 343
     }
   },
+  "reader_alignment": {
+    "samples_ours": 69600,
+    "samples_mne": 69600,
+    "fs_ours": 512,
+    "fs_mne": 512.0,
+    "events_ours": 719,
+    "events_mne": 719,
+    "events_disagreeing": 0,
+    "agree": true
+  },
   "header_report_only": {
     "version": "GDF 1.25",
     "physical_min": -1.7014117331926443e+38,

@@ -676,6 +676,66 @@ def test_real_second_press_of_a_phase_key_is_refused_naming_both_onsets():
     assert ph["start_s"].iloc[0] == 32.214844
 
 
+# The same 52 events as integer sample indices (POS - 1) from our own parse of the
+# throw4.gdf event table (load_gdf.read_gdf_raw). THROW4 above holds MNE's annotation
+# onsets, which are these indices / 512 rounded to 6 decimals.
+THROW4_SAMPLES = [
+    1852, 1856, 1887, 1888, 7545, 7552, 7612, 7616, 16494, 16496, 16555, 16560,
+    34308, 34320, 34411, 34416, 51994, 52000, 52084, 52096, 69966, 69968, 70016, 70019,
+    87935, 87936, 87984, 87993, 111103, 111104, 111214, 111216, 129088, 129094, 129136,
+    129150, 146809, 146816, 146864, 146874, 164656, 164660, 164704, 164715, 182624,
+    182631, 182672, 182675, 185424, 185430, 185520, 185524,
+]
+
+
+def _throw4_samples(drop_first_q=True):
+    m = pd.DataFrame({"sample": THROW4_SAMPLES, "onset_s": [s / 512 for s in THROW4_SAMPLES],
+                      "code": [c for _, c in THROW4]})
+    return m[~((m["code"] == 0x8007) & (m["sample"] < 10000))] if drop_first_q else m
+
+
+def test_rounded_marker_time_no_longer_decides_phase_membership():
+    """throw4: the second rest marker is POS 16495 -> sample 16494 = 32.21484375 s exactly;
+    MNE's annotations give 32.214844. A window cut at that same sample is inside rest, but
+    the old float comparison (window start 32.21484375 >= phase start 32.214844) said it
+    was not, so the calibration window was tagged straddle and lost."""
+    assert dict(zip(THROW4_SAMPLES, [t for t, _ in THROW4]))[16494] == 32.214844
+    # old path: MNE's rounded seconds, compared as floats -> straddle (the bug)
+    old = mk.phases_from_markers(_mk([r for r in THROW4 if not 14 < r[0] < 15]), "P", 1,
+                                 cv.SYNTHETIC)
+    assert lb.phase_of_windows(old, [16494 / 512], 25.0)[0] == "straddle"
+    # new path: integer samples from the event table -> rest
+    new = mk.phases_from_markers(_throw4_samples(), "P", 1, cv.SYNTHETIC, fs=512)
+    rest = new[new["phase"] == "rest"].iloc[0]
+    assert (rest["start_sample"], rest["end_sample"]) == (16494, 34308)
+    assert lb.phase_of_window_samples(new, [16494], 12800)[0] == "rest"
+    # a window one sample earlier straddles, one sample later is inside
+    assert list(lb.phase_of_window_samples(new, [16493, 16495], 12800)) == ["straddle", "rest"]
+    with pytest.raises(TypeError):
+        lb.phase_of_window_samples(new, [16494 / 512 * 512.0], 12800)     # floats refused
+
+
+def test_real_markers_in_samples_refuse_the_second_press_and_collapse_the_rest():
+    with pytest.raises(mk.MarkerError,
+                       match=r"repeated marker 0x8007 \(rest start\) at 14\.736 s and 32\.215 s"):
+        mk.phases_from_markers(_throw4_samples(drop_first_q=False), "P", 1, cv.SYNTHETIC, fs=512)
+    ph = mk.phases_from_markers(_throw4_samples(), "P", 1, cv.SYNTHETIC, fs=512)
+    assert list(ph["phase"]) == ["rest", "task_A", "recovery_A", "task_B", "recovery_B"]
+    assert list(ph["start_sample"]) == [16494, 51994, 87935, 129088, 164656]
+    assert list(ph["end_sample"]) == [34308, 69966, 111103, 146809, 182624]
+
+
+@pytest.mark.parametrize("code,name", [(0x8001, "session start"), (0x8002, "session end")])
+def test_repeated_session_anchor_is_refused_naming_both_onsets(code, name):
+    rows = [(1.0, code), (5.0, 0x8007), (40.0, 0x8008), (50.0, code)]
+    with pytest.raises(mk.MarkerError,
+                       match=rf"repeated marker 0x{code:04X} \({name}\) at 1\.000 s and 50\.000 s"):
+        mk.phases_from_markers(_mk(rows), "P", 1, cv.SYNTHETIC)
+    # double-written within 250 ms is still one anchor
+    ok = [(1.0, code), (1.01, code), (5.0, 0x8007), (40.0, 0x8008)]
+    assert len(mk.phases_from_markers(_mk(ok), "P", 1, cv.SYNTHETIC)) == 1
+
+
 def test_duplicate_window_is_fixed_at_250_ms():
     assert mk.DUPLICATE_WINDOW_S == 0.250
 

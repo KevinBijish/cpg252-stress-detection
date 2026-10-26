@@ -43,8 +43,9 @@ permitted use is code-path verification behind the provenance gate (rule 3).
      stretch starts where the rest recording starts. EEGMAT and SAM 40 rest recordings
      begin at t = 0, so the original implementation was right for them. A session file's
      rest begins at its rest marker (0x8007), so the stretch is [marker, marker + 25 s).
-     `load_gdf.py` cuts one calibration window exactly there, and `calibration_split`
-     uses the stored `rest_start_s`. A session whose rest is shorter than 25 s, or has
+     `load_gdf.py` cuts one calibration window exactly at the marker's sample index, and
+     `calibration_split` compares in samples against the stored `rest_start_sample`
+     (integer samples throughout, 2026-10-26). A session whose rest is shorter than 25 s, or has
      no rest markers, is refused by `calibration_split`. Marker-less files keep t = 0.
 3. **No synthetic or augmented data in reported results.** If a figure uses
    synthetic data for illustration, its caption must say so.
@@ -418,14 +419,27 @@ commands for every dataset, including the Nirabi subject list, are in the README
   - **Subject** comes from an `S<nn>.gdf` file name (`--subject` overrides it); any other
     name without `--subject` is refused.
   - **Phases come from the file's markers** (`bp/markers.py`): each window is tagged
-    with the phase its whole span lies inside (`bp.labels.phase_of_windows`). Extra
+    with the phase its whole span lies inside (`bp.labels.phase_of_window_samples`). Extra
     arrays: `phase_name`, and `scored` (rest, task_A or task_B only). `phase` is 1 rest,
     2 task, 0 otherwise; straddling windows are unscored.
+  - **Integer samples throughout (2026-10-26).** Marker positions come from our own
+    parse of the GDF event table (`load_gdf.read_gdf_raw`, 0-based index = POS − 1,
+    POS must lie in [1, n]), **never from MNE's annotation onsets**, which are rounded to
+    6 decimals. Phase boundaries, window starts and the calibration cut are integer
+    sample indices, and every comparison between them is in samples
+    (`start_sample`, `native_fs`, `rest_start_sample`, `rest_end_sample` in the npz);
+    seconds are display copies. Samples come from MNE and markers from our parse, so
+    `reader_alignment` refuses a file unless both agree on sample count, rate and every
+    event's code and index. Never compare a marker time in seconds against a window
+    boundary.
+  - **A repeated phase marker or session anchor** (same code again ≥ 250 ms later) is
+    refused, naming the code and every onset; neither press is taken.
   - **`--phase` is only a fallback** for marker-less files (the pilots).
   - **Labels and calibration are wired:** binary from the phase, three-class from
     `ratings.csv`, and the calibration window at the rest marker (rule 2, anchoring).
     Extra arrays: `labelled` (per window), `phase_source` ("markers" or "argument"),
-    `rest_start_s`, `rest_end_s`. The scoring grid is unchanged; the calibration window
+    `rest_start_sample`, `rest_end_sample` (and `rest_start_s`, `rest_end_s` for
+    display). The scoring grid is unchanged; the calibration window
     is one extra, off-grid window.
   Rail saturation (`inspect_gdf.rail_profile`, samples at -2048/2047) is in the quality
   report but is **not gated on**; no clipping threshold has been fixed. Match rails with

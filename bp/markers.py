@@ -16,6 +16,9 @@ experimenter's keyboard / Lua stimulator at the instant the event happens:
 
 Rules the parser enforces (a session that breaks one is refused, not repaired):
   - each phase appears at most once per session, as a start followed by its own end
+  - a phase code that appears more than once after collapsing (a second press 250 ms or
+    more after the first) is refused, naming the code and every onset; neither press is
+    taken, because only the operator's paper record says which one was meant
   - phases do not overlap (an end must come before the next phase's start)
   - a start with no end, or an end with no start, is an error
   - duplicates are collapsed (collapse_duplicates): two markers with the SAME code less
@@ -108,6 +111,14 @@ def phases_from_markers(markers: pd.DataFrame, subject, session,
     start_s, end_s, one row per marked phase, tagged with `provenance`."""
     m = collapse_duplicates(markers[["onset_s", "code"]])
     m = m[m["code"].isin(list(_START) + list(_END))]
+    for code, t in m.groupby("code", sort=True)["onset_s"]:
+        if len(t) > 1:          # a second press is ambiguous: the paper record resolves it
+            at = [f"{v:.3f} s" for v in t]
+            raise MarkerError(
+                f"{subject}/{session}: repeated marker 0x{code:04X} ({NAMES[code]}) at "
+                + (", ".join(at[:-1]) + " and " + at[-1])
+                + f", more than {DUPLICATE_WINDOW_S * 1000:.0f} ms apart; refused, not "
+                "resolved: check the operator's paper record")
     rows, open_phase, seen = [], None, set()
     for t, code in m.itertuples(index=False):
         if code in _START:

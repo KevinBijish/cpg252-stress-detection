@@ -646,6 +646,36 @@ def test_real_double_writes_collapse_to_one_event_each():
     assert ph.loc[ph["phase"] == "task_B", ["start_s", "end_s"]].values.tolist() == [[36.714844, 38.525391]]
 
 
+# Every marker in data/raw/own/throw4.gdf (2026-10-26, dry run), as read by
+# markers.read_gdf_markers: q (0x8007, rest start) was pressed twice, 17.48 s apart.
+THROW4 = [
+    (3.617188, 0x8001), (3.625, 0x8001), (3.685547, 0x8100), (3.6875, 0x8100),
+    (14.736328, 0x8007), (14.75, 0x8007), (14.867188, 0x8100), (14.875, 0x8100),
+    (32.214844, 0x8007), (32.21875, 0x8007), (32.333984, 0x8100), (32.34375, 0x8100),
+    (67.007812, 0x8008), (67.03125, 0x8008), (67.208984, 0x8100), (67.21875, 0x8100),
+    (101.550781, 0x8101), (101.5625, 0x8101), (101.726562, 0x8100), (101.75, 0x8100),
+    (136.652344, 0x8102), (136.65625, 0x8102), (136.75, 0x8100), (136.755859, 0x8100),
+    (171.748047, 0x8103), (171.75, 0x8103), (171.84375, 0x8100), (171.861328, 0x8100),
+    (216.998047, 0x8104), (217.0, 0x8104), (217.214844, 0x8100), (217.21875, 0x8100),
+    (252.125, 0x8105), (252.136719, 0x8105), (252.21875, 0x8100), (252.246094, 0x8100),
+    (286.736328, 0x8106), (286.75, 0x8106), (286.84375, 0x8100), (286.863281, 0x8100),
+    (321.59375, 0x8107), (321.601562, 0x8107), (321.6875, 0x8100), (321.708984, 0x8100),
+    (356.6875, 0x8108), (356.701172, 0x8108), (356.78125, 0x8100), (356.787109, 0x8100),
+    (362.15625, 0x8002), (362.167969, 0x8002), (362.34375, 0x8100), (362.351562, 0x8100),
+]
+
+
+def test_real_second_press_of_a_phase_key_is_refused_naming_both_onsets():
+    with pytest.raises(mk.MarkerError,
+                       match=r"repeated marker 0x8007 \(rest start\) at 14\.736 s and 32\.215 s"):
+        mk.phases_from_markers(_mk(THROW4), "P", 1, cv.SYNTHETIC)
+    # every other pair (2-23 ms apart) still collapses: without the first q the table parses
+    ph = mk.phases_from_markers(_mk([r for r in THROW4 if not 14 < r[0] < 15]), "P", 1,
+                                cv.SYNTHETIC)
+    assert list(ph["phase"]) == ["rest", "task_A", "recovery_A", "task_B", "recovery_B"]
+    assert ph["start_s"].iloc[0] == 32.214844
+
+
 def test_duplicate_window_is_fixed_at_250_ms():
     assert mk.DUPLICATE_WINDOW_S == 0.250
 
@@ -677,7 +707,8 @@ def test_duplicate_markers_are_collapsed():
     ([(5, 0x8007)], "never ended"),
     ([(5, 0x8008)], "without its start"),
     ([(5, 0x8007), (10, 0x8101), (20, 0x8008)], "is open"),
-    ([(5, 0x8007), (9, 0x8008), (10, 0x8007), (20, 0x8008)], "twice"),
+    ([(5, 0x8007), (9, 0x8008), (10, 0x8007), (20, 0x8008)],
+     r"repeated marker 0x8007 \(rest start\) at 5\.000 s and 10\.000 s"),
 ])
 def test_broken_marker_sequences_are_refused(rows, msg):
     with pytest.raises(mk.MarkerError, match=msg):

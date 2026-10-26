@@ -61,10 +61,31 @@ def band_features(X, fs):
 CALIB_S = 25              # first 25 s of the first rest recording -> the window at t = 0
 
 
+def assert_npz_real(d, source):
+    """Refuse an npz whose per-window provenance (written by src/load_gdf.py) is not
+    'real' everywhere, e.g. one built with test-fixture ratings. Public-dataset npz files
+    carry no provenance array and are real. Raises bp.covariates.ProvenanceError."""
+    import sys
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    from bp.covariates import REAL, ProvenanceError
+    if "provenance" in d and not np.all(np.asarray(d["provenance"]) == REAL):
+        raise ProvenanceError(f"{source}: windows tagged "
+                              f"{sorted(set(np.asarray(d['provenance']).tolist()))} - synthetic "
+                              "data reached a reporting path - refusing.")
+
+
+def session_arrays(d):
+    """The per-window arrays calibration_split needs for session files, from an npz dict
+    (None where absent, as in public-dataset npz files)."""
+    return {k: d.get(k) for k in ("phase_source", "start_sample", "rest_start_sample",
+                                  "rest_end_sample", "native_fs")}
+
+
 def calibration_split(phase, t_start, win_s, subj, trial=None, calib_s=CALIB_S,
                       rest_start=None, rest_end=None, phase_source=None,
                       start_sample=None, rest_start_sample=None, rest_end_sample=None,
-                      native_fs=None):
+                      native_fs=None, allow_seconds=False):
     """calib: windows lying wholly inside the first calib_s of each subject's FIRST rest
     recording (lowest trial number among their rest windows, when a trial array exists).
     usable: every window that does not overlap that calibration stretch.
@@ -75,10 +96,18 @@ def calibration_split(phase, t_start, win_s, subj, trial=None, calib_s=CALIB_S,
     stored per window). Raises if such a session has no rest phase or a rest phase
     shorter than calib_s.
 
-    When the npz carries start_sample / rest_start_sample / rest_end_sample / native_fs
-    (every session file written by src/load_gdf.py), a session's windows are compared
-    with its rest stretch in integer samples; the seconds path remains only for arrays
-    without them (synthetic code-path checks)."""
+    Session files (src/load_gdf.py) carry start_sample / rest_start_sample /
+    rest_end_sample / native_fs, and their windows are compared with the rest stretch in
+    integer samples. A marker session WITHOUT them is refused: the float comparison is
+    the failure fixed on 2026-10-26, so it never runs silently. Only a synthetic
+    code-path check may opt in with allow_seconds=True. Arrays that carry session
+    columns but no phase_source are refused too (they would silently take the t = 0
+    rule). The t = 0 rule for public datasets is unchanged: their t_start are exact grid
+    multiples written by the loaders, and no marker time is involved."""
+    session_cols = (start_sample, rest_start_sample, rest_end_sample, native_fs)
+    if phase_source is None and any(c is not None for c in session_cols):
+        raise ValueError("session sample columns given without phase_source: refusing the "
+                         "t = 0 calibration rule for a session file")
     first = phase == 1
     if trial is not None:
         first_trial = {s: trial[(subj == s) & (phase == 1)].min()
@@ -89,6 +118,19 @@ def calibration_split(phase, t_start, win_s, subj, trial=None, calib_s=CALIB_S,
     if phase_source is None:
         return calib, usable
     session = np.asarray(phase_source) == "markers"
+    if session.any():
+        missing = [n for n, c in zip(("start_sample", "rest_start_sample", "rest_end_sample",
+                                      "native_fs"), session_cols) if c is None]
+        if 0 < len(missing) < 4:
+            raise ValueError(f"marker session with only some sample columns (missing "
+                             f"{missing})")
+        if missing and not allow_seconds:
+            raise ValueError(f"marker session without sample columns {missing}: refusing "
+                             "the seconds comparison (allow_seconds=True is for synthetic "
+                             "code-path checks only)")
+        if not missing and allow_seconds:
+            raise ValueError("allow_seconds=True with sample columns present: the sample "
+                             "comparison is the only one used for real sessions")
     for s in np.unique(subj[session]):
         m = session & (subj == s)
         if start_sample is not None:                    # integer samples
@@ -199,7 +241,8 @@ def compare_baseline_norm(F, d, name, ycol, class_names):
     subj, phase, t0 = d["subject"], d["phase"], d["t_start"]
     y = d[ycol]
     win_s = d["X"].shape[1] / int(d["fs"])
-    calib, usable = calibration_split(phase, t0, win_s, subj, d.get("trial"))
+    calib, usable = calibration_split(phase, t0, win_s, subj, d.get("trial"),
+                                      **session_arrays(d))
     has_calib = np.isin(subj, np.unique(subj[calib]))
     no_calib = sorted(set(np.unique(subj)) - set(np.unique(subj[calib])))
     Fn = F.copy()
@@ -322,6 +365,7 @@ def main():
         return
 
     d = dict(np.load(args.npz))
+    assert_npz_real(d, args.npz)
     if args.subjects:
         keep = np.isin(d["subject"], args.subjects)
         missing = sorted(set(args.subjects) - set(np.unique(d["subject"][keep]).tolist()))

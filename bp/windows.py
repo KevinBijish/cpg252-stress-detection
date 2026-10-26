@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .covariates import REAL, set_provenance
+from .covariates import REAL, SYNTHETIC, set_provenance
 from .geometry import WIN_S
 
 
@@ -39,4 +39,8 @@ def windows_from_npz(path: str) -> pd.DataFrame:
     w.attrs["source"] = path
     # labelled is per window in session npz files (src/load_gdf.py), a scalar in older ones
     w.attrs["labelled"] = bool(np.all(d["labelled"])) if "labelled" in d.files else True
-    return set_provenance(w, REAL)
+    # session npz files carry per-window provenance (load_gdf: 'synthetic' when the ratings
+    # came from a test fixture); real only if every window is real. Public-dataset npz
+    # files carry none and are real.
+    real = "provenance" not in d.files or bool(np.all(d["provenance"] == REAL))
+    return set_provenance(w, REAL if real else SYNTHETIC)

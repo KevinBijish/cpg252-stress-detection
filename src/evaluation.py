@@ -53,7 +53,7 @@ from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from baseline_bandpower import ROOT, SEEDS, loso, degenerate
+from baseline_bandpower import ROOT, SEEDS, assert_npz_real, loso, degenerate, session_arrays
 
 PRED_DIR = os.path.join(ROOT, "reports", "predictions")
 N_BOOT = 2000
@@ -80,7 +80,9 @@ DATASET_SUBJECTS = {"nirabi": (2, 5, 8, 9, 10, 11, 13, 15)}
 
 def load_dataset(dataset):
     """The dataset's npz as a dict, restricted to its declared subjects."""
-    d = dict(np.load(os.path.join(ROOT, "data", "processed", DATASET_NPZ[dataset])))
+    path = os.path.join(ROOT, "data", "processed", DATASET_NPZ[dataset])
+    d = dict(np.load(path))
+    assert_npz_real(d, path)
     keep = DATASET_SUBJECTS.get(dataset)
     if keep is not None:
         m = np.isin(d["subject"], keep)
@@ -96,12 +98,7 @@ def scored_split(d):
     subj = d["subject"]
     calib, scored = calibration_split(d["phase"], d["t_start"], d["X"].shape[1] / int(d["fs"]),
                                       subj, d.get("trial"), rest_start=d.get("rest_start_s"),
-                                      rest_end=d.get("rest_end_s"),
-                                      phase_source=d.get("phase_source"),
-                                      start_sample=d.get("start_sample"),
-                                      rest_start_sample=d.get("rest_start_sample"),
-                                      rest_end_sample=d.get("rest_end_sample"),
-                                      native_fs=d.get("native_fs"))
+                                      rest_end=d.get("rest_end_s"), **session_arrays(d))
     calibrated = np.isin(subj, np.unique(subj[calib]))
     return calib, scored, calibrated
 

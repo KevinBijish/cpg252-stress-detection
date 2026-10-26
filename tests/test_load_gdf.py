@@ -231,6 +231,69 @@ def test_throw4_pass_path_in_samples():
           "calibration window tagged rest and found by calibration_split")
 
 
+FIXTURE_RATINGS = os.path.join(ROOT, "tests", "fixtures", "FIXTURE_ratings_subject99.csv")
+
+
+def test_cli_on_markertest05_with_fixture_ratings_is_blocked_from_reporting():
+    """The command-line entry point and the npz save on a real file (markertest05.gdf, a
+    dry run with single presses 40 s apart), with ratings from a test fixture. The output
+    is tagged synthetic, and every npz reporting path refuses it."""
+    import subprocess
+    sys.path.insert(0, ROOT)
+    from bp import covariates as cv, windows as bw
+    import baseline_bandpower as BB, evaluation as E
+    gdf = os.path.join(OWN, "markertest05.gdf")
+    cli = [sys.executable, os.path.join(ROOT, "src", "load_gdf.py"), gdf, "--subject", "99",
+           "--ratings", FIXTURE_RATINGS]
+    r = subprocess.run(cli, capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode != 0 and "--out with another name" in r.stderr, r.stderr
+    r = subprocess.run(cli + ["--out", "dryrun_markertest05"], capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr
+    npz = os.path.join(ROOT, "data", "processed", "dryrun_markertest05_windows.npz")
+    d = dict(np.load(npz))
+    assert d["X"].shape == (33, 5000) and d["X"].dtype == np.float32
+    assert (d["provenance"] == "synthetic").all()
+    assert sorted(np.unique(d["y_binary"]).tolist()) == [-1, 0, 1]
+    assert d["y_three"][d["phase_name"] == "task_B"].tolist() == [1]          # fixture: moderate
+    calib, scored, calibrated = E.scored_split(d)
+    assert d["phase_name"][calib].tolist() == ["rest"] and d["start_sample"][calib].tolist() == [41403]
+    Fn = BB.baseline_normalise(BB.band_features(d["X"], int(d["fs"])), d["subject"], calib)
+    assert np.isfinite(Fn).all() and np.allclose(Fn[calib], 0)
+    for refuse in (lambda: cv.assert_real(bw.windows_from_npz(npz)),
+                   lambda: BB.assert_npz_real(d, npz)):
+        try:
+            refuse()
+        except cv.ProvenanceError:
+            pass
+        else:
+            raise AssertionError("synthetic-tagged npz reached a reporting path")
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "src", "baseline_bandpower.py"),
+                        "--npz", npz], capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode != 0 and "ProvenanceError" in r.stderr
+    print("PASS CLI on markertest05: npz saved (33 windows, y_binary 1 on task_B), "
+          "calibration window found, baseline_normalise ran; fixture output refused for reporting")
+
+
+def test_seconds_fallback_is_refused_unless_opted_in():
+    from baseline_bandpower import calibration_split
+    t = np.array([5.0, 17.5]); n = len(t)
+    args = (np.ones(n, int), t, 25.0, np.full(n, 3))
+    sess = dict(rest_start=np.full(n, 5.0), rest_end=np.full(n, 200.0),
+                phase_source=np.full(n, "markers"))
+    for kw, msg in ((sess, "without sample columns"),
+                    ({"start_sample": (t * 512).astype(int)}, "without phase_source"),
+                    ({**sess, "start_sample": (t * 512).astype(int)}, "only some sample columns")):
+        try:
+            calibration_split(*args, **kw)
+        except ValueError as e:
+            assert msg in str(e), e
+        else:
+            raise AssertionError(f"accepted {sorted(kw)}")
+    calib, _ = calibration_split(*args, **sess, allow_seconds=True)
+    assert calib.tolist() == [True, False]
+    print("PASS seconds fallback refused for marker sessions unless allow_seconds=True")
+
+
 # --- a synthetic session (code-path check only; no number from it is reported) -------
 
 def _synthetic_session(tmp_dir, rows=None, rest=(5.0, 200.0)):
@@ -265,7 +328,8 @@ def _synthetic_session(tmp_dir, rows=None, rest=(5.0, 200.0)):
     calib, usable = calibration_split(phase_int, np.array(t0), 25.0, np.full(n, 3),
                                       rest_start=np.full(n, rest[0]),
                                       rest_end=np.full(n, rest[1]),
-                                      phase_source=np.full(n, "markers"))
+                                      phase_source=np.full(n, "markers"),
+                                      allow_seconds=True)   # synthetic code-path check only
     return np.array(t0), names, yb, y3, lab, calib, usable
 
 
@@ -344,6 +408,8 @@ if __name__ == "__main__":
     test_readers_agree_on_every_own_recording_with_an_event_table()
     test_reader_disagreement_refuses()
     test_throw4_pass_path_in_samples()
+    test_cli_on_markertest05_with_fixture_ratings_is_blocked_from_reporting()
+    test_seconds_fallback_is_refused_unless_opted_in()
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         test_session_labels_and_calibration(d)

@@ -1968,6 +1968,41 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**GDF POS convention (2026-10-26).** POS is 1-based (index = POS − 1), and MNE's GDF
+reader applies the same convention independently. A wrong convention would shift every
+marker by one sample (1.95 ms). That can change a result only where a marker sits
+exactly on a window edge (about 1 in 6,400 marker positions), and it moves the
+calibration window by 1 of its 12,800 samples.
+
+**First command-line run and `.npz` save on a real file (2026-10-26):
+`markertest05.gdf`.**
+- **The recording.** A dry run: 12 keys pressed once each, about 40 s apart, with no
+  tasks performed. Subject 99.
+- **Every gate passed.** The readers agree (247,552 samples and 48 events, all
+  identical).
+- **The windows.** There are 32 grid windows plus the calibration window, which is found
+  at the rest marker (sample 41403) and tagged rest. `baseline_normalise` completed;
+  this was the first time it ran on our own data.
+- **Task A lost both of its windows to holds.**
+  - Its 40.02 s span holds two grid slots (162.5 and 175 s). Three near-flat holds inside
+    the phase (169.0–169.25, 171.25–171.75 and 177.75–178.5 s) removed both under rule 6.
+  - So **the 37.5 s minimum guarantees a grid slot, not a window**: holds can still take
+    it away.
+  - Real phases are 180 s long, with 12 or more slots each.
+- **Ratings for subject 99 come from a test fixture,**
+  `tests/fixtures/FIXTURE_ratings_subject99.csv`, never from `data/raw/own/ratings.csv`.
+  - With `--ratings` pointing at any other file, `load_gdf.py` tags every window
+    `provenance = "synthetic"`, and refuses to write the default `own` output.
+  - `bp.windows.windows_from_npz` (then `assert_real`), `evaluation.load_dataset` and
+    `baseline_bandpower.py --npz` all refuse such an npz.
+- **No number from this file is reported.**
+- **The seconds fallback is closed.** `calibration_split` now refuses a marker session
+  without sample columns, unless the caller passes `allow_seconds=True` (the synthetic
+  test only). It also refuses session sample columns given without `phase_source`, which
+  would otherwise silently take the t = 0 rule. `evaluation.scored_split` and
+  `baseline_bandpower.py --npz` pass the session arrays through, so they inherit the
+  refusal.
+
 **Marker positions in integer samples (2026-10-26).** This supersedes "snapped to the
 nearest sample" in the 2026-10-16 calibration entry.
 - **The failure.** The dry run `throw4.gdf` was the first file to pass every gate.

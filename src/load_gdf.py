@@ -427,10 +427,17 @@ def window_at_sample(x, start, fs=NATIVE_FS):
     return None
 
 
-def load_recording(path, subject, phase=None):
+def load_recording(path, subject, phase=None, ratings_path=None):
     """Gate one GDF and return its windows; raises GDFQualityError on refusal. Phases come
-    from the file's markers; `phase` is only the fallback for a marker-less file."""
+    from the file's markers; `phase` is only the fallback for a marker-less file.
+
+    ratings_path: None reads the real data/raw/own/ratings.csv. Any other file is a test
+    fixture: every window is then tagged provenance 'synthetic', which bp.covariates /
+    baseline_bandpower.assert_npz_real refuse on every reporting path."""
     fs = NATIVE_FS
+    ratings_path = RATINGS_PATH if ratings_path is None else ratings_path
+    provenance = ("real" if os.path.abspath(ratings_path) == os.path.abspath(RATINGS_PATH)
+                  else "synthetic")
     raw = read_gdf_raw(path)                            # no MNE before the marker gate
     reasons = []
     scaling_ok, counts, resid, peak = scaling_check(raw["samples"])
@@ -547,7 +554,7 @@ def load_recording(path, subject, phase=None):
         names = phase_of_window_samples(phases, starts, w).astype(str)
         phase_int = np.array([PHASE_INT.get(p, 0) for p in names], dtype=int)
         scored = np.isin(names, SCORED_PHASES)
-        y_binary, y_three, labelled = session_labels(names, subject, read_ratings())
+        y_binary, y_three, labelled = session_labels(names, subject, read_ratings(ratings_path))
         source = "markers"
         print(f"  phases from markers: {', '.join(phases['phase'])}; windows tagged "
               + ", ".join(f"{p} {int((names == p).sum())}" for p in dict.fromkeys(names))
@@ -573,7 +580,8 @@ def load_recording(path, subject, phase=None):
             "phase_source": np.full(n, source),
             "rest_start_sample": np.full(n, rest_start, dtype=np.int64),
             "rest_end_sample": np.full(n, rest_end, dtype=np.int64),
-            "rest_start_s": np.full(n, sec(rest_start)), "rest_end_s": np.full(n, sec(rest_end))}
+            "rest_start_s": np.full(n, sec(rest_start)), "rest_end_s": np.full(n, sec(rest_end)),
+            "provenance": np.full(n, provenance)}
 
 
 def main():
@@ -587,7 +595,16 @@ def main():
                          "pilots test01/test02): 1 = rest, 2 = task. Ignored for files "
                          "that carry markers, whose phases are read from the markers.")
     ap.add_argument("--out", default="own", help="output name -> data/processed/<out>_windows.npz")
+    ap.add_argument("--ratings", default=None,
+                    help="TEST FIXTURES ONLY: a ratings file other than data/raw/own/ratings.csv. "
+                         "Every window is then tagged provenance 'synthetic' and refused by "
+                         "every reporting path; --out must then name a non-default output.")
     args = ap.parse_args()
+    if args.ratings is not None and os.path.abspath(args.ratings) != os.path.abspath(RATINGS_PATH):
+        if args.out == "own":
+            ap.error("--ratings with a fixture file: pass --out with another name, so the "
+                     "synthetic-tagged output can never replace data/processed/own_windows.npz")
+        print(f"  ratings from {args.ratings}: TEST FIXTURE, output tagged provenance 'synthetic'")
     n = len(args.files)
 
     def per_file(v):
@@ -599,7 +616,8 @@ def main():
     phase = per_file(args.phase)
     subj = [subject_from_name(f, o) for f, o in zip(args.files, per_file(args.subject))]
 
-    parts = [load_recording(f, s, p) for f, s, p in zip(args.files, subj, phase)]  # raises on refusal
+    parts = [load_recording(f, s, p, args.ratings)                                  # raises on refusal
+             for f, s, p in zip(args.files, subj, phase)]
     d = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
     out = os.path.join(ROOT, "data", "processed", f"{args.out}_windows.npz")
     os.makedirs(os.path.dirname(out), exist_ok=True)

@@ -351,6 +351,7 @@ python src/plot_per_subject.py     # EEGMAT only
 python src/manifest.py <dataset> <files...>      # upsert hashes for new raw files
 python src/inspect_gdf.py <file.gdf> [--wall-seconds N]
 python src/load_gdf.py <file.gdf> --subject N --phase 1|2   # own data; refuses files >6% held
+python src/load_gdf.py <file.gdf> --subject 99 --ratings tests/fixtures/FIXTURE_ratings_subject99.csv --out dryrun_<name>   # dry run; output tagged synthetic
 python tests/test_load_gdf.py      # acceptance test: pilot test01.gdf must be refused
 python src/extract_reve.py         # frozen REVE features -> data/embeddings/ (slow on CPU)
 python src/baseline_bandpower.py --scored eegmat|sam40|nirabi   # band power, shared scored-set protocol
@@ -434,6 +435,13 @@ commands for every dataset, including the Nirabi subject list, are in the README
     boundary.
   - **A repeated phase marker or session anchor** (same code again ≥ 250 ms later) is
     refused, naming the code and every onset; neither press is taken.
+  - **No seconds fallback:** `calibration_split` refuses a marker session without the
+    sample columns unless `allow_seconds=True` (synthetic code-path checks only).
+  - **Provenance in the npz:** every session npz carries a per-window `provenance`
+    array. `--ratings <file>` (test fixtures only, e.g.
+    `tests/fixtures/FIXTURE_ratings_subject99.csv`) tags it "synthetic" and needs a
+    non-default `--out`. `bp.windows.windows_from_npz`, `evaluation.load_dataset` and
+    `baseline_bandpower --npz` (`assert_npz_real`) refuse anything not real.
   - **`--phase` is only a fallback** for marker-less files (the pilots).
   - **Labels and calibration are wired:** binary from the phase, three-class from
     `ratings.csv`, and the calibration window at the rest marker (rule 2, anchoring).

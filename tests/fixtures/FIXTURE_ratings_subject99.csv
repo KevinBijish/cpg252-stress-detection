@@ -1,0 +1,6 @@
+subject,phase,rating,time_asked
+99,rest,low,fixture
+99,task_a,high,fixture
+99,recovery_a,moderate,fixture
+99,task_b,moderate,fixture
+99,recovery_b,low,fixture

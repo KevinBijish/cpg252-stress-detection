@@ -1968,6 +1968,23 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Own-data subject IDs and numeric ratings (2026-10-27, fixed before any own-data
+analysis).**
+- **Subject IDs.** `ratings.csv` and `vitals.csv` may write a subject as `S<nn>` (as in
+  `S<nn>.gdf`) or as a plain integer; `S01` is subject 1. Any other form is refused.
+  - **Every ID must match a recording,** meaning an `S<nn>.gdf` in `data/raw/own`.
+  - Before this rule, `S01` against the loader's integer 1 matched nothing, and the
+    mismatch was silent: there were no labels and no heart-rate join.
+- **Ratings: 0–10 numbers are binned by the SAM 40 rule:** ≤3 low, 4–5 moderate, ≥6 high
+  (`load_sam40.tertile_class`, called directly).
+  - **Why:** consistency with SAM 40, which feeds the same interface.
+  - **One rule for every subject.** The raw number is kept in every output (`rating_raw`
+    in the npz).
+  - **Words are still accepted** (low / moderate / high), but one file may not mix
+    words and numbers.
+  - The scale-thirds alternative (0–3 / 4–6 / 7–10) was not chosen. For S01 it would
+    label task A moderate instead of high.
+
 **GDF POS convention (2026-10-26).** POS is 1-based (index = POS − 1), and MNE's GDF
 reader applies the same convention independently. A wrong convention would shift every
 marker by one sample (1.95 ms). That can change a result only where a marker sits

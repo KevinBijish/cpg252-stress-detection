@@ -402,6 +402,40 @@ def test_ratings_file_is_validated(tmp_path):
     print("PASS ratings file: duplicates, unknown phases and ratings refused")
 
 
+def test_numeric_ratings_and_subject_ids(tmp_path):
+    """0-10 ratings are binned by the SAM 40 rule with the raw number kept; S<nn> IDs map
+    to the recording's number; IDs matching no recording, mixed scales and out-of-range
+    numbers are refused. (Synthetic rows: code-path check only.)"""
+    import pandas as pd
+    assert [L.rating_class_from_number(n) for n in (0, 3, 4, 5, 6, 10)] == \
+        ["low", "low", "moderate", "moderate", "high", "high"]
+    path = os.path.join(str(tmp_path), "r.csv")
+    rows = [("S04", "rest", "0", "6:05"), ("S04", "task_A", "6", "9:25"),
+            ("S04", "task_b", "4", "14:50")]
+    pd.DataFrame(rows, columns=["subject", "phase", "rating", "time_asked"]).to_csv(path, index=False)
+    r = L.read_ratings(path, subjects={4})
+    assert r["subject"].tolist() == [4, 4, 4] and r["subject_id"].tolist() == ["S04"] * 3
+    assert r["rating"].tolist() == ["low", "high", "moderate"]
+    assert r["rating_raw"].tolist() == [0, 6, 4]
+    names = np.array(["rest", "task_A", "task_B", "straddle"])
+    yb, y3, lab = L.session_labels(names, 4, r)
+    assert y3.tolist() == [-1, 2, 1, -1]
+    assert L.session_rating_raw(names, 4, r).tolist() == [0, 6, 4, -1]
+    for rows, kw, msg in (
+            ([("S05", "rest", "1", "x")], {"subjects": {4}}, "match no recording"),
+            ([("P4", "rest", "1", "x")], {}, "neither S<nn> nor an integer"),
+            ([(4, "rest", "1", "x"), (4, "task_a", "high", "x")], {}, "mix words and numbers"),
+            ([(4, "rest", "11", "x")], {}, "outside 0-10")):
+        pd.DataFrame(rows, columns=["subject", "phase", "rating", "time_asked"]).to_csv(path, index=False)
+        try:
+            L.read_ratings(path, **kw)
+        except ValueError as e:
+            assert msg in str(e), e
+        else:
+            raise AssertionError(msg)
+    print("PASS numeric ratings binned <=3/4-5/>=6 with raw kept; S<nn> IDs mapped; strays refused")
+
+
 if __name__ == "__main__":
     test_pilot_is_refused_with_measured_fraction()
     test_pass_path_on_clean_real_stretch()
@@ -422,4 +456,5 @@ if __name__ == "__main__":
         test_missing_ratings_file_or_row(d)
         test_short_rest_is_refused_by_calibration(d)
         test_ratings_file_is_validated(d)
+        test_numeric_ratings_and_subject_ids(d)
     print("ALL PASS")

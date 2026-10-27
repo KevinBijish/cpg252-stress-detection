@@ -74,6 +74,10 @@ Labels (files with phase markers):
     data/raw/own/ratings.csv (subject, phase, rating, time_asked; phase is rest, task_a,
     recovery_a, task_b, recovery_b). Rest and recovery ratings are stored, not targets
     (as SAM 40's tertiles). time_asked is provenance only, never used for alignment.
+    subject is S<nn> or an integer and must match a recording (S<nn>.gdf). A rating is a
+    word (low / moderate / high) or an integer 0-10 from the sheet, binned by the SAM 40
+    rule (<=3 low, 4-5 moderate, >=6 high; fixed 2026-10-27); the raw number is kept per
+    window in rating_raw (-1 where none).
   - labelled (per window): a rating row exists for the window's phase. A missing row
     gives y_three = -1 and labelled = False for that phase's windows, not an error; a
     missing ratings file means every window is labelled = False (binary still set).
@@ -242,25 +246,90 @@ BINARY = {"rest": 0, "task_A": 1, "task_B": 1}               # everything else -
 TASK_PHASES = ("task_A", "task_B")
 
 
-def read_ratings(path=RATINGS_PATH):
-    """The ratings file as a DataFrame (subject, phase in loader names, rating,
-    time_asked), or None if it does not exist. Hashed into manifest.csv when read.
-    Refuses unknown phases or ratings, and two rows for one subject and phase."""
+SUBJECT_ID = re.compile(r"^\s*(?:S(\d+)|(\d+))\s*$", re.IGNORECASE)
+RATING_SCALE = (0, 10)          # numeric ratings: integers on the 0-10 sheet scale
+
+
+def subject_number(value, source="file"):
+    """Subject number from an ID written as S<nn> (as in S<nn>.gdf) or a plain integer:
+    'S01' -> 1, 7 -> 7. Anything else is refused."""
+    m = SUBJECT_ID.match(str(value))
+    if not m:
+        raise ValueError(f"{source}: subject {value!r} is neither S<nn> nor an integer")
+    return int(m.group(1) or m.group(2))
+
+
+def recorded_subjects(own_dir=None):
+    """Subject numbers that have a recording: the S<nn>.gdf files in data/raw/own."""
+    own_dir = own_dir or os.path.dirname(RATINGS_PATH)
+    if not os.path.isdir(own_dir):
+        return set()
+    return {int(m.group(1)) for f in os.listdir(own_dir) if (m := SUBJECT_NAME.match(f))}
+
+
+def check_subjects(numbers, known, source):
+    """Refuse subject IDs that match no recording."""
+    stray = sorted(set(numbers) - set(known))
+    if stray:
+        raise ValueError(f"{source}: subject(s) {stray} match no recording (known: "
+                         f"{sorted(known)}); an ID must match an S<nn>.gdf in data/raw/own")
+
+
+def rating_class_from_number(n):
+    """0-10 sheet rating -> class name, by the SAM 40 rule (load_sam40.tertile_class,
+    <=3 low / 4-5 moderate / >=6 high), fixed 2026-10-27 before any own-data analysis,
+    for consistency with SAM 40, which feeds the same interface. One rule for every
+    subject; the raw number is kept beside the class."""
+    from load_sam40 import tertile_class
+    return list(RATING_CLASS)[tertile_class(n)]
+
+
+def read_ratings(path=RATINGS_PATH, subjects=None):
+    """The ratings file as a DataFrame (subject as a number, subject_id as written, phase
+    in loader names, rating as a class name, rating_raw, time_asked), or None if it does
+    not exist. Hashed into manifest.csv when read (real file only).
+
+    subject: S<nn> or an integer (subject_number). Every subject must match a recording:
+    `subjects` if given, else for the real file the S<nn>.gdf files in data/raw/own.
+    rating: either words (low / moderate / high; rating_raw -1) or integers 0-10, binned
+    by rating_class_from_number with the raw number kept in rating_raw. A file must not
+    mix the two. Refuses unknown phases or ratings, and two rows for one subject and
+    phase."""
     if not os.path.exists(path):
         return None
-    r = pd.read_csv(path, dtype={"phase": str, "rating": str, "time_asked": str})
+    r = pd.read_csv(path, dtype={"subject": str, "phase": str, "rating": str, "time_asked": str})
     need = ["subject", "phase", "rating", "time_asked"]
     missing = [c for c in need if c not in r.columns]
     if missing:
         raise ValueError(f"{path}: missing columns {missing}; expected {need}")
+    r["subject_id"] = r["subject"]
+    r["subject"] = [subject_number(s, path) for s in r["subject"]]
+    if subjects is None and os.path.abspath(path) == os.path.abspath(RATINGS_PATH):
+        subjects = recorded_subjects()
+    if subjects is not None:
+        check_subjects(r["subject"], subjects, path)
     r["phase"] = r["phase"].str.strip().str.lower()
     r["rating"] = r["rating"].str.strip().str.lower()
     bad = sorted(set(r["phase"]) - set(RATING_FILE_PHASE))
     if bad:
         raise ValueError(f"{path}: unknown phase {bad}; expected {list(RATING_FILE_PHASE)}")
+    numeric = r["rating"].str.fullmatch(r"\d+")
+    if numeric.any() and not numeric.all():
+        raise ValueError(f"{path}: ratings mix words and numbers; one scale per file")
+    if numeric.all() and len(r):
+        raw = r["rating"].astype(int)
+        out = sorted(set(raw[(raw < RATING_SCALE[0]) | (raw > RATING_SCALE[1])]))
+        if out:
+            raise ValueError(f"{path}: numeric rating {out} outside {RATING_SCALE[0]}-"
+                             f"{RATING_SCALE[1]}")
+        r["rating_raw"] = raw
+        r["rating"] = [rating_class_from_number(n) for n in raw]
+    else:
+        r["rating_raw"] = -1
     bad = sorted(set(r["rating"]) - set(RATING_CLASS))
     if bad:
-        raise ValueError(f"{path}: unknown rating {bad}; expected {list(RATING_CLASS)}")
+        raise ValueError(f"{path}: unknown rating {bad}; expected {list(RATING_CLASS)} "
+                         f"or integers {RATING_SCALE[0]}-{RATING_SCALE[1]}")
     dup = r.duplicated(["subject", "phase"])
     if dup.any():
         raise ValueError(f"{path}: more than one rating for "
@@ -285,6 +354,16 @@ def session_labels(names, subject, ratings):
     y_three = np.array([RATING_CLASS[have[p]] if p in TASK_PHASES and p in have else -1
                         for p in names], dtype=int)
     return y_binary, y_three, labelled
+
+
+def session_rating_raw(names, subject, ratings):
+    """Per window, the raw 0-10 rating of its phase as written on the sheet (-1: none, or
+    the file used words). Kept beside y_three in every output."""
+    have = {}
+    if ratings is not None and "rating_raw" in ratings:
+        mine = ratings[ratings["subject"] == subject]
+        have = dict(zip(mine["phase"], mine["rating_raw"]))
+    return np.array([int(have.get(p, -1)) for p in np.asarray(names, dtype=str)], dtype=int)
 
 
 def subject_from_name(path, override=None):
@@ -573,7 +652,10 @@ def load_recording(path, subject, phase=None, ratings_path=None):
                   f"dropped for holds {v['windows_dropped_for_holds']:2d}  kept {v['windows_kept']:2d}")
         phase_int = np.array([PHASE_INT.get(p, 0) for p in names], dtype=int)
         scored = np.isin(names, SCORED_PHASES)
-        y_binary, y_three, labelled = session_labels(names, subject, read_ratings(ratings_path))
+        known = ({subject} | recorded_subjects()) if provenance == "real" else {subject}
+        ratings = read_ratings(ratings_path, subjects=known)
+        y_binary, y_three, labelled = session_labels(names, subject, ratings)
+        rating_raw = session_rating_raw(names, subject, ratings)
         source = "markers"
         print(f"  phases from markers: {', '.join(phases['phase'])}; windows tagged "
               + ", ".join(f"{p} {int((names == p).sum())}" for p in dict.fromkeys(names))
@@ -585,7 +667,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
         names = np.full(n, "unmarked")
         phase_int = np.full(n, phase)
         scored = np.zeros(n, dtype=bool)
-        y_binary = y_three = np.full(n, -1)
+        y_binary = y_three = rating_raw = np.full(n, -1)
         labelled = np.zeros(n, dtype=bool)
         source = "argument"
     n = len(W)
@@ -600,7 +682,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
             "rest_start_sample": np.full(n, rest_start, dtype=np.int64),
             "rest_end_sample": np.full(n, rest_end, dtype=np.int64),
             "rest_start_s": np.full(n, sec(rest_start)), "rest_end_s": np.full(n, sec(rest_end)),
-            "provenance": np.full(n, provenance)}
+            "rating_raw": rating_raw, "provenance": np.full(n, provenance)}
 
 
 def main():

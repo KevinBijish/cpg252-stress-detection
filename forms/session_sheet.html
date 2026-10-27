@@ -11,35 +11,42 @@
   body { margin: 0; background: #fff; }
   .page { width: 190mm; margin: 0 auto; }
   h1 { font-size: 12.5pt; margin: 0 0 1mm; letter-spacing: 0.2px; }
-  h2 { font-size: 9.5pt; margin: 2.2mm 0 0.8mm; }
+  h2 { font-size: 9.5pt; margin: 1.6mm 0 0.6mm; }
   .sub { font-size: 7.8pt; color: #333; margin: 0 0 1.6mm; }
   .note { font-size: 8pt; margin: 0 0 1mm; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { border: 0.6pt solid #000; padding: 0.7mm 1.2mm; vertical-align: middle; }
+  th, td { border: 0.6pt solid #000; padding: 0.35mm 1.2mm; vertical-align: middle; }
   th { font-size: 7.2pt; font-weight: 700; text-align: left; background: #ececec; color: #222; }
   .lab { font-size: 6.8pt; color: #444; margin-right: 1.5mm; }
   .lab b { color: #000; }
-  .hdr td { height: 10mm; vertical-align: top; }
+  .hdr td { height: 9mm; vertical-align: top; }
   .hdr .lab { display: block; margin-bottom: 0.6mm; }
-  .box { display: inline-block; width: 4mm; height: 4mm; border: 0.8pt solid #000; vertical-align: middle; }
+  .box { display: inline-block; width: 3.4mm; height: 3.4mm; border: 0.8pt solid #000; vertical-align: middle; }
   .tick { width: 6.5mm; text-align: center; }
   .clock { width: 11mm; font-weight: 700; font-variant-numeric: tabular-nums; }
   .key { width: 21mm; font-family: "Courier New", monospace; font-weight: 700; font-size: 9.5pt; }
   .what { width: 52mm; }
-  .rec td { height: 6.6mm; }
-  .rec tr.bp td { height: 9.6mm; }
+  .rec td { height: 4.7mm; }
+  .rec tr.bp td { height: 7.8mm; }
   .rec tr.rate td { background: #f2f2f2; }
-  .rec tr.say td { height: 5.6mm; font-style: italic; }
+  .rec tr.say td { height: 4.6mm; font-style: italic; }
   .fill { color: #444; font-size: 7.4pt; white-space: nowrap; }
-  .slot { display: inline-block; border-bottom: 0.6pt solid #000; min-width: 10mm; height: 4mm; margin: 0 2.2mm 0 0.8mm; vertical-align: bottom; }
+  .slot { display: inline-block; border-bottom: 0.6pt solid #000; min-width: 10mm; height: 3.6mm; margin: 0 2.2mm 0 0.8mm; vertical-align: bottom; }
   .slot.t { min-width: 12mm; }
-  .num { display: inline-block; border: 0.8pt solid #000; width: 10mm; height: 5.5mm; vertical-align: middle; margin: 0 2mm 0 0.8mm; }
-  .tbox { display: inline-block; border: 0.8pt solid #000; width: 14mm; height: 5.5mm; vertical-align: middle; margin-left: 0.8mm; }
-  .pre td { height: 7.4mm; }
+  .num { display: inline-block; border: 0.8pt solid #000; width: 10mm; height: 4.4mm; vertical-align: middle; margin: 0 2mm 0 0.8mm; }
+  .tbox { display: inline-block; border: 0.8pt solid #000; width: 14mm; height: 4.4mm; vertical-align: middle; margin-left: 0.8mm; }
+  .pre td { height: 6.2mm; }
   .stop td { font-weight: 700; }
   .foot { margin-top: 2mm; font-size: 7.8pt; line-height: 1.4; }
   .keys { font-family: "Courier New", monospace; font-size: 8.2pt; border: 0.6pt solid #000; padding: 1mm 2mm; margin-bottom: 1.2mm; }
   .foot ol { margin: 0; padding-left: 5mm; }
+  .rating { border: 0.8pt solid #000; padding: 1mm 2mm 1.2mm; margin-top: 1.5mm; font-size: 7.3pt; line-height: 1.25; }
+  .rating .rh { font-weight: 700; font-size: 8pt; margin-bottom: 0.6mm; }
+  .rating p { margin: 0 0 0.6mm; }
+  .scale { margin: 1mm 0 0; table-layout: fixed; }
+  .scale td { border: 0.6pt solid #000; text-align: center; height: 5mm; padding: 0; font-weight: 700; font-size: 8pt; }
+  .scale tr.anch td { border: none; height: auto; font-weight: 400; font-size: 6.8pt; padding-top: 0.5mm; }
+  .rating .same { margin: 0.8mm 0 0; }
   /* Screen only: how to print. Hidden on paper. */
   .screen-note { font-size: 10pt; border: 1px solid #000; background: #fffbe6; padding: 8px 12px; margin: 12px auto; width: 190mm; }
   @media print { .screen-note { display: none; } .page { width: auto; } }
@@ -102,13 +109,21 @@ Scale to Default (100%), Margins to Default, and turn <i>Headers and footers</i>
     <tr class="stop"><td class="tick"><span class="box"></span></td><td class="clock">—</td><td class="key">STOP</td><td class="what" colspan="2">square button, never close the windows</td></tr>
   </table>
 
+  <div class="rating">
+    <div class="rh">THE 0–10 RATING — READ THIS OUT BEFORE YOU START</div>
+    <p>“A few times I’ll ask how stressed you felt. Answer with a number from <b>0 to 10</b>.</p>
+    <p>I’m <b>not</b> asking how hard it was — I’m asking how you <b>felt</b>: tense, under pressure, uncomfortable. Something can be hard and not stressful, or easy and still stressful because someone’s watching. Think about your body too — heart beating faster, tight shoulders, warm face, dry mouth, fidgeting.</p>
+    <p>Think of the most stressed you’ve ever been. Don’t tell me what it was, just have it in mind. <b>That’s your 10.</b></p>
+    <p>Use the whole scale — if something was genuinely nothing say <b>0</b>, if it was as bad as it gets say <b>10</b>. Don’t feel you have to stay in the middle. There’s no right answer and I’m not testing how calm you are. Say the <b>first number that comes to mind</b> — don’t work it out.”</p>
+    <table class="scale">
+      <tr><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td></tr>
+      <tr class="anch"><td colspan="3">completely calm — nothing on your mind</td><td></td><td colspan="3">clearly working at it — you can feel the pressure</td><td></td><td colspan="3">the worst you ever get — wanting it to stop</td></tr>
+    </table>
+    <p class="same"><b>Same words every time:</b> “0 to 10 — how stressed did you feel during the task you just did?” (or “during the last few minutes?”) · If they say “6 or 7”: “<b>pick one.</b>”<br><b>React to nothing</b> — no “really?”, no nodding, no sympathetic face. It changes every answer after it.</p>
+  </div>
+
   <div class="foot">
-    <div class="keys"><b>Keys:</b> o/p session · q/a rest · w/s task A · e/d recovery A · r/f task B · t/g recovery B · each key once, in order</div>
-    <ol>
-      <li><b>Change the GDF filename</b> to S&lt;nn&gt;.gdf (GDF file writer → Filename) <b>before pressing Play.</b> If you forget, the previous session is overwritten.</li>
-      <li><b>Click the keyboard window</b> so it has focus, <b>then click nothing else</b> until STOP.</li>
-      <li><b>Same day:</b> enter the readings into <code>data/raw/own/vitals.csv</code> and the five ratings into <code>data/raw/own/ratings.csv</code> (sheet-clock times, subject as S&lt;nn&gt;), then run the checks in PROTOCOL.md section 7.</li>
-    </ol>
+    <div class="keys"><b>Keys:</b> o/p session · q/a rest · w/s task A · e/d recovery A · r/f task B · t/g recovery B · each key once, in order · filename S&lt;nn&gt;.gdf before Play · same day: vitals.csv, ratings.csv, PROTOCOL.md §7</div>
   </div>
 </div>
 </body>

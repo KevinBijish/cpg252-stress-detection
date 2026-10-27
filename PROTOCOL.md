@@ -206,17 +206,48 @@ page per session. `forms/session_checklist.html` is a one-page operator checklis
 ## 5. Stress rating (after every phase)
 
 **Each rating is about the phase that has just ended,** never the one about to start.
-Ask it after firing the phase's end key and before firing the next start key, using
-exactly these words (past tense, naming the span). **The answer is a whole number from
-0 to 10.**
+Ask it after firing the phase's end key and before firing the next start key. **The
+answer is a whole number from 0 to 10.** The text below is the printed session sheet's,
+word for word.
+
+**THE 0–10 RATING — READ THIS OUT BEFORE YOU START**
+
+> "A few times I'll ask how stressed you felt. Answer with a number from **0 to 10**.
+>
+> I'm **not** asking how hard it was — I'm asking how you **felt**: tense, under
+> pressure, uncomfortable. Something can be hard and not stressful, or easy and still
+> stressful because someone's watching. Think about your body too — heart beating
+> faster, tight shoulders, warm face, dry mouth, fidgeting.
+>
+> Think of the most stressed you've ever been. Don't tell me what it was, just have it
+> in mind. **That's your 10.**
+>
+> Use the whole scale — if something was genuinely nothing say **0**, if it was as bad
+> as it gets say **10**. Don't feel you have to stay in the middle. There's no right
+> answer and I'm not testing how calm you are. Say the **first number that comes to
+> mind** — don't work it out."
+
+The scale, printed 0 to 10 in boxes, with its three anchors:
+
+| 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+
+- **Low end:** completely calm — nothing on your mind
+- **Middle:** clearly working at it — you can feel the pressure
+- **High end:** the worst you ever get — wanting it to stop
+
+**Same words every time:** "0 to 10 — how stressed did you feel during the task you just
+did?" (or "during the last few minutes?") · If they say "6 or 7": "**pick one.**"
+**React to nothing** — no "really?", no nodding, no sympathetic face. It changes every
+answer after it.
 
 | Sheet clock | Rating records | Say exactly |
 |---|---|---|
-| 6:00 | **rest** (3:00–6:00) | "How stressed did you feel during the last 3 minutes, from 0 to 10?" |
-| 9:15 | **task_a** (6:15–9:15) | "How stressed did you feel during the task you just did, from 0 to 10?" |
-| 11:30 | **recovery_a** (9:30–11:30) | "How stressed did you feel during the last 2 minutes, from 0 to 10?" |
-| 14:45 | **task_b** (11:45–14:45) | "How stressed did you feel during the task you just did, from 0 to 10?" |
-| 17:00 | **recovery_b** (15:00–17:00) | "How stressed did you feel during the last 2 minutes, from 0 to 10?" |
+| 6:00 | **rest** (3:00–6:00) | "0 to 10 — how stressed did you feel during the last few minutes?" |
+| 9:15 | **task_a** (6:15–9:15) | "0 to 10 — how stressed did you feel during the task you just did?" |
+| 11:30 | **recovery_a** (9:30–11:30) | "0 to 10 — how stressed did you feel during the last few minutes?" |
+| 14:45 | **task_b** (11:45–14:45) | "0 to 10 — how stressed did you feel during the task you just did?" |
+| 17:00 | **recovery_b** (15:00–17:00) | "0 to 10 — how stressed did you feel during the last few minutes?" |
 
 - **Five ratings per session.** Write each on the session sheet, in the slot named for
   the phase it records, with the time it was asked.

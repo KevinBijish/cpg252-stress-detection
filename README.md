@@ -1968,6 +1968,55 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S01, the first participant (recorded 2026-10-26, real data).** This is a quality and
+pipeline record only; no model has been fitted on it.
+- **EEG.** Every gate passed:
+  - 512 Hz, 866.1 s;
+  - held 2.68% overall, with the worst 10 s at 3.67%;
+  - rail 0.00%, and no holds;
+  - the two readers agree on 443,456 samples and 48 events.
+- **Markers.** All 12 were pressed once each, in order. Against the sheet times (o =
+  3:00), 11 are within −3.8 to +5.0 s.
+  - **r (task B start) was 45.8 s late,** so task B lasts 134.2 s. Its boundaries are
+    kept from the marker, and the unmarked 46 s are not recovered.
+- **Windows.** 68 grid windows plus the calibration window, with none dropped for
+  holds:
+
+  | Phase | Duration | Grid slots | Kept |
+  |---|---:|---:|---:|
+  | rest | 174.5 s | 12 | 12 |
+  | task A | 181.5 s | 13 | 13 |
+  | recovery A | 125.5 s | 8 | 8 |
+  | task B | 134.2 s | 9 | 9 |
+  | recovery B | 122.5 s | 8 | 8 |
+
+  - 35 windows are scored, with binary labels.
+  - 22 task windows carry three-class labels: task A rated 6 (high), task B rated 4
+    (moderate).
+- **Heart rate (`d_hr`).** It is present on 32 of the 35 scored windows.
+  - **P3 was not taken.** Under the unchanged mapping rule, the first 7 task A windows
+    carry P2, a rest reading, aged 102–177 s. The next 3 have no `d_hr`, because P2 is
+    then older than the 180 s limit.
+  - **P5 (sheet 12:10) was read 20.8 s before the r marker.** It is the reading on 7 of
+    the 9 task B windows.
+- **Cuffs.** No scored window overlaps a cuff interval (inflation to shown, ±10 s).
+  - BP4 sits 37.9 s after the last task A window and 107.1 s before the first task B
+    window.
+  - BP5 sits 47.9 s after task B.
+  - B1–B3 have no recorded times, so they define no interval.
+- **Blood-pressure reactivity** (`vitals.reactivity_report`), in mmHg, deltas against
+  the mean of B1 and B2:
+
+  | Reading | SBP | DBP | MAP | PP | Δ MAP | Δ PP |
+  |---|---:|---:|---:|---:|---:|---:|
+  | B1 | 138 | 89 | 105.3 | 49 | +1.8 | −2.0 |
+  | B2 | 137 | 84 | 101.7 | 53 | −1.8 | +2.0 |
+  | B3 | 131 | 80 | 97.0 | 51 | −6.5 | 0.0 |
+  | BP4 | 141 | 78 | 99.0 | 63 | −4.5 | +12.0 |
+  | BP5 | 140 | 77 | 98.0 | 63 | −5.5 | +12.0 |
+
+  One subject: no inference.
+
 **Vitals file conventions (2026-10-27, fixed before any own-data analysis).**
 - **Clock.** `vitals.csv` times are on the printed session sheet's clock, which starts
   at B1 = 0:00 and reads 3:00 at the `o` key.

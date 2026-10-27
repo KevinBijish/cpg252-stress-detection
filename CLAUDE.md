@@ -164,7 +164,14 @@ second format.
       P5 12:10, P6 14:15**, plus alongside BP4 and BP5. A missed P reading is taken as
       soon as possible, with its actual time written.
     - **Scripted prompts:** "Please go faster" at 7:15 and 8:15 (task A).
-    - **r** is pressed the moment the first Stroop item appears.
+    - **Task A** starts at 1022 and subtracts 13 (answer key:
+      `forms/task_a_answer_key.html`). **Task B** is the Stroop on the participant's
+      laptop: F9 first, then **r** the moment the first word appears. The Stroop program
+      and its settings are not yet recorded (PROTOCOL.md section 4).
+    - **Rest and recovery:** eyes on a fixation target. Scripted transitions follow each
+      rating (PROTOCOL.md).
+    - **Acquisition Server, ticked on the sheet:** 512 Hz with four boxes unchecked;
+      Drift Correction Disable; NaN No replacement. The GDF cannot confirm the last two.
     - **Oximeter placement:** clipped on for the whole recording (both tasks are spoken),
       on the hand of the arm **without** the cuff (inflation cuts circulation below it).
       The 9–11 s settling time is paid once, before the recording.

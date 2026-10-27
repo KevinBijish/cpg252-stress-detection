@@ -25,32 +25,32 @@ it runs from B1 at 0:00 to session end at 17:05. The recording runs from `o` at 
 
 | Sheet clock | Key | What | What to write |
 |---|---|---|---|
-| 0:00 | | B1: cuff | cuff start, shown, SYS, DIA, Pulse, SpO₂ |
+| 0:00 | | B1 — cuff + oximeter | cuff start, shown, SYS, DIA, Pulse, SpO₂ |
 | 1:00 | | B2: cuff | same |
 | 2:00 | | B3: cuff | same |
-| 2:45 | | press **Play**, then click the keyboard-stimulation window | — |
+| 2:45 | | press **Play**, watch trace 15 s; then click the keyboard-stimulation window | tick: trace moving |
 | 3:00 | o, q | session start, rest starts | — |
 | 3:25 | | P1 | actual time, Pulse, SpO₂ |
 | 5:00 | | P2 | same |
-| 6:00 | a → rating | rest ends | rating 0–10 + time |
+| 6:00 | a → rating | rest ends → rating → *"Task A now. From 1022, aloud."* | rating 0–10 + time |
 | 6:15 | w | Task A starts | — |
 | 6:40 | | P3 | actual time, Pulse, SpO₂ |
 | 7:15 | | say "Please go faster" | — |
 | 8:15 | | say "Please go faster" | — |
 | 8:45 | | P4 | actual time, Pulse, SpO₂ |
-| 9:15 | s → rating | Task A ends | rating 0–10 + time |
+| 9:15 | s → rating | Task A ends → rating → *"Done. Rest, eyes on target."* | rating 0–10 + time |
 | 9:30 | e | recovery A starts | — |
 | 10:00 | | BP4: start cuff | cuff start, shown, SYS, DIA, Pulse, SpO₂ |
-| 11:30 | d → rating | recovery A ends | rating 0–10 + time |
-| 11:45 | r | Task B starts: press r **the moment the first Stroop item appears** | — |
+| 11:30 | d → rating | recovery A ends → rating → *"Task B now — say the ink colour."* | rating 0–10 + time |
+| 11:45 | r | Task B starts — F9 their laptop first; press r **the moment the first word appears** | — |
 | 12:10 | | P5 | actual time, Pulse, SpO₂ |
 | 14:15 | | P6 | same |
-| 14:45 | f → rating | Task B ends | rating 0–10 + time |
+| 14:45 | f → rating | Task B ends → rating → *"Done. Rest again."* | rating 0–10 + time |
 | 15:00 | t | recovery B starts | — |
 | 15:30 | | BP5: start cuff | cuff start, shown, SYS, DIA, Pulse, SpO₂ |
 | 17:00 | g → rating | recovery B ends | rating 0–10 + time |
 | 17:05 | p | session end | — |
-| — | STOP | square button, never close the windows | — |
+| — | STOP | square button, then check the file (never close the windows) | file size, MB |
 
 **Phases**
 
@@ -69,7 +69,8 @@ after the end key.
 3. Fire the next phase's **start** key at its scheduled time.
 
 The 15 s gaps belong to no phase, so windows in them are not scored. Phases never
-overlap.
+overlap. **During rest and recovery the participant looks at the fixation target** on
+the fixation screen.
 
 **Readings**
 - **Cuff (5):** B1, B2 and B3 at 0:00, 1:00 and 2:00, 60 s apart, before the recording.
@@ -148,7 +149,8 @@ page per session. `forms/session_checklist.html` is a one-page operator checklis
 - **Blood pressure cuff** (25 s per reading) on the upper arm.
 - **Pulse oximeter** on a finger of the hand **without** the cuff (9–11 s to a stable
   reading, once, before the recording); clipped on for the whole recording.
-- **A printed Stroop sheet,** required for Task B (section 4).
+- **The participant's laptop with the Stroop loaded** (Task B, section 4), and a
+  **fixation screen** showing the target for rest and recovery.
 - Alcohol wipes for the forehead sensor and the ear clip.
 - A stopwatch started at B1, a pen, and the printed session sheet.
 
@@ -169,7 +171,7 @@ page per session. `forms/session_checklist.html` is a one-page operator checklis
 > Nothing is sent into your head, and it can't hurt you.
 >
 > Please sit with both feet flat on the floor and stay as still as you can. Keep your
-> eyes open the whole time and look straight ahead.
+> eyes open the whole time. When you are resting, look at the target on the screen.
 >
 > During the two tasks you'll say your answers out loud. Please speak without turning
 > your head or nodding.
@@ -183,25 +185,53 @@ page per session. `forms/session_checklist.html` is a one-page operator checklis
 
 ## 3. Task A: paced serial subtraction (3 min)
 
-1. **Give a 4-digit starting number and a 2-digit number to subtract,** for example:
-   *"Start at 4013 and keep subtracting 17."*
+**Start at 1022 and subtract 13,** every participant. The operator follows the printed
+Task A answer key ([forms/task_a_answer_key.html](forms/task_a_answer_key.html)), which
+lists every correct step. Task A runs 3:15 → 6:15 on the task clock (sheet clock
+6:15 → 9:15).
+
+1. **At 6:00 (after the rest rating), say exactly:** *"Task A now. From 1022, aloud."*
+   Press **w** at 6:15.
 2. **The participant says each result aloud.**
-3. **On an error, say exactly:** *"That's incorrect — start again from 4013."* (Use the
-   session's starting number.)
+3. **Every error, say exactly:** *"That's incorrect. Start again from 1022."* Flat tone —
+   no "nearly", no encouragement. Then write the step number reached in the next
+   restart box on the answer key.
 4. **If more than about 5 s passes without an answer,** prompt for the next one.
-5. **At 7:15 and 8:15 on the sheet clock, say exactly:** *"Please go faster."*
+5. **At task clock 4:15 and 5:15 (sheet 7:15 and 8:15), say exactly:** *"Please go
+   faster."* Same two times for every participant.
 6. **Keep the pace and the corrections going for the full 3 minutes.** The pressure
    comes from pace and correction, so don't relax either.
+7. **Scoring, on the answer key:**
+   - **Step reached at each restart:** one box per error, holding the step number
+     reached before it. Filled restart boxes = number of errors.
+   - **Step at 6:15 (final run):** the step reached when Task A ends.
+   - **Total subtractions:** the sum of every box. (S01: four restarts at step 1 and a
+     final run to step 39, total 43.)
+
+**Screening, asked before fitting the headset — record, do not exclude** (on the answer
+key):
+- Caffeine in the last 2 h? Y / N, and when.
+- Heavy exercise in the last 2 h? Y / N.
+- Smoker? Y / N, and when last smoked.
+- Hours of sleep last night.
+- Any difficulty telling colours apart? Y / N. **If Y, still record the session, but
+  flag Task B as unusable for this participant.**
 
 ## 4. Task B: Stroop colour-word (3 min)
 
-1. **Hand over the printed Stroop sheet:** colour words printed in conflicting ink
-   colours (for example "RED" printed in blue).
-2. **Press r the moment the first Stroop item appears,** not before and not after.
-3. **The participant names the *ink colour* aloud, not the word,** working down the
-   sheet as fast as possible.
-4. **Correct every error aloud.**
-5. **Continue for the full 3 minutes.**
+**Task B is the Stroop on the participant's laptop, not a printed sheet.**
+
+1. **Load the Stroop on the laptop and have it ready before 11:45.**
+2. **At 11:30 (after the recovery A rating), say exactly:** *"Task B now — say the ink
+   colour."*
+3. **At 11:45: F9 their laptop first, then press r the moment the first word appears.**
+4. **The participant names the *ink colour* aloud, not the word.**
+5. **Correct every error aloud.**
+6. **Continue for the full 3 minutes,** until 14:45.
+
+**The Stroop program and its settings are not yet recorded here** (DECISION NEEDED,
+2026-10-27): program and version, number of items, timing per item, response method,
+and what F9 does.
 
 ## 5. Stress rating (after every phase)
 
@@ -274,46 +304,58 @@ answer after it.
 
 ## 6. Operator session checklist (in order)
 
-**Before B1**
-1. **Change the file name.** Open the **GDF file writer** box and set Filename to
-   `C:/Users/kevin/cpg252/data/raw/own/S<nn>.gdf`, where `<nn>` is the session number
-   (S01, S02, …). **If you forget, the previous session is overwritten.** Never put a
-   participant's name in any file name.
-2. **Clean** the forehead sensor and the ear clip with alcohol.
-3. **Fit the headset.** Press the sensor firmly onto clean skin and clear all hair from
-   under it.
-4. **Fit the cuff and the oximeter.** The cuff goes on the upper arm. The oximeter goes
-   on a finger of the hand **without** the cuff, because inflation cuts circulation below
-   it, and stays clipped on for the whole recording.
-5. **Confirm the Signal display shows a live trace.**
-6. **Read the participant instructions** (section 2).
-7. **Two minutes of seated rest.**
+**Before 0:00** (the sheet's tick boxes, in its order)
+1. **Consent** signed.
+2. **Screening questions** asked and written on the answer key (section 3). Record, do
+   not exclude.
+3. **"Most stressed ever = your 10"**: the anchor from the rating script (section 5).
+4. **Scale explained:** read the rating script aloud.
+5. **Practice rating:** one practice answer; write it in the box.
+6. **Structure explained:** read the participant instructions (section 2).
+7. **Stroop practice** on the laptop.
+8. **Fixation screen up**, showing the target for rest and recovery.
+9. **Forehead + earlobe wiped** with alcohol (sensor and ear-clip sites).
+10. **Headset fitted:** sensor firm on clean skin, no hair under it.
+11. **Cuff one arm, oximeter other hand.** The oximeter goes on a finger of the hand
+    **without** the cuff, because inflation cuts circulation below it, and stays
+    clipped on for the whole recording.
+12. **Acquisition Server: 512 Hz, four boxes unchecked.**
+13. **Acquisition Server: Drift Correction: Disable.**
+14. **Acquisition Server: NaN: No replacement.**
+15. **Filename + Apply:** GDF file writer → Filename
+    `C:/Users/kevin/cpg252/data/raw/own/S<nn>.gdf`, then Apply. **If you forget, the
+    previous session is overwritten.** Never put a participant's name in any file name.
+16. **Sleep off, phones silent** (laptops and phones).
+
+Then two minutes of seated rest.
 
 **Session (follow the sheet row by row; timeline in section 1)**
 
-8. **Start the stopwatch at B1 (0:00).** Take B1, then B2 at 1:00 and B3 at 2:00. For
-   each one write the cuff start, shown, SYS, DIA, Pulse and SpO₂.
-9. **2:45: press Play.** Then click the small *"Use your keyboard to send
-   stimulations"* window so it has keyboard focus. **Do not click anything else until
-   Stop.**
-10. **3:00: press o, then q.** The session starts and rest begins.
+17. **Start the stopwatch at B1 (0:00).** Take B1 (cuff + oximeter), then B2 at 1:00 and
+    B3 at 2:00. For each one write the cuff start, shown, SYS, DIA, Pulse and SpO₂.
+18. **2:45: press Play and watch the trace for 15 s;** tick "trace moving". Then click
+    the small *"Use your keyboard to send stimulations"* window so it has keyboard
+    focus. **Do not click anything else until Stop.**
+19. **3:00: press o, then q.** The session starts and rest begins (eyes on the target).
     - **3:25 P1, 5:00 P2:** write the actual time, Pulse and SpO₂.
-    - **6:00 a, rating:** rest ends; rate it. **6:15 w:** Task A starts.
+    - **6:00 a, rating, "Task A now. From 1022, aloud."** **6:15 w:** Task A starts.
     - **6:40 P3.** **7:15 and 8:15:** "Please go faster." **8:45 P4.**
-    - **9:15 s, rating:** Task A ends; rate it. **9:30 e:** recovery A starts.
+    - **9:15 s, rating, "Done. Rest, eyes on target."** **9:30 e:** recovery A starts.
     - **10:00 BP4:** start the cuff; write cuff start, shown, SYS, DIA, Pulse and SpO₂.
-    - **11:30 d, rating:** recovery A ends; rate it.
-    - **11:45 r:** Task B starts. Press r the moment the first Stroop item appears.
+    - **11:30 d, rating, "Task B now — say the ink colour."**
+    - **11:45: F9 their laptop first; press r the moment the first word appears.**
     - **12:10 P5, 14:15 P6.**
-    - **14:45 f, rating:** Task B ends; rate it. **15:00 t:** recovery B starts.
+    - **14:45 f, rating, "Done. Rest again."** **15:00 t:** recovery B starts.
     - **15:30 BP5:** start the cuff; write the same six values.
-    - **17:00 g, rating:** recovery B ends; rate it. **17:05 p:** session ends.
-11. **Press Stop with the toolbar button.** Never close the windows instead.
+    - **17:00 g, rating.** **17:05 p:** session ends.
+20. **Press Stop with the square toolbar button, then check the file:** it exists under
+    its S<nn> name, and its size in MB goes on the sheet. Never close the windows
+    instead.
 
 **After the recording (about a minute, then the same day)**
 
-12. **Remove the cuff, the oximeter and the headset.**
-13. **Write the cuff and oximeter readings into `data/raw/own/vitals.csv`,** one row per
+21. **Remove the cuff, the oximeter and the headset.**
+22. **Write the cuff and oximeter readings into `data/raw/own/vitals.csv`,** one row per
     reading (B1, B2, B3, P1–P6, BP4, BP5), copied from the session sheet. Every time is
     on the sheet clock:
     ```
@@ -334,7 +376,7 @@ answer after it.
     - `cuff_start` and `shown` go on cuff rows only. Leave them blank only if they were
       not recorded; BP4 and BP5 must have them.
     - `status` is `ok`, `late`, `err`, `move` or `missing` (a reading not taken).
-14. **Write the five ratings into `data/raw/own/ratings.csv`,** one row each, copied from
+23. **Write the five ratings into `data/raw/own/ratings.csv`,** one row each, copied from
     the session sheet:
     ```
     subject,phase,rating,time_asked
@@ -351,7 +393,7 @@ answer after it.
       never used for alignment.
     - Add rows; never edit another session's. If a rating wasn't asked, leave its row
       out: those windows are left unlabelled, which is not an error.
-15. **Run the same-day checks** (section 7).
+24. **Run the same-day checks** (section 7).
 
 **Key rules**
 - **Each phase key is pressed once, in order.** A wrong or repeated phase key can't be
@@ -401,6 +443,12 @@ From PowerShell in `C:\Users\kevin\cpg252`:
 ---
 
 ## 8. One-time scenario setup (OpenViBE Designer)
+
+**Acquisition Server settings, checked before every session** (tick boxes on the
+sheet): **512 Hz, four boxes unchecked; Drift Correction: Disable; NaN: No replacement.**
+None of these is written into the GDF. The file shows only the sampling rate and the
+channel count, and drift-correction or NaN-replacement events if the server ever made
+any. So the paper tick is the record.
 
 The scenario needs a **Keyboard stimulator** feeding the GDF file, alongside the
 acquisition server's own markers.

@@ -1975,6 +1975,20 @@ pipeline record only; no model has been fitted on it.
   - held 2.68% overall, with the worst 10 s at 3.67%;
   - rail 0.00%, and no holds;
   - the two readers agree on 443,456 samples and 48 events.
+- **Acquisition Server settings.** The sheet's three tick boxes (512 Hz with four boxes
+  unchecked; Drift Correction Disable; NaN No replacement) were not ticked on paper.
+  - **What the GDF itself shows:**
+    - 512 Hz in the header (our parse and MNE agree);
+    - one channel;
+    - no non-finite samples;
+    - no drift-correction events (0x8310–0x8312);
+    - no NaN-replacement events (0x8301/0x8302).
+  - **What that does and does not establish.** No sample was added, removed or replaced
+    by the server during this recording. The Drift Correction and NaN settings
+    themselves remain **not confirmed on paper**: those events appear only when the
+    server acts, so their absence cannot show which setting was chosen.
+  - **The "four boxes unchecked" setting is not confirmed on paper either.** The single
+    channel is what the file shows.
 - **Markers.** All 12 were pressed once each, in order. Against the sheet times (o =
   3:00), 11 are within −3.8 to +5.0 s.
   - **r (task B start) was 45.8 s late,** so task B lasts 134.2 s. Its boundaries are

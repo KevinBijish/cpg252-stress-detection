@@ -140,7 +140,8 @@ then about a minute after.
 
 **Session forms:** the printable session documents live in [forms/](forms/). Use
 `forms/session_sheet.html`: open it in a browser, press Ctrl+P, choose A4, and print one
-page per session. `forms/session_checklist.html` is a one-page operator checklist.
+page per session. `forms/task_a_answer_key.html` is the Task A answer key (one page
+per session), and `forms/session_checklist.html` is a one-page operator checklist.
 
 **Equipment**
 - NeuroSky MindWave Mobile headset, charged.

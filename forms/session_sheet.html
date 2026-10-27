@@ -4,50 +4,41 @@
 <meta charset="utf-8">
 <title>CPG 252 Session Sheet</title>
 <style>
-  /* One A4 portrait page, black on white. Print with Ctrl+P. */
+  /* One A4 portrait page, black on white. Print with Ctrl+P. Layout follows the printed
+     sheet used for S01 (PROTOCOL.md). */
   @page { size: A4 portrait; margin: 8mm 10mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 9pt; color: #000; background: #fff; }
   body { margin: 0; background: #fff; }
   .page { width: 190mm; margin: 0 auto; }
-  h1 { font-size: 12.5pt; margin: 0 0 1mm; letter-spacing: 0.2px; }
-  h2 { font-size: 9.5pt; margin: 1.6mm 0 0.6mm; }
-  .sub { font-size: 7.8pt; color: #333; margin: 0 0 1.6mm; }
-  .note { font-size: 8pt; margin: 0 0 1mm; }
+  h1 { font-size: 12.5pt; margin: 0 0 0.8mm; }
+  .hline { font-size: 8.4pt; margin: 0 0 1mm; }
+  .slot { display: inline-block; border-bottom: 0.6pt solid #000; min-width: 10mm; height: 3.6mm; margin: 0 2mm 0 0.8mm; vertical-align: bottom; }
+  .slot.w { min-width: 18mm; } .slot.t { min-width: 11mm; }
+  .sub { font-size: 7.6pt; color: #333; margin: 0 0 1.2mm; }
+  .box { display: inline-block; width: 3.4mm; height: 3.4mm; border: 0.8pt solid #000; vertical-align: middle; margin-right: 0.8mm; }
+  .before { border: 0.8pt solid #000; padding: 1mm 1.6mm; font-size: 7.8pt; line-height: 1.55; margin-bottom: 1.4mm; }
+  .before b.t { margin-right: 1.5mm; }
+  .before span.i { white-space: nowrap; margin-right: 2.6mm; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { border: 0.6pt solid #000; padding: 0.35mm 1.2mm; vertical-align: middle; }
-  th { font-size: 7.2pt; font-weight: 700; text-align: left; background: #ececec; color: #222; }
-  .lab { font-size: 6.8pt; color: #444; margin-right: 1.5mm; }
-  .lab b { color: #000; }
-  .hdr td { height: 9mm; vertical-align: top; }
-  .hdr .lab { display: block; margin-bottom: 0.6mm; }
-  .box { display: inline-block; width: 3.4mm; height: 3.4mm; border: 0.8pt solid #000; vertical-align: middle; }
-  .tick { width: 6.5mm; text-align: center; }
+  td { border: 0.6pt solid #000; padding: 0.35mm 1.2mm; vertical-align: middle; height: 4.9mm; }
   .clock { width: 11mm; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .key { width: 21mm; font-family: "Courier New", monospace; font-weight: 700; font-size: 9.5pt; }
-  .what { width: 52mm; }
-  .rec td { height: 4.7mm; }
-  .rec tr.bp td { height: 7.8mm; }
-  .rec tr.rate td { background: #f2f2f2; }
-  .rec tr.say td { height: 4.6mm; font-style: italic; }
-  .fill { color: #444; font-size: 7.4pt; white-space: nowrap; }
-  .slot { display: inline-block; border-bottom: 0.6pt solid #000; min-width: 10mm; height: 3.6mm; margin: 0 2.2mm 0 0.8mm; vertical-align: bottom; }
-  .slot.t { min-width: 12mm; }
-  .num { display: inline-block; border: 0.8pt solid #000; width: 10mm; height: 4.4mm; vertical-align: middle; margin: 0 2mm 0 0.8mm; }
-  .tbox { display: inline-block; border: 0.8pt solid #000; width: 14mm; height: 4.4mm; vertical-align: middle; margin-left: 0.8mm; }
-  .pre td { height: 6.2mm; }
+  .key { width: 13mm; font-family: "Courier New", monospace; font-weight: 700; font-size: 9pt; }
+  .what { width: 92mm; }
+  .fill { color: #333; font-size: 7.4pt; white-space: nowrap; }
+  tr.cuff td { height: 7.6mm; }
+  tr.rate td { background: #f2f2f2; }
+  .num { display: inline-block; border: 0.8pt solid #000; width: 9mm; height: 4.2mm; vertical-align: middle; margin: 0 2mm 0 0.6mm; }
+  .tbox { display: inline-block; border: 0.8pt solid #000; width: 12mm; height: 4.2mm; vertical-align: middle; margin-left: 0.6mm; }
   .stop td { font-weight: 700; }
-  .foot { margin-top: 2mm; font-size: 7.8pt; line-height: 1.4; }
-  .keys { font-family: "Courier New", monospace; font-size: 8.2pt; border: 0.6pt solid #000; padding: 1mm 2mm; margin-bottom: 1.2mm; }
-  .foot ol { margin: 0; padding-left: 5mm; }
-  .rating { border: 0.8pt solid #000; padding: 1mm 2mm 1.2mm; margin-top: 1.5mm; font-size: 7.3pt; line-height: 1.25; }
+  .rating { border: 0.8pt solid #000; padding: 1mm 2mm 1.2mm; margin-top: 1.4mm; font-size: 7.3pt; line-height: 1.25; }
   .rating .rh { font-weight: 700; font-size: 8pt; margin-bottom: 0.6mm; }
   .rating p { margin: 0 0 0.6mm; }
   .scale { margin: 1mm 0 0; table-layout: fixed; }
   .scale td { border: 0.6pt solid #000; text-align: center; height: 5mm; padding: 0; font-weight: 700; font-size: 8pt; }
   .scale tr.anch td { border: none; height: auto; font-weight: 400; font-size: 6.8pt; padding-top: 0.5mm; }
   .rating .same { margin: 0.8mm 0 0; }
-  /* Screen only: how to print. Hidden on paper. */
+  .keys { font-family: "Courier New", monospace; font-size: 7.8pt; border: 0.6pt solid #000; padding: 0.8mm 2mm; margin-top: 1.4mm; }
   .screen-note { font-size: 10pt; border: 1px solid #000; background: #fffbe6; padding: 8px 12px; margin: 12px auto; width: 190mm; }
   @media print { .screen-note { display: none; } .page { width: auto; } }
 </style>
@@ -58,56 +49,58 @@ Scale to Default (100%), Margins to Default, and turn <i>Headers and footers</i>
 <i>Background graphics</i> on so the shaded rows print. This note does not print. One page per session.</div>
 
 <div class="page">
-  <h1>CPG 252 — Session sheet (EEG + vitals, 0:00–17:05)</h1>
-  <p class="sub"><b>One clock for the whole sheet:</b> start the stopwatch at <b>B1 = 0:00</b>; press <b>o</b> and <b>q</b> at <b>3:00</b>. Write every time as m:ss on this clock. Fill every box; use a dash if not applicable. Do not erase — strike through and rewrite. No participant names on this sheet or in any file name.</p>
+  <h1>CPG252 — Session sheet</h1>
+  <p class="hline">Participant S<span class="slot t"></span>· Date<span class="slot w"></span>· Start<span class="slot t"></span>· File S<span class="slot t"></span>.gdf · Operator<span class="slot w"></span></p>
+  <p class="sub">One clock for the whole sheet: start the stopwatch at <b>B1 = 0:00</b>; <b>o</b> and <b>q</b> at <b>3:00</b>. Write every time as m:ss on this clock. Do not erase — strike through and rewrite. No participant names on this sheet or in any file name.</p>
 
-  <table class="hdr">
-    <tr>
-      <td style="width:22%"><span class="lab">Participant</span>S <span class="slot" style="min-width:16mm"></span></td>
-      <td style="width:18%"><span class="lab">Date</span></td>
-      <td style="width:18%"><span class="lab">Operator</span></td>
-      <td style="width:28%"><span class="lab">GDF filename (in full)</span></td>
-      <td style="width:14%"><span class="lab">Consent signed</span><span class="box"></span></td>
-    </tr>
-  </table>
+  <div class="before"><b class="t">BEFORE 0:00</b>
+    <span class="i"><span class="box"></span>consent</span>
+    <span class="i"><span class="box"></span>screening questions</span>
+    <span class="i"><span class="box"></span>“most stressed ever = your 10”</span>
+    <span class="i"><span class="box"></span>scale explained</span>
+    <span class="i"><span class="box"></span>practice rating<span class="slot"></span></span>
+    <span class="i"><span class="box"></span>structure explained</span>
+    <span class="i"><span class="box"></span>Stroop practice</span>
+    <span class="i"><span class="box"></span>fixation screen up</span>
+    <span class="i"><span class="box"></span>forehead + earlobe wiped</span>
+    <span class="i"><span class="box"></span>headset fitted</span>
+    <span class="i"><span class="box"></span>cuff one arm, oximeter other hand</span>
+    <span class="i"><span class="box"></span>512 Hz, four boxes unchecked</span>
+    <span class="i"><span class="box"></span>Drift Correction <b>Disable</b></span>
+    <span class="i"><span class="box"></span>NaN <b>No replacement</b></span>
+    <span class="i"><span class="box"></span>filename + Apply</span>
+    <span class="i"><span class="box"></span>sleep off, phones silent</span>
+  </div>
 
-  <h2>1 · Before recording</h2>
-  <p class="note">Participant seated and still for two minutes before B1. Write the cuff start and the time the number was shown for every reading.</p>
-  <table class="pre">
-    <tr><th style="width:12mm">Reading</th><th style="width:14mm">Planned</th><th>Cuff start</th><th>Number shown</th><th>Systolic</th><th>Diastolic</th><th>Pulse</th><th>SpO₂</th></tr>
-    <tr><td><b>B1</b></td><td>0:00</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-    <tr><td><b>B2</b></td><td>1:00</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-    <tr><td><b>B3</b></td><td>2:00</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  <table>
+    <tr class="cuff"><td class="clock">0:00</td><td class="key"></td><td class="what">B1 — cuff + oximeter</td><td class="fill">start<span class="slot t"></span>shown<span class="slot t"></span>SYS<span class="slot"></span>DIA<span class="slot"></span><br>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr class="cuff"><td class="clock">1:00</td><td class="key"></td><td class="what">B2</td><td class="fill">start<span class="slot t"></span>shown<span class="slot t"></span>SYS<span class="slot"></span>DIA<span class="slot"></span><br>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr class="cuff"><td class="clock">2:00</td><td class="key"></td><td class="what">B3</td><td class="fill">start<span class="slot t"></span>shown<span class="slot t"></span>SYS<span class="slot"></span>DIA<span class="slot"></span><br>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr><td class="clock">2:45</td><td class="key"></td><td class="what">Press <b>Play</b>, watch trace 15 s; click the keyboard window</td><td class="fill"><span class="box"></span>trace moving</td></tr>
+    <tr><td class="clock">3:00</td><td class="key">o q</td><td class="what">session start, <b>REST starts</b> (eyes on target)</td><td class="fill"><span class="box"></span></td></tr>
+    <tr><td class="clock">3:25</td><td class="key"></td><td class="what">P1</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr><td class="clock">5:00</td><td class="key"></td><td class="what">P2</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr class="rate"><td class="clock">6:00</td><td class="key">a</td><td class="what">rest ends → rating → <i>“Task A now. From 1022, aloud.”</i></td><td class="fill">rating<span class="num"></span>time<span class="tbox"></span></td></tr>
+    <tr><td class="clock">6:15</td><td class="key">w</td><td class="what"><b>TASK A starts</b></td><td class="fill"><span class="box"></span></td></tr>
+    <tr><td class="clock">6:40</td><td class="key"></td><td class="what">P3</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr><td class="clock">7:15</td><td class="key"></td><td class="what">say <i>“Please go faster.”</i></td><td class="fill"><span class="box"></span></td></tr>
+    <tr><td class="clock">8:15</td><td class="key"></td><td class="what">say <i>“Please go faster.”</i></td><td class="fill"><span class="box"></span></td></tr>
+    <tr><td class="clock">8:45</td><td class="key"></td><td class="what">P4</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr class="rate"><td class="clock">9:15</td><td class="key">s</td><td class="what">Task A ends → rating → <i>“Done. Rest, eyes on target.”</i></td><td class="fill">rating<span class="num"></span>time<span class="tbox"></span></td></tr>
+    <tr><td class="clock">9:30</td><td class="key">e</td><td class="what">recovery A starts</td><td class="fill"><span class="box"></span></td></tr>
+    <tr class="cuff"><td class="clock">10:00</td><td class="key"></td><td class="what">BP4 — cuff</td><td class="fill">start<span class="slot t"></span>shown<span class="slot t"></span>SYS<span class="slot"></span>DIA<span class="slot"></span><br>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr class="rate"><td class="clock">11:30</td><td class="key">d</td><td class="what">rec A ends → rating → <i>“Task B now — say the ink colour.”</i></td><td class="fill">rating<span class="num"></span>time<span class="tbox"></span></td></tr>
+    <tr><td class="clock">11:45</td><td class="key">r</td><td class="what"><b>TASK B starts</b> — F9 their laptop first; <b>r the moment the first word appears</b></td><td class="fill"><span class="box"></span></td></tr>
+    <tr><td class="clock">12:10</td><td class="key"></td><td class="what">P5</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr><td class="clock">14:15</td><td class="key"></td><td class="what">P6</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr class="rate"><td class="clock">14:45</td><td class="key">f</td><td class="what">Task B ends → rating → <i>“Done. Rest again.”</i></td><td class="fill">rating<span class="num"></span>time<span class="tbox"></span></td></tr>
+    <tr><td class="clock">15:00</td><td class="key">t</td><td class="what">recovery B starts</td><td class="fill"><span class="box"></span></td></tr>
+    <tr class="cuff"><td class="clock">15:30</td><td class="key"></td><td class="what">BP5 — cuff</td><td class="fill">start<span class="slot t"></span>shown<span class="slot t"></span>SYS<span class="slot"></span>DIA<span class="slot"></span><br>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
+    <tr class="rate"><td class="clock">17:00</td><td class="key">g</td><td class="what">recovery B ends → rating</td><td class="fill">rating<span class="num"></span>time<span class="tbox"></span></td></tr>
+    <tr><td class="clock">17:05</td><td class="key">p</td><td class="what">session end</td><td class="fill"><span class="box"></span></td></tr>
+    <tr class="stop"><td class="clock">—</td><td class="key">STOP</td><td class="what">square button, then check the file</td><td class="fill"><span class="box"></span>size<span class="slot"></span>MB</td></tr>
   </table>
-
-  <h2>2 · Recording — tick each row as you do it</h2>
-  <p class="note"><b>P rows:</b> if a reading is missed, take it as soon as possible and write the actual time. <b>Ratings:</b> a whole number 0–10, about the phase that has just ended.</p>
-  <table class="rec">
-    <tr><th class="tick">✓</th><th class="clock">Clock</th><th class="key">Key</th><th class="what">What</th><th>What to write</th></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">2:45</td><td class="key">Play</td><td class="what">press Play, then click the keyboard window</td><td class="fill">—</td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">3:00</td><td class="key">o, q</td><td class="what">session start, rest starts</td><td class="fill">—</td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">3:25</td><td class="key"></td><td class="what">P1</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">5:00</td><td class="key"></td><td class="what">P2</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="rate"><td class="tick"><span class="box"></span></td><td class="clock">6:00</td><td class="key">a → rate</td><td class="what">rest ends</td><td><span class="lab">Rates <b>REST</b> (3:00–6:00)</span>0–10<span class="num"></span>time<span class="tbox"></span></td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">6:15</td><td class="key">w</td><td class="what">Task A starts</td><td class="fill">—</td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">6:40</td><td class="key"></td><td class="what">P3</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="say"><td class="tick"><span class="box"></span></td><td class="clock">7:15</td><td class="key"></td><td class="what" colspan="2">say: "Please go faster."</td></tr>
-    <tr class="say"><td class="tick"><span class="box"></span></td><td class="clock">8:15</td><td class="key"></td><td class="what" colspan="2">say: "Please go faster."</td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">8:45</td><td class="key"></td><td class="what">P4</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="rate"><td class="tick"><span class="box"></span></td><td class="clock">9:15</td><td class="key">s → rate</td><td class="what">Task A ends</td><td><span class="lab">Rates <b>TASK A</b> (6:15–9:15)</span>0–10<span class="num"></span>time<span class="tbox"></span></td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">9:30</td><td class="key">e</td><td class="what">recovery A starts</td><td class="fill">—</td></tr>
-    <tr class="bp"><td class="tick"><span class="box"></span></td><td class="clock">10:00</td><td class="key"></td><td class="what">BP4 — start cuff</td><td class="fill">start<span class="slot t"></span>shown<span class="slot t"></span>SYS<span class="slot"></span>DIA<span class="slot"></span><br>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="rate"><td class="tick"><span class="box"></span></td><td class="clock">11:30</td><td class="key">d → rate</td><td class="what">recovery A ends</td><td><span class="lab">Rates <b>RECOVERY A</b> (9:30–11:30)</span>0–10<span class="num"></span>time<span class="tbox"></span></td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">11:45</td><td class="key">r</td><td class="what" colspan="2">Task B starts — <b>press r the moment the first Stroop item appears</b></td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">12:10</td><td class="key"></td><td class="what">P5</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">14:15</td><td class="key"></td><td class="what">P6</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="rate"><td class="tick"><span class="box"></span></td><td class="clock">14:45</td><td class="key">f → rate</td><td class="what">Task B ends</td><td><span class="lab">Rates <b>TASK B</b> (11:45–14:45)</span>0–10<span class="num"></span>time<span class="tbox"></span></td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">15:00</td><td class="key">t</td><td class="what">recovery B starts</td><td class="fill">—</td></tr>
-    <tr class="bp"><td class="tick"><span class="box"></span></td><td class="clock">15:30</td><td class="key"></td><td class="what">BP5 — start cuff</td><td class="fill">start<span class="slot t"></span>shown<span class="slot t"></span>SYS<span class="slot"></span>DIA<span class="slot"></span><br>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="rate"><td class="tick"><span class="box"></span></td><td class="clock">17:00</td><td class="key">g → rate</td><td class="what">recovery B ends</td><td><span class="lab">Rates <b>RECOVERY B</b> (15:00–17:00)</span>0–10<span class="num"></span>time<span class="tbox"></span></td></tr>
-    <tr><td class="tick"><span class="box"></span></td><td class="clock">17:05</td><td class="key">p</td><td class="what">session end</td><td class="fill">—</td></tr>
-    <tr class="stop"><td class="tick"><span class="box"></span></td><td class="clock">—</td><td class="key">STOP</td><td class="what" colspan="2">square button, never close the windows</td></tr>
-  </table>
+  <p class="sub" style="margin-top:0.8mm">P rows: if a reading is missed, take it as soon as possible and write the actual time. Ratings: a whole number 0–10, about the phase that has just ended.</p>
 
   <div class="rating">
     <div class="rh">THE 0–10 RATING — READ THIS OUT BEFORE YOU START</div>
@@ -122,9 +115,7 @@ Scale to Default (100%), Margins to Default, and turn <i>Headers and footers</i>
     <p class="same"><b>Same words every time:</b> “0 to 10 — how stressed did you feel during the task you just did?” (or “during the last few minutes?”) · If they say “6 or 7”: “<b>pick one.</b>”<br><b>React to nothing</b> — no “really?”, no nodding, no sympathetic face. It changes every answer after it.</p>
   </div>
 
-  <div class="foot">
-    <div class="keys"><b>Keys:</b> o/p session · q/a rest · w/s task A · e/d recovery A · r/f task B · t/g recovery B · each key once, in order · filename S&lt;nn&gt;.gdf before Play · same day: vitals.csv, ratings.csv, PROTOCOL.md §7</div>
-  </div>
+  <div class="keys"><b>Keys:</b> o/p session · q/a rest · w/s task A · e/d recovery A · r/f task B · t/g recovery B · each key once, in order · same day: vitals.csv, ratings.csv, PROTOCOL.md §7</div>
 </div>
 </body>
 </html>

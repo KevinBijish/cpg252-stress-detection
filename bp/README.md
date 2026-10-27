@@ -36,6 +36,21 @@ Real-data path:
       -> fusion.loso_compare(wc, feature_columns(wc), "y_three",
                              evaluation.bandpower_fit_predict(F[wc.row], y))
 
+Heart rate for the session (`bp/vitals.py`):
+
+    python -m bp.vitals data/raw/own/S<nn>.gdf      # whole vitals path for one recording
+
+- **`build_window_hr(windows, v, t0)` is the PRIMARY analysis:** the frozen mapping rule,
+  unchanged.
+- **`variant=SENSITIVITY_NO_CROSS_PHASE` (with `phases` in samples and `fs`):** a reading
+  is never carried across a phase boundary.
+  - It is a **post-data sensitivity analysis, declared 2026-10-27,** after S01's P3 went
+    missing and the primary rule carried a rest reading into task A.
+  - It is reported beside the primary, labelled `hr_variant`, and never replaces it.
+- **`exclusions=read_exclusions()`** applies `bp/reading_exclusions.csv` to either
+  variant. An excluded reading gives its phase's windows no `d_hr`, with no fallback to an
+  older reading.
+
 Model A is passed as a FITTING FUNCTION, `fit_predict(train_idx, test_idx) ->
 (proba, classes)`, and is refit for every outer fold and every inner fold used to choose
 alpha. Precomputed out-of-fold posteriors are not accepted: the model that produced a

@@ -955,7 +955,8 @@ def test_every_rest_and_task_window_carries_d_hr(session13):
 def test_no_window_carries_a_blood_pressure_field(session13):
     _, lw, wc = session13
     added = set(wc.columns) - set(lw.columns)
-    assert added == {"d_hr", "reading_age_s", "hr_missing", "bl_carried", "no_baseline"}
+    assert added == {"d_hr", "reading_age_s", "hr_missing", "bl_carried", "no_baseline",
+                     "hr_reading", "hr_variant", "hr_excluded"}     # last three: metadata only
     for bp_field in ("systolic", "diastolic", "map", "pp", "d_map", "d_pp", "d_pulse",
                      "d_systolic", "d_diastolic", "spo2"):
         assert bp_field not in wc.columns
@@ -1086,6 +1087,55 @@ def test_vitals_fixture_file_is_synthetic_and_on_the_sheet_clock(tmp_path):
     assert v.set_index("reading").loc["B3", "clock_s"] == -60
     with pytest.raises(cv.ProvenanceError):
         vt.reactivity_report(vt.bp_reactivity(v))
+
+
+def _hr_case():
+    """Synthetic: o at GDF 100 s; rest [100, 250), task_A [255, 435); P1 read in rest at
+    GDF 125, P3 missing, B3 at GDF 40. Code-path check only."""
+    v = vt.validate_vitals(cv.set_provenance(_sheet_rows(), cv.SYNTHETIC),
+                           clock_origin_s=vt.SHEET_CLOCK_ORIGIN_S, subjects={4})
+    ph = pd.DataFrame({"subject": 4, "session": 1, "phase": ["rest", "task_A"],
+                       "start_s": [100.0, 255.0], "end_s": [250.0, 435.0]})
+    ph["start_sample"], ph["end_sample"] = (ph["start_s"] * 512).astype(int), (ph["end_s"] * 512).astype(int)
+    w = cv.set_provenance(pd.DataFrame({
+        "subject": 4, "session": 1, "phase_name": ["rest", "task_A", "straddle"],
+        "win_start_s": [110.0, 260.0, 240.0], "win_end_s": [135.0, 285.0, 265.0]}), cv.SYNTHETIC)
+    return v, ph, w
+
+
+def test_primary_hr_is_the_unchanged_mapping_rule():
+    v, ph, w = _hr_case()
+    p = vt.build_window_hr(w, v, 100.0)
+    ref = cv.build_window_covariates(w, vt.heart_rate_readings(v, 100.0), vt.HR_CONFIG)
+    assert p["d_hr"].tolist() == ref["d_hr"].tolist()
+    assert p["hr_missing"].tolist() == ref["hr_missing"].tolist() == [0.0, 0.0, 0.0]
+    assert p["hr_reading"].tolist() == ["P1", "P1", "P1"]                 # carried into task_A
+    assert (p["hr_variant"] == vt.PRIMARY).all() and p.attrs["hr_variant"] == vt.PRIMARY
+
+
+def test_no_cross_phase_sensitivity_variant():
+    v, ph, w = _hr_case()
+    s = vt.build_window_hr(w, v, 100.0, variant=vt.SENSITIVITY_NO_CROSS_PHASE, phases=ph, fs=512)
+    assert s["hr_missing"].tolist() == [0.0, 1.0, 1.0]       # rest has P1; task_A, straddle none
+    assert s["hr_reading"].tolist() == ["P1", "", ""]
+    assert (s["hr_variant"] == vt.SENSITIVITY_NO_CROSS_PHASE).all()
+    assert cv.feature_columns(s) == cv.feature_columns(vt.build_window_hr(w, v, 100.0))
+    with pytest.raises(ValueError, match="needs phases"):
+        vt.build_window_hr(w, v, 100.0, variant=vt.SENSITIVITY_NO_CROSS_PHASE)
+    with pytest.raises(cv.ProvenanceError):
+        cv.assert_real(s)
+
+
+def test_reading_exclusion_gives_no_d_hr_and_never_falls_back():
+    v, ph, w = _hr_case()
+    ex = pd.DataFrame({"subject": [4], "reading": ["P1"], "phase": ["rest"],
+                       "decided": ["2026-10-27"], "reason": ["test"]})
+    for variant in (vt.PRIMARY, vt.SENSITIVITY_NO_CROSS_PHASE):
+        o = vt.build_window_hr(w, v, 100.0, variant=variant, phases=ph, fs=512, exclusions=ex)
+        assert o.loc[0, "hr_missing"] == 1.0 and o.loc[0, "hr_excluded"] == "test"
+        assert o.loc[0, "hr_reading"] == "P1"            # B3 (older) is not used instead
+    e = vt.read_exclusions()
+    assert {"subject", "reading", "phase", "decided", "reason"} <= set(e.columns)
 
 
 def test_session_start_comes_from_the_o_marker():

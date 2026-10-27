@@ -1993,12 +1993,23 @@ pipeline record only; no model has been fitted on it.
   - 35 windows are scored, with binary labels.
   - 22 task windows carry three-class labels: task A rated 6 (high), task B rated 4
     (moderate).
-- **Heart rate (`d_hr`).** It is present on 32 of the 35 scored windows.
-  - **P3 was not taken.** Under the unchanged mapping rule, the first 7 task A windows
-    carry P2, a rest reading, aged 102–177 s. The next 3 have no `d_hr`, because P2 is
-    then older than the 180 s limit.
-  - **P5 (sheet 12:10) was read 20.8 s before the r marker.** It is the reading on 7 of
-    the 9 task B windows.
+- **Heart rate (`d_hr`).**
+  - **Stroop start time not known; P5 treated as pre-task** (`bp/reading_exclusions.csv`,
+    2026-10-27). P5 (sheet 12:10) was read 20.8 s before the r marker, so it does not
+    count as task B heart rate. Task B's boundaries stay at the r marker. To reverse this
+    if the start time is confirmed, delete that row.
+  - **P3 was not taken.** Under the primary rule, the first 7 task A windows carry P2, a
+    rest reading, aged 102–177 s. The next 3 are stale (P2 is older than 180 s).
+  - **Coverage of the 35 scored windows,** by variant:
+
+    | Phase | Windows | Primary (frozen mapping rule) | Sensitivity (no cross-phase carry, declared 2026-10-27) |
+    |---|---:|---:|---:|
+    | rest | 13 | 13 (P1, P2) | 13 (P1, P2) |
+    | task A | 13 | 10 (P2 ×7, P4 ×3); 3 stale | 3 (P4); 10 with no in-phase reading |
+    | task B | 9 | 2 (P6); 7 excluded (P5) | 2 (P6); 7 with no in-phase reading |
+    | total | 35 | 25 | 18 |
+
+  - The sensitivity column is reported next to the primary and never replaces it.
 - **Cuffs.** No scored window overlaps a cuff interval (inflation to shown, ±10 s).
   - BP4 sits 37.9 s after the last task A window and 107.1 s before the first task B
     window.

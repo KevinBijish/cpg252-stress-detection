@@ -48,7 +48,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from .covariates import (REAL, SYNTHETIC, BPConfig, assert_real, build_window_covariates,
+from .covariates import (REAL, SYNTHETIC, BPConfig, _carry_forward, assert_real, build_window_covariates,
                          get_provenance, set_provenance)
 from .geometry import ROOT
 
@@ -200,13 +200,119 @@ def cuff_intervals(v: pd.DataFrame, session_start_s: float) -> pd.DataFrame:
                          "times_recorded": c[["cuff_start_s", "shown_s"]].notna().all(axis=1).to_numpy()})
 
 
-def build_window_hr(windows: pd.DataFrame, v: pd.DataFrame,
-                    session_start_s: float) -> pd.DataFrame:
-    """Windows with d_hr (the only vitals feature), reading_age_s and hr_missing, via the
-    unchanged mapping rule (bp.covariates.build_window_covariates). hr_missing = 1 means
-    no fresh heart-rate reading (renamed from bp_missing, 2026-10-17)."""
+EXCLUSIONS_PATH = os.path.join(ROOT, "bp", "reading_exclusions.csv")
+PRIMARY = "primary"
+SENSITIVITY_NO_CROSS_PHASE = "sensitivity: no cross-phase carry"
+
+
+def read_exclusions(path: str = EXCLUSIONS_PATH) -> pd.DataFrame:
+    """Reading-level decisions (bp/reading_exclusions.csv): `reading` of `subject` does
+    not count as heart rate for windows of `phase`. Each row is dated and reasoned, and
+    is removed to reverse it. Committed; it holds subject IDs only."""
+    e = pd.read_csv(path, dtype=str)
+    load_gdf = _src_import("load_gdf")
+    e["subject"] = [load_gdf.subject_number(s, path) for s in e["subject"]]
+    e["reading"] = e["reading"].str.strip().str.upper()
+    bad = sorted(set(e["reading"]) - set(READINGS))
+    if bad:
+        raise ValueError(f"{path}: unknown reading {bad}")
+    return e
+
+
+def _usable_hr(v, session_start_s):
     hr = heart_rate_readings(v, session_start_s)
-    out = build_window_covariates(windows, hr, HR_CONFIG)
+    return hr[hr["usable"] & hr["has_baseline"]].reset_index(drop=True)
+
+
+def _carried(windows, hr):
+    """Per window, the index into hr of the most recent reading displayed by the window's
+    end (the mapping rule's choice), or -1; per subject and session."""
+    idx = np.full(len(windows), -1)
+    for (s, ss), w in windows.groupby(["subject", "session"], sort=False):
+        r = hr[(hr["subject"] == s) & (hr["session"] == ss)]
+        if r.empty:
+            continue
+        i = _carry_forward(w["win_end_s"].to_numpy(float), r["display_s"].to_numpy(float))
+        pos = windows.index.get_indexer(w.index)
+        idx[pos] = np.where(i >= 0, r.index.to_numpy()[np.clip(i, 0, None)], -1)
+    return idx
+
+
+def _no_cross_phase(windows, hr, phases, fs):
+    """Sensitivity variant: each window may use only readings taken inside its own phase
+    (reading time in [phase start, phase end), compared in samples); the most recent one
+    displayed by the window's end, at most max_staleness_s old. A window with none, or
+    outside every phase, gets no d_hr."""
+    out = windows.copy()
+    out["d_hr"], out["reading_age_s"], out["hr_missing"] = 0.0, HR_CONFIG.max_staleness_s, 1.0
+    out["hr_reading"] = ""
+    rs = np.round(hr["reading_time_s"].to_numpy(float) * fs).astype(np.int64)
+    for p in phases.itertuples():
+        sel = ((out["subject"] == p.subject) & (out["phase_name"] == p.phase)).to_numpy()
+        inside = ((hr["subject"] == p.subject).to_numpy() & (rs >= p.start_sample)
+                  & (rs < p.end_sample) & ~hr["checkpoint"].isin(BASELINE_READINGS).to_numpy())
+        r = hr[inside]
+        if not sel.any() or r.empty:
+            continue
+        ref = out.loc[sel, "win_end_s"].to_numpy(float)
+        i = _carry_forward(ref, r["display_s"].to_numpy(float))
+        has = i >= 0
+        age = np.where(has, ref - r["reading_time_s"].to_numpy(float)[np.clip(i, 0, None)], np.nan)
+        fresh = has & (age <= HR_CONFIG.max_staleness_s)
+        rows = out.index[sel]
+        out.loc[rows[has], "hr_reading"] = r["checkpoint"].to_numpy()[i[has]]
+        out.loc[rows[fresh], "d_hr"] = r["d_hr"].to_numpy()[i[fresh]]
+        out.loc[rows[fresh], "reading_age_s"] = age[fresh]
+        out.loc[rows[fresh], "hr_missing"] = 0.0
+    return out
+
+
+def build_window_hr(windows: pd.DataFrame, v: pd.DataFrame, session_start_s: float,
+                    variant: str = PRIMARY, phases: pd.DataFrame | None = None,
+                    fs: int | None = None,
+                    exclusions: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Windows with d_hr (the only vitals feature), reading_age_s, hr_missing, hr_reading
+    (the reading used, or carried) and hr_variant. hr_missing = 1 means no fresh
+    heart-rate reading (renamed from bp_missing, 2026-10-17).
+
+    variant PRIMARY (the default and the primary analysis): the unchanged mapping rule,
+    bp.covariates.build_window_covariates. variant SENSITIVITY_NO_CROSS_PHASE (declared
+    post-data, 2026-10-27; never the primary): a reading is never carried across a phase
+    boundary (_no_cross_phase); needs `phases` (with start_sample / end_sample), `fs`
+    and a phase_name column on the windows.
+
+    exclusions (read_exclusions): applied to either variant. A window of the excluded
+    phase whose chosen reading is the excluded one gets no d_hr; it does not fall back
+    to an older reading. Needs a phase_name column on the windows."""
+    hr = heart_rate_readings(v, session_start_s)
+    if variant == PRIMARY:
+        out = build_window_covariates(windows, hr, HR_CONFIG)
+        hu = _usable_hr(v, session_start_s)
+        idx = _carried(windows, hu)
+        out["hr_reading"] = np.where(idx >= 0, hu["checkpoint"].to_numpy()[np.clip(idx, 0, None)], "")
+    elif variant == SENSITIVITY_NO_CROSS_PHASE:
+        if phases is None or fs is None or "phase_name" not in windows:
+            raise ValueError("the no-cross-phase variant needs phases (in samples), fs and "
+                             "windows with phase_name")
+        out = _no_cross_phase(windows, _usable_hr(v, session_start_s), phases, fs)
+        out.attrs.update(hr.attrs)
+        out.attrs["bp_feature_columns"] = (["d_hr"]
+                                           + (["reading_age_s"] if HR_CONFIG.emit_reading_age else [])
+                                           + (["hr_missing"] if HR_CONFIG.emit_hr_missing else []))
+        out.attrs["clock_columns"] = ["reading_age_s", "hr_missing"]
+    else:
+        raise ValueError(f"unknown variant {variant!r}")
+    out["hr_variant"] = variant
+    out.attrs["hr_variant"] = variant
+    out["hr_excluded"] = ""
+    if exclusions is not None and len(exclusions):
+        if "phase_name" not in out:
+            raise ValueError("exclusions need windows with phase_name")
+        for e in exclusions.itertuples():
+            hit = ((out["subject"] == e.subject) & (out["phase_name"] == e.phase)
+                   & (out["hr_reading"] == e.reading))
+            out.loc[hit, ["d_hr", "hr_missing", "reading_age_s"]] = [0.0, 1.0, HR_CONFIG.max_staleness_s]
+            out.loc[hit, "hr_excluded"] = e.reason
     if get_provenance(v) != REAL or get_provenance(windows) != REAL:
         out.attrs["provenance"] = SYNTHETIC
     return out
@@ -302,35 +408,44 @@ def main():
     w = windows_from_npz(args.npz)
     w["phase_name"], w["scored"] = d["phase_name"][w["row"]], d["scored"][w["row"]]
     w = w[w["subject"] == subj]
-    wh = build_window_hr(w, v, t0)
-    hu = heart_rate_readings(v, t0)
-    hu = hu[hu["has_baseline"]].reset_index(drop=True)
-    idx = _carry_forward(wh["win_end_s"].to_numpy(float), hu["display_s"].to_numpy(float))
-    wh["carried"] = np.where(idx >= 0, hu["checkpoint"].to_numpy()[np.clip(idx, 0, None)], "")
-    wh["carried_time"] = np.where(idx >= 0, hu["reading_time_s"].to_numpy()[np.clip(idx, 0, None)], np.nan)
-    wh["age"] = wh["win_end_s"] - wh["carried_time"]
+    ex = read_exclusions()
+    ex = ex[ex["subject"] == subj]
+    for e in ex.itertuples():
+        print(f"exclusion ({e.decided}): {e.reading} is not {e.phase} heart rate - {e.reason}")
+    phases = mk.phase_table_from_gdf(args.gdf, subj, 1)
+    rtime = heart_rate_readings(v, t0).set_index("checkpoint")["reading_time_s"]
     lim = HR_CONFIG.max_staleness_s
-    why = np.where(wh["carried"] == "", "no reading shown yet",
-                   np.where(wh["bl_carried"], "baseline reading (B1/B2) carried",
-                            np.where(wh["age"] > lim, f"stale (> {lim:.0f} s)", "")))
-    wh["why_missing"] = np.where(wh["hr_missing"] == 0, "", why)
-    sc = wh[wh["scored"]]
-    print(f"\nbuild_window_hr: {len(sc)} scored windows; d_hr on {int((sc['hr_missing'] == 0).sum())}, "
-          f"missing on {int((sc['hr_missing'] == 1).sum())}")
-    for ph, g in sc.groupby("phase_name", sort=False):
-        miss = g[g["hr_missing"] == 1]
-        print(f"  {ph:7s} {len(g):2d} windows, d_hr on {int((g['hr_missing'] == 0).sum()):2d}; readings "
-              + ", ".join(f"{k} x{n}" for k, n in g["carried"].value_counts(sort=False).items())
-              + ("; missing: " + ", ".join(f"{k} x{n}" for k, n in miss["why_missing"].value_counts().items())
-                 if len(miss) else ""))
-    print("  scored windows (GDF s):")
-    for r in sc.itertuples():
-        print(f"    {r.phase_name:7s} {r.win_start_s:7.1f}-{r.win_end_s:7.1f}  {r.carried:4s} age "
-              f"{r.age:6.1f} s  " + (f"d_hr {r.d_hr:+6.1f}" if r.hr_missing == 0 else r.why_missing))
-    stale = wh[(wh["carried"] != "") & (wh["age"] > lim)]
-    print(f"  windows (any phase) whose most recent reading is older than {lim:.0f} s: {len(stale)}"
-          + "".join(f"\n    {r.phase_name:10s} {r.win_start_s:7.1f}-{r.win_end_s:7.1f}  {r.carried} "
-                    f"age {r.age:.1f} s" for r in stale.itertuples()))
+    sc = None
+    for variant in (PRIMARY, SENSITIVITY_NO_CROSS_PHASE):
+        wh = build_window_hr(w, v, t0, variant=variant, phases=phases, fs=fs, exclusions=ex)
+        wh["age"] = wh["win_end_s"] - wh["hr_reading"].map(rtime).astype(float)
+        none = "no in-phase reading" if variant != PRIMARY else "no reading shown yet"
+        why = np.select([wh["hr_excluded"] != "", wh["hr_reading"] == "",
+                         wh["hr_reading"].isin(BASELINE_READINGS), wh["age"] > lim],
+                        ["excluded: " + wh["hr_excluded"].str.split(";").str[0], none,
+                         "baseline reading (B1/B2) carried", f"stale (> {lim:.0f} s)"], "")
+        wh["why_missing"] = np.where(wh["hr_missing"] == 0, "", why)
+        s = wh[wh["scored"]]
+        label = "PRIMARY (frozen mapping rule)" if variant == PRIMARY else \
+            "SENSITIVITY (declared 2026-10-27, post-data): no cross-phase carry"
+        print(f"\nbuild_window_hr [{label}]: {len(s)} scored windows; d_hr on "
+              f"{int((s['hr_missing'] == 0).sum())}, missing on {int((s['hr_missing'] == 1).sum())}")
+        for ph, g in s.groupby("phase_name", sort=False):
+            miss = g[g["hr_missing"] == 1]
+            print(f"  {ph:7s} {len(g):2d} windows, d_hr on {int((g['hr_missing'] == 0).sum()):2d}; readings "
+                  + ", ".join(f"{k or 'none'} x{n}" for k, n in g["hr_reading"].value_counts(sort=False).items())
+                  + ("; missing: " + ", ".join(f"{k} x{n}" for k, n in miss["why_missing"].value_counts().items())
+                     if len(miss) else ""))
+        print("  scored windows (GDF s):")
+        for r in s.itertuples():
+            print(f"    {r.phase_name:7s} {r.win_start_s:7.1f}-{r.win_end_s:7.1f}  {r.hr_reading or '-':4s} age "
+                  f"{r.age:6.1f} s  " + (f"d_hr {r.d_hr:+6.1f}" if r.hr_missing == 0 else r.why_missing))
+        if variant == PRIMARY:
+            sc = s
+            stale = wh[(wh["hr_reading"] != "") & (wh["age"] > lim)]
+            print(f"  windows (any phase) whose most recent reading is older than {lim:.0f} s: {len(stale)}"
+                  + "".join(f"\n    {r.phase_name:10s} {r.win_start_s:7.1f}-{r.win_end_s:7.1f}  "
+                            f"{r.hr_reading} age {r.age:.1f} s" for r in stale.itertuples()))
 
     iv = cuff_intervals(v, t0)
     g_s = HR_CONFIG.cuff_guard_s

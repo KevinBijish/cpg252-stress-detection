@@ -284,6 +284,23 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   - **Considered and rejected: an eighth inflation** (a rest reading outside the baseline
     pair, e.g. a third rest reading not used for the baseline). Rejected to keep the
     protocol frozen before collection.
+- **Post-data sensitivity analysis (declared 2026-10-27, after S01's vitals were seen):
+  no cross-phase carry.**
+  - **Why:** P3 was not taken for S01, and the mapping rule above (no phase check) carried
+    a rest reading (P2) into task A.
+  - **The variant:** a window may use only heart-rate readings taken inside its own phase
+    (compared in samples), with the same 180 s staleness limit. A window with no in-phase
+    reading gets no `d_hr`.
+  - **Code:** `vitals.build_window_hr(..., variant=SENSITIVITY_NO_CROSS_PHASE)`.
+  - **The primary is unchanged and stays primary:** the default variant, `PRIMARY`, is
+    the frozen mapping rule. The variant is reported next to it, labelled as sensitivity,
+    and never replaces it.
+- **Reading-level exclusions** (`bp/reading_exclusions.csv`, dated and reasoned, removed
+  to reverse). A listed reading does not count as heart rate for windows of the listed
+  phase. Those windows get no `d_hr` and never fall back to an older reading. This applies
+  to both variants.
+  - S01's P5 is excluded from task B: the Stroop start time is not known, so P5 is
+    treated as pre-task.
 - **Sessions with no usable baseline** are excluded from B and C, kept in A, and counted
   (`covariates.no_baseline_sessions`); their deltas are never zero-filled.
 - **Status LATE** (taken more than 30 s off the planned time) is usable and flagged

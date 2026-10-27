@@ -1993,16 +1993,17 @@ pipeline record only; no model has been fitted on it.
   - **Stroop errors were not recorded.** The sheet had no tally box yet.
   - The page used is `forms/CPG252_Stroop_TaskB_screen.html` as committed in 3ce74aa.
     It runs for 185.7 s from F9.
-  - **When F9 was pressed is not recorded.** If it was pressed just before the late r
-    (GDF 586.3 s), words kept showing until about GDF 772 s (sheet 15:37). That is 51.5 s
-    after f and 40.3 s into recovery B, overlapping the start of BP5 (cuff start GDF
-    770.4 s).
-  - No scored window is affected: recovery is not scored, and Task B's scored windows
-    lie between r and f.
+  - **Stroop started on time** (F9 at 11:45, operator-confirmed, 2026-10-27).
+    - On the sheet clock that is GDF ≈ 540.4 s; F9's exact time is not recorded.
+    - So the words ended at about GDF 726.1 s: about 5.6 s after f and 5.6 s before t,
+      clear of recovery B and BP5.
+    - This corrects the earlier note that assumed F9 might have come just before the
+      late r.
 - **Markers.** All 12 were pressed once each, in order. Against the sheet times (o =
   3:00), 11 are within −3.8 to +5.0 s.
-  - **r (task B start) was 45.8 s late,** so task B lasts 134.2 s. Its boundaries are
-    kept from the marker, and the unmarked 46 s are not recovered.
+  - **r (task B start) was 45.8 s late, pressed late by mistake.** So task B lasts
+    134.2 s. Its boundaries are kept from the marker, and the unmarked 46 s are not
+    recovered, because F9's exact time is not recorded.
 - **Windows.** 68 grid windows plus the calibration window, with none dropped for
   holds:
 
@@ -2018,10 +2019,14 @@ pipeline record only; no model has been fitted on it.
   - 22 task windows carry three-class labels: task A rated 6 (high), task B rated 4
     (moderate).
 - **Heart rate (`d_hr`).**
-  - **Stroop start time not known; P5 treated as pre-task** (`bp/reading_exclusions.csv`,
-    2026-10-27). P5 (sheet 12:10) was read 20.8 s before the r marker, so it does not
-    count as task B heart rate. Task B's boundaries stay at the r marker. To reverse this
-    if the start time is confirmed, delete that row.
+  - **Stroop started on time (F9 at 11:45, operator-confirmed); r pressed 46 s late by
+    mistake; first 46 s of task B unmarked and not analysed.**
+    - This is a fact correction (2026-10-27), not an analysis change. It replaces the
+      earlier "Stroop start time not known; P5 treated as pre-task".
+    - P5 (sheet 12:10) was taken 25 s into the Stroop, as scheduled, so it counts as
+      task B heart rate. Its row was removed from `bp/reading_exclusions.csv`.
+    - Under the sensitivity variant, P5 still falls before the r marker that bounds
+      task B, so those 7 windows have no in-phase reading there.
   - **P3 was not taken.** Under the primary rule, the first 7 task A windows carry P2, a
     rest reading, aged 102–177 s. The next 3 are stale (P2 is older than 180 s).
   - **Coverage of the 35 scored windows,** by variant:
@@ -2030,8 +2035,8 @@ pipeline record only; no model has been fitted on it.
     |---|---:|---:|---:|
     | rest | 13 | 13 (P1, P2) | 13 (P1, P2) |
     | task A | 13 | 10 (P2 ×7, P4 ×3); 3 stale | 3 (P4); 10 with no in-phase reading |
-    | task B | 9 | 2 (P6); 7 excluded (P5) | 2 (P6); 7 with no in-phase reading |
-    | total | 35 | 25 | 18 |
+    | task B | 9 | 9 (P5 ×7, P6 ×2) | 2 (P6); 7 with no in-phase reading (P5 precedes r) |
+    | total | 35 | 32 | 18 |
 
   - The sensitivity column is reported next to the primary and never replaces it.
 - **Cuffs.** No scored window overlaps a cuff interval (inflation to shown, ±10 s).

@@ -343,8 +343,8 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   to reverse). A listed reading does not count as heart rate for windows of the listed
   phase. Those windows get no `d_hr` and never fall back to an older reading. This applies
   to both variants.
-  - S01's P5 is excluded from task B: the Stroop start time is not known, so P5 is
-    treated as pre-task.
+  - None are listed. S01's P5 exclusion was removed on 2026-10-27 as a fact correction:
+    the Stroop started on time, and only r was late.
 - **Sessions with no usable baseline** are excluded from B and C, kept in A, and counted
   (`covariates.no_baseline_sessions`); their deltas are never zero-filled.
 - **Status LATE** (taken more than 30 s off the planned time) is usable and flagged

@@ -1989,6 +1989,16 @@ pipeline record only; no model has been fitted on it.
     server acts, so their absence cannot show which setting was chosen.
   - **The "four boxes unchecked" setting is not confirmed on paper either.** The single
     channel is what the file shows.
+- **Task B (Stroop).**
+  - **Stroop errors were not recorded.** The sheet had no tally box yet.
+  - The page used is `forms/CPG252_Stroop_TaskB_screen.html` as committed in 3ce74aa.
+    It runs for 185.7 s from F9.
+  - **When F9 was pressed is not recorded.** If it was pressed just before the late r
+    (GDF 586.3 s), words kept showing until about GDF 772 s (sheet 15:37). That is 51.5 s
+    after f and 40.3 s into recovery B, overlapping the start of BP5 (cuff start GDF
+    770.4 s).
+  - No scored window is affected: recovery is not scored, and Task B's scored windows
+    lie between r and f.
 - **Markers.** All 12 were pressed once each, in order. Against the sheet times (o =
   3:00), 11 are within −3.8 to +5.0 s.
   - **r (task B start) was 45.8 s late,** so task B lasts 134.2 s. Its boundaries are

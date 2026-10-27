@@ -42,7 +42,7 @@ it runs from B1 at 0:00 to session end at 17:05. The recording runs from `o` at 
 | 9:30 | e | recovery A starts | — |
 | 10:00 | | BP4: start cuff | cuff start, shown, SYS, DIA, Pulse, SpO₂ |
 | 11:30 | d → rating | recovery A ends → rating → *"Task B now — say the ink colour."* | rating 0–10 + time |
-| 11:45 | r | Task B starts — F9 their laptop first; press r **the moment the first word appears** | — |
+| 11:45 | r | Task B starts — **F9 on the Stroop window, then immediately r in OpenViBE** | Stroop errors (tally) |
 | 12:10 | | P5 | actual time, Pulse, SpO₂ |
 | 14:15 | | P6 | same |
 | 14:45 | f → rating | Task B ends → rating → *"Done. Rest again."* | rating 0–10 + time |
@@ -150,8 +150,9 @@ per session), and `forms/session_checklist.html` is a one-page operator checklis
 - **Blood pressure cuff** (25 s per reading) on the upper arm.
 - **Pulse oximeter** on a finger of the hand **without** the cuff (9–11 s to a stable
   reading, once, before the recording); clipped on for the whole recording.
-- **The participant's laptop with the Stroop loaded** (Task B, section 4), and a
-  **fixation screen** showing the target for rest and recovery.
+- **The session laptop** also shows the Stroop page
+  (`forms/CPG252_Stroop_TaskB_screen.html`, section 4). Its fixation screen shows
+  the target for the whole session.
 - Alcohol wipes for the forehead sensor and the ear clip.
 - A stopwatch started at B1, a pen, and the printed session sheet.
 
@@ -220,19 +221,44 @@ key):
 
 ## 4. Task B: Stroop colour-word (3 min)
 
-**Task B is the Stroop on the participant's laptop, not a printed sheet.**
+**Task B is our own offline page,
+[forms/CPG252_Stroop_TaskB_screen.html](forms/CPG252_Stroop_TaskB_screen.html), opened in a
+browser on the session laptop** (the laptop running OpenViBE). It is not a printed sheet
+and not a website. The version used for S01 is committed unchanged (3ce74aa). The
+current file differs from it only in instruction text (f2b69ba).
 
-1. **Load the Stroop on the laptop and have it ready before 11:45.**
+**What the page does** (from the file):
+- **Sequence:** a fixed sequence of **120 items, labelled seed 252, all incongruent**
+  (the word never matches its ink). Words and inks are red, green, blue and yellow.
+- **Timing:** each word shows for **1.3 s**, then a "+" for **0.2 s**, and it advances
+  automatically. A run starts with a 1.2 s "+" before the first word. It lasts **185 s**,
+  so about **123 words** are shown: the sequence loops back to its first 3 items at the
+  end. The target returns by itself about 185.7 s after F9.
+- **Responses:** the **ink colour is named aloud.** No key presses, and the program
+  **saves no response log.**
+- **Practice:** the **first 12 items of the same sequence,** run before the headset
+  recording starts. The practice items are therefore the task's opening items. This is
+  kept as is, so that every participant matches S01.
+- **Fixation screen:** a grey ring broken at top, bottom, left and right, with a grey
+  dot in the centre. It is up for the whole session: rest, Task A and both recoveries.
+  **F9 starts Task B from it, and it returns by itself when Task B ends.** Esc returns
+  to the instruction panel.
+
+**Procedure**
+1. **Before 0:00:** open the page on the session laptop, run **Practice — 12 items**,
+   then click **Fixation screen** and leave it up.
 2. **At 11:30 (after the recovery A rating), say exactly:** *"Task B now — say the ink
    colour."*
-3. **At 11:45: F9 their laptop first, then press r the moment the first word appears.**
+3. **At 11:45: press F9 on the Stroop window, then IMMEDIATELY switch to OpenViBE and
+   press r.**
+   - The task starts at F9, so r always lags slightly behind it.
+   - Any lag means lost windows at the start of Task B, never mislabelled ones: no
+     window before r is tagged Task B.
 4. **The participant names the *ink colour* aloud, not the word.**
-5. **Correct every error aloud.**
-6. **Continue for the full 3 minutes,** until 14:45.
-
-**The Stroop program and its settings are not yet recorded here** (DECISION NEEDED,
-2026-10-27): program and version, number of items, timing per item, response method,
-and what F9 does.
+5. **On each wrong answer, say "No" once, flatly, and mark a tally** in the "Stroop
+   errors" box on the session sheet. The words keep going.
+6. **At 14:45 press f.** The page keeps showing words until about 185.7 s after F9 (about
+   14:50 if F9 was on time), then the target returns.
 
 ## 5. Stress rating (after every phase)
 
@@ -313,8 +339,8 @@ answer after it.
 4. **Scale explained:** read the rating script aloud.
 5. **Practice rating:** one practice answer; write it in the box.
 6. **Structure explained:** read the participant instructions (section 2).
-7. **Stroop practice** on the laptop.
-8. **Fixation screen up**, showing the target for rest and recovery.
+7. **Stroop practice:** run Practice — 12 items on the Stroop page.
+8. **Fixation screen up:** click Fixation screen on the Stroop page and leave it up.
 9. **Forehead + earlobe wiped** with alcohol (sensor and ear-clip sites).
 10. **Headset fitted:** sensor firm on clean skin, no hair under it.
 11. **Cuff one arm, oximeter other hand.** The oximeter goes on a finger of the hand
@@ -344,7 +370,8 @@ Then two minutes of seated rest.
     - **9:15 s, rating, "Done. Rest, eyes on target."** **9:30 e:** recovery A starts.
     - **10:00 BP4:** start the cuff; write cuff start, shown, SYS, DIA, Pulse and SpO₂.
     - **11:30 d, rating, "Task B now — say the ink colour."**
-    - **11:45: F9 their laptop first; press r the moment the first word appears.**
+    - **11:45: F9 on the Stroop window, then immediately r in OpenViBE.** Each wrong
+      answer: "No" once, flatly, and a tally.
     - **12:10 P5, 14:15 P6.**
     - **14:45 f, rating, "Done. Rest again."** **15:00 t:** recovery B starts.
     - **15:30 BP5:** start the cuff; write the same six values.

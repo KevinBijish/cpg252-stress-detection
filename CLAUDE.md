@@ -165,10 +165,17 @@ second format.
       soon as possible, with its actual time written.
     - **Scripted prompts:** "Please go faster" at 7:15 and 8:15 (task A).
     - **Task A** starts at 1022 and subtracts 13 (answer key:
-      `forms/task_a_answer_key.html`). **Task B** is the Stroop on the participant's
-      laptop: F9 first, then **r** the moment the first word appears. The Stroop program
-      and its settings are not yet recorded (PROTOCOL.md section 4).
-    - **Rest and recovery:** eyes on a fixation target. Scripted transitions follow each
+      `forms/task_a_answer_key.html`). **Task B** is our offline Stroop page
+      `forms/CPG252_Stroop_TaskB_screen.html` on the session laptop.
+      - 120 fixed incongruent items (labelled seed 252); 1.3 s word + 0.2 s "+", self-advancing
+        for 185 s (about 123 words, looping).
+      - Ink named aloud; no key presses; no response log.
+      - The practice is its first 12 items.
+      - **F9 on the Stroop window, then immediately r:** r lags F9, so a lag loses
+        windows and never mislabels them.
+      - S01's version is commit 3ce74aa. Never change its SEQ, colours, timing or
+        logic.
+    - **Rest and recovery:** eyes on the Stroop page's fixation target, up all session. Scripted transitions follow each
       rating (PROTOCOL.md).
     - **Acquisition Server, ticked on the sheet:** 512 Hz with four boxes unchecked;
       Drift Correction Disable; NaN No replacement. The GDF cannot confirm the last two.

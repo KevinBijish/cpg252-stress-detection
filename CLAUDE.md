@@ -11,8 +11,8 @@ modalities: single-channel EEG and intermittent cuff blood pressure.
 ## Hardware (fixed — do not propose alternatives)
 - NeuroSky MindWave Mobile: **one channel, FP1, ear-clip reference, 512 Hz native**
 - Cuff blood pressure monitor: **intermittent readings only, 25 s per reading**
-  (measured on the device, 2026-10-17; 38 s was an earlier assumption). Used in the
-  13-minute session: five readings (PROTOCOL.md).
+  (measured on the device, 2026-10-17; 38 s was an earlier assumption). Five readings
+  per session (PROTOCOL.md).
 - **Pulse oximeter** (available since 2026-10-17): finger clip, **9–11 s to a stable
   reading**. It gives heart rate and SpO₂, read intermittently (eight times per
   recording); there is no continuous heart-rate stream.
@@ -138,34 +138,48 @@ second format.
 - **Mendeley NeuroSky** (gy4sbnn389) — **unusable**: a short row every ~3 s leaves
   2 gap-free windows in 45 subjects, and joining failed rule 6. Loader kept for the
   record; do not report results from it.
-- Our own collection: 30 participants. **The 13-minute session collects EEG, blood
-  pressure, heart rate and SpO₂** (PROTOCOL.md, amended 2026-10-17). It has five phases:
-  rest 0:15–3:15, task A (paced serial subtraction) 3:15–6:15, recovery 6:15–8:15,
-  task B (Stroop) 8:15–11:15, recovery 11:15–13:15. Door to door about 21 minutes.
-  - **This supersedes the 2026-10-16 EEG-only entry.** Why it changed: a pulse oximeter
-    is now available, and the cuff was measured at 25 s per reading rather than the
-    38 s assumed before. (The EEG-only decision rested on an in-task inflation costing
-    about half a task phase's windows, an estimate computed at 38 s.)
-  - **Schedule (times revised 2026-10-17):**
-    - **Cuff:** **B1 −4:00, B2 −2:30, B3 −1:00**, 90 s apart so repeated inflations
-      don't raise each other through venous congestion, after two minutes of seated rest
-      and before the recording. Then **BP4 6:45** and **BP5 11:45**, inside the recovery
-      phases.
-    - **Oximeter readings (P1–P6, "Pulse" on the sheet; formerly H1–H6):** **P1 1:15,
-      P2 2:15, P3 3:40, P4 5:45, P5 8:40, P6 10:45**, plus alongside BP4 and BP5.
-    - **Oximeter placement:** clipped on for the whole recording (both tasks are
-      spoken), on the hand of the arm **without** the cuff (inflation cuts circulation
-      below it). The 9–11 s settling time is paid once, before t = 0.
+- Our own collection: 30 participants. **One session collects EEG, blood pressure,
+  heart rate and SpO₂** (PROTOCOL.md). **Since 2026-10-27 the printed session sheet
+  followed for S01 is the protocol for every participant;** it supersedes the
+  13-minute schedule of 2026-10-17, which stays in git history.
+  - **Known gap:** `bp/synthetic.py` still generates the superseded 13-minute schedule.
+    It is used for code-path checks only, never for a reported number.
+  - **Sheet clock:** B1 = 0:00, and `o` + `q` are pressed at 3:00, so the recording runs
+    3:00–17:05 (14:05). Every time in the docs, the sheet, `vitals.csv` and
+    `ratings.csv` is on this clock.
+    - Session time = sheet time − 180 s. This is one fixed value for all sessions,
+      `bp.vitals.SHEET_CLOCK_ORIGIN_S`, defined only there.
+  - **Phases (sheet clock):**
+    - rest 3:00–6:00;
+    - task A (paced serial subtraction) 6:15–9:15;
+    - recovery A 9:30–11:30;
+    - task B (Stroop) 11:45–14:45;
+    - recovery B 15:00–17:00.
+    Each phase is followed by its rating, with a 15 s gap before the next start key.
+    Windows in the gaps belong to no phase and are unscored.
+  - **Schedule (sheet clock):**
+    - **Cuff:** **B1 0:00, B2 1:00, B3 2:00** (60 s apart), before the recording, then
+      **BP4 10:00** and **BP5 15:30** inside the recovery phases. Cuff start and shown
+      are written for every cuff reading.
+    - **Play** at 2:45.
+    - **Oximeter (P1–P6, "Pulse" on the sheet):** **P1 3:25, P2 5:00, P3 6:40, P4 8:45,
+      P5 12:10, P6 14:15**, plus alongside BP4 and BP5. A missed P reading is taken as
+      soon as possible, with its actual time written.
+    - **Scripted prompts:** "Please go faster" at 7:15 and 8:15 (task A).
+    - **r** is pressed the moment the first Stroop item appears.
+    - **Oximeter placement:** clipped on for the whole recording (both tasks are spoken),
+      on the hand of the arm **without** the cuff (inflation cuts circulation below it).
+      The 9–11 s settling time is paid once, before the recording.
     - The timeline matches `forms/session_sheet.html` row for row.
-    - **Why BP4 and BP5 sit 15 s later than before:** at 6:30 the last scored Task A
-      window (ending 6:15) was only 5 s from the exclusion zone (6:20), so a cuff started
-      early would clip a task window. At 6:45 the margin is 20 s; the same applies to
-      Task B and BP5.
-    - **Why P3 and P5 sit at +25 s:** the first scored window of a phase can never end
-      sooner than 25 s into it, wherever the `o` press falls relative to the grid. So a
-      reading at +25 s means no task window ever carries the previous phase's reading,
-      at every offset. This is fixed by placing the reading; the mapping rule is
-      unchanged.
+  - **What the schedule guarantees** (derived from the times, with the 25 s cuff and the
+    10 s exclusion margin):
+    - **Cuff margins:** B3's exclusion zone ends ≥ 25 s before rest. BP4's starts ≥ 35 s
+      after task A and ends ≥ 70 s before task B. BP5's starts ≥ 35 s after task B.
+      S01's measured margins were 37.9 s, 107.1 s and 47.9 s.
+    - **P3 and P5 sit 25 s into their tasks,** and the first scored window of a phase
+      can never end sooner than 25 s into it. So no task window carries the previous
+      phase's reading, provided P3 and P5 are taken.
+    - **Gaps between in-task readings are 125 s,** under the 180 s staleness limit.
   - **Placement rule:** every cuff inflation sits either before the recording or inside
     a recovery phase, so no scored EEG window is ever lost to one. **Oximeter readings
     need no exclusion:** nothing compresses the arm, and no muscle tension reaches the
@@ -177,14 +191,17 @@ second format.
     two that defined the baseline, so their deltas were near zero by arithmetic.
   - **Heart rate is the window-level vitals feature; blood pressure is not (2026-10-17).**
     - **Window feature:** `d_hr`, heart rate minus the mean heart rate at B1 and B2, in
-      bpm. Rest windows draw on B3, P1 and P2; task windows on P3–P6 only. Model B
-      carries `d_hr` only, instead of the three cuff covariates.
-    - **Unchanged:** the mapping rule (the most recent reading already displayed when
-      the window ends) and the 180 s staleness limit. With P3 and P5 at +25 s, the
-      carry-forward count is zero in both tasks at every `o` offset, and the maximum
-      reading age on any scored window is 124.5 s.
-    - **Why blood pressure is not at window level:** every cuff inflation is placed outside the task phases to protect the EEG,
-      so no blood-pressure reading is ever contemporaneous with a task window.
+      bpm. Rest windows draw on P1 and P2; task windows on P3–P6. Model B carries `d_hr`
+      only, instead of the three cuff covariates.
+    - **Primary:** the unchanged mapping rule (the most recent reading already displayed
+      when the window ends) and the 180 s staleness limit.
+      - **When a reading is missed,** the rule can carry the previous phase's reading
+        into a task (S01: P2 into task A).
+      - **Declared post-data sensitivity analysis (2026-10-27):** no cross-phase carry.
+        It is reported beside the primary, never replacing it; see the BP branch.
+    - **Why blood pressure is not at window level:** every cuff inflation is placed
+      outside the task phases to protect the EEG, so no blood-pressure reading is ever
+      contemporaneous with a task window.
       - **Extending the staleness limit was considered and rejected:** a task window would
         then carry a pre-session reading, which encodes the subject, not the task.
       - **Moving an inflation into a task was rejected:** it costs roughly half that
@@ -195,18 +212,28 @@ second format.
       of B1 and B2), independent rest (B3), post-task-A (BP4) and post-task-B (BP5), with
       deltas in absolute mmHg. It is not joined to windows and enters no model.
     - **Data file:** `data/raw/own/vitals.csv` (subject, reading, clock, cuff_start,
-      shown, systolic, diastolic, hr, spo2, status), read by `bp/vitals.py`. Clock times
-      are on the session sheet's clock (0 at the `o` marker), placed on the GDF timeline
-      with `markers.session_start`.
+      shown, systolic, diastolic, hr, spo2, status), read by `bp/vitals.py`.
+      - `subject` is `S<nn>` or an integer, and must match an `S<nn>.gdf`.
+      - **Times are on the sheet clock** (B1 = 0:00, `o` = 3:00). `read_vitals` converts
+        them with `SHEET_CLOCK_ORIGIN_S`, and `markers.session_start` places them on the
+        GDF timeline.
+      - B1–B3 may lack cuff_start/shown (S01 did). Their time then comes from `clock`,
+        marked "schedule (clock), not recorded", and they define no exclusion interval.
+      - Status words: OK, LATE usable; ERR, MOVE, MISSING not usable; anything else is
+        refused.
+      - Check a session with `python -m bp.vitals data/raw/own/S<nn>.gdf`.
     - **Leakage:** fusion's controls are unchanged. Every scored window is observed, so
       observability carries no information (C scores 0.500 on `hr_missing` alone in the
       synthetic check).
-  - **Labels: five circled ratings per session** (low / moderate / high), one after each
-    phase (rest, task_A, recovery_A, task_B, recovery_B), each with its time asked
-    (`bp/labels.py`, `bp/bp_ratings_template.csv`), entered after each session into
-    **`data/raw/own/ratings.csv`** (subject, phase, rating, time_asked; phase is rest,
-    task_a, recovery_a, task_b, recovery_b). `time_asked` is provenance only, never
-    used for alignment.
+  - **Labels: five ratings per session, whole numbers 0–10,** one after each phase (rest,
+    task_A, recovery_A, task_B, recovery_B), each with its time asked. They are entered
+    after each session into **`data/raw/own/ratings.csv`** (subject, phase, rating,
+    time_asked; phase is rest, task_a, recovery_a, task_b, recovery_b).
+    - The number is binned in code by the SAM 40 rule (≤3 low, 4–5 moderate, ≥6 high;
+      `load_gdf.rating_class_from_number`), and the raw number is kept (`rating_raw`).
+    - Word ratings (low / moderate / high) are still read, but a file may not mix the
+      two.
+    - `time_asked` is provenance only, never used for alignment.
   - **y_binary comes from the PHASE** (rest 0, task A/B 1) and needs no ratings file.
   - **y_three comes from the RATING, on task windows only** (low 0, moderate 1,
     high 2). Rest and recovery ratings are stored but are not targets, as with SAM 40's
@@ -221,7 +248,7 @@ second format.
 
 ## Blood pressure branch (frozen 2026-10-07, amended 2026-10-08 and 2026-10-09; supersedes all earlier versions)
 **The rules below were written for the retained 31-minute seven-inflation protocol
-(BP_PROTOCOL.md).** Under the 13-minute session, the fusion, gating, provenance and
+(BP_PROTOCOL.md).** Under the current session (PROTOCOL.md), the fusion, gating, provenance and
 leakage rules below still apply, but model B carries `d_hr` (heart rate, `bp/vitals.py`)
 instead of the cuff covariates, and blood pressure is a reading-level reactivity table
 only. See "Our own collection" above. The 31-minute code path is kept as written.
@@ -327,7 +354,7 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   recordings carry the markers, phase tables are synthetic, behind the provenance gate.
 
 ## EEG windows overlapping cuff inflation
-(Applies to every cuff inflation. In the 13-minute session, the placement rule puts
+(Applies to every cuff inflation. In the current session, the placement rule puts
 every inflation before the recording or inside recovery, so no scored window is lost.
 Oximeter readings need no exclusion.)
 Cuff inflation causes EMG contamination at FP1. Exclude every window overlapping

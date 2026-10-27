@@ -142,8 +142,6 @@ second format.
   heart rate and SpO₂** (PROTOCOL.md). **Since 2026-10-27 the printed session sheet
   followed for S01 is the protocol for every participant;** it supersedes the
   13-minute schedule of 2026-10-17, which stays in git history.
-  - **Known gap:** `bp/synthetic.py` still generates the superseded 13-minute schedule.
-    It is used for code-path checks only, never for a reported number.
   - **Sheet clock:** B1 = 0:00, and `o` + `q` are pressed at 3:00, so the recording runs
     3:00–17:05 (14:05). Every time in the docs, the sheet, `vitals.csv` and
     `ratings.csv` is on this clock.

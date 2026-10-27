@@ -94,7 +94,7 @@ baseline_bandpower.calibration_split uses them: calibration window = the one at 
 marker, and every window overlapping [rest start, rest start + 25 s) is excluded from
 scoring. A session whose rest phase is shorter than 25 s loads, but calibration_split
 raises a clear error. Marker-less files keep the t = 0 behaviour.
-  - cuff-inflation exclusion: the 13-minute session places every inflation before the
+  - cuff-inflation exclusion: the session (PROTOCOL.md) places every inflation before the
     recording or inside a recovery phase (PROTOCOL.md), so no scored window overlaps
     one; no exclusion is applied here and the quality report records
     cuff_exclusion_applied=false.

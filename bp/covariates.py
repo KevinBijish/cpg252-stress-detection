@@ -65,7 +65,7 @@ class ProvenanceError(RuntimeError):
 @dataclass(frozen=True)
 class BPConfig:
     delta_mode: Literal["absolute", "percent"] = "absolute"
-    # "hr": the 13-minute protocol's window-level vitals feature (d_hr only, bp/vitals.py)
+    # "hr": the session's window-level vitals feature (d_hr only, bp/vitals.py)
     feature_set: Literal["sbp_dbp", "map_pp", "hr"] = "map_pp"
     # A reading older than this is treated as absent rather than carried forward.
     max_staleness_s: float = 180.0
@@ -88,7 +88,7 @@ class BPConfig:
     include_pulse: bool = True
     # The readings that define the baseline. A window whose most recent reading is one
     # of these carries no observation (bl_carried). 31-minute schedule: BL1/BL2;
-    # 13-minute schedule (bp/vitals.py): B1/B2.
+    # the session (PROTOCOL.md, bp/vitals.py): B1/B2.
     baseline_checkpoints: tuple = ("BL1", "BL2")
 
 

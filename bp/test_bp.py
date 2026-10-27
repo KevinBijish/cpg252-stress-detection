@@ -931,29 +931,45 @@ def test_missing_time_marks_the_reading_unusable():
     assert tr.loc[0, "status"] == "ERR"
 
 
-# --- 13-minute session: heart rate at window level, blood pressure reading-level ------
+# --- the sheet_session: heart rate at window level, blood pressure reading-level ------
 
 from bp import vitals as vt  # noqa: E402
 
 
 @pytest.fixture(scope="module")
-def session13():
+def sheet_session():
     v = syn.make_synthetic_vitals(6)
-    lw = syn.make_synthetic_session13(v)
-    wc = vt.build_window_hr(lw, v, syn.SESSION13_START_S)
+    lw = syn.make_synthetic_session(v)
+    wc = vt.build_window_hr(lw, v, syn.SESSION_START_S)
     return v, lw, wc
 
 
-def test_every_rest_and_task_window_carries_d_hr(session13):
-    _, _, wc = session13
+def test_synthetic_schedule_is_the_printed_sheet():
+    ph = {p: (a, b) for p, a, b in syn.SHEET_PHASES}
+    assert ph["rest"] == (180, 360) and syn.SHEET_END_S == 1025       # o/q 3:00, p 17:05
+    assert [b - a for a, b in ph.values()] == [180, 180, 120, 180, 120]
+    starts = [a for a, _ in ph.values()]
+    ends = [b for _, b in ph.values()]
+    assert all(s - e == 15 for s, e in zip(starts[1:], ends[:-1]))   # 15 s rating gaps
+    t = syn.SHEET_TIMES
+    assert (t["P3"] - ph["task_A"][0], t["P5"] - ph["task_B"][0]) == (25, 25)
+    assert ph["recovery_A"][0] < t["BP4"] < ph["recovery_A"][1]
+    assert ph["recovery_B"][0] < t["BP5"] < ph["recovery_B"][1]
+    assert (t["B1"], t["B2"], t["B3"]) == (0, 60, 120)
+    v = syn.make_synthetic_vitals(1).set_index("reading")
+    assert v.loc["P3", "clock_s"] == 220 and v.loc["B1", "clock_s"] == -180  # session clock
+
+
+def test_every_rest_and_task_window_carries_d_hr(sheet_session):
+    _, _, wc = sheet_session
     sc = wc[wc["scored"]]
     assert set(sc["phase_name"]) == {"rest", "task_A", "task_B"}
     assert (sc["hr_missing"] == 0).all() and sc["d_hr"].notna().all()
     assert not sc["bl_carried"].any()
 
 
-def test_no_window_carries_a_blood_pressure_field(session13):
-    _, lw, wc = session13
+def test_no_window_carries_a_blood_pressure_field(sheet_session):
+    _, lw, wc = sheet_session
     added = set(wc.columns) - set(lw.columns)
     assert added == {"d_hr", "reading_age_s", "hr_missing", "bl_carried", "no_baseline",
                      "hr_reading", "hr_variant", "hr_excluded"}     # last three: metadata only
@@ -963,17 +979,17 @@ def test_no_window_carries_a_blood_pressure_field(session13):
     assert cv.feature_columns(wc) == ["d_hr"]                     # SpO2 never a feature
 
 
-def test_hr_baseline_is_b1_b2_and_b3_is_independent(session13):
-    v, _, _ = session13
-    hr = vt.heart_rate_readings(v, syn.SESSION13_START_S)
+def test_hr_baseline_is_b1_b2_and_b3_is_independent(sheet_session):
+    v, _, _ = sheet_session
+    hr = vt.heart_rate_readings(v, syn.SESSION_START_S)
     s1 = hr[hr["subject"] == 1].set_index("checkpoint")
     base = (s1.loc["B1", "hr"] + s1.loc["B2", "hr"]) / 2
     assert s1.loc["B3", "d_hr"] == pytest.approx(s1.loc["B3", "hr"] - base)
     assert s1.loc["P3", "d_hr"] == pytest.approx(s1.loc["P3", "hr"] - base)
 
 
-def test_reactivity_table_five_readings_b3_outside_the_baseline(session13):
-    v, _, _ = session13
+def test_reactivity_table_five_readings_b3_outside_the_baseline(sheet_session):
+    v, _, _ = sheet_session
     t = vt.bp_reactivity(v)
     per = t.groupby("subject")["reading"].apply(list)
     assert all(p == ["B1", "B2", "B3", "BP4", "BP5"] for p in per)
@@ -985,14 +1001,14 @@ def test_reactivity_table_five_readings_b3_outside_the_baseline(session13):
         vt.reactivity_report(t)
 
 
-def test_no_cuff_inflation_touches_a_scored_window(session13):
-    v, lw, _ = session13
-    flag = cv.mark_cuff_overlap(lw, vt.cuff_intervals(v, syn.SESSION13_START_S))
+def test_no_cuff_inflation_touches_a_scored_window(sheet_session):
+    v, lw, _ = sheet_session
+    flag = cv.mark_cuff_overlap(lw, vt.cuff_intervals(v, syn.SESSION_START_S))
     assert flag.any() and not flag[lw["scored"]].any()
 
 
-def test_observability_alone_cannot_predict_condition(session13):
-    _, _, wc = session13
+def test_observability_alone_cannot_predict_condition(sheet_session):
+    _, _, wc = sheet_session
     sc = wc[wc["scored"]].reset_index(drop=True)
     sc.attrs.update(wc.attrs)
     assert sc["hr_missing"].nunique() == 1                        # carries no information
@@ -1001,8 +1017,8 @@ def test_observability_alone_cannot_predict_condition(session13):
     assert fu.clock_only_control(sc, "y_binary")["bal_acc_clock_only"].mean() < 0.65
 
 
-def test_model_b_on_d_hr_is_identified_on_binary(session13):
-    _, _, wc = session13
+def test_model_b_on_d_hr_is_identified_on_binary(sheet_session):
+    _, _, wc = sheet_session
     sc = wc[wc["scored"]].reset_index(drop=True)
     sc.attrs.update(wc.attrs)
     F = syn.make_synthetic_eeg_features(sc, label_col="y_binary")

@@ -12,6 +12,8 @@ subject variation in baseline and in reactivity magnitude.
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pandas as pd
 
@@ -224,15 +226,22 @@ def make_synthetic_ratings(readings: pd.DataFrame, seed: int = 5) -> pd.DataFram
 
 
 # --------------------------------------------------------------------------- #
-# 13-minute session (PROTOCOL.md): vitals and windows. SYNTHETIC, code path only.
+# The session (PROTOCOL.md: the printed session sheet). SYNTHETIC, code path only.
+# Times are on the sheet clock (B1 = 0:00, o and q at 3:00), as in the real files.
 # --------------------------------------------------------------------------- #
 
-SESSION13_START_S = 5.0          # GDF time of the 'o' marker (Play happens a moment before)
-SESSION13_PHASES = (("rest", 15, 195), ("task_A", 195, 375), ("recovery_A", 375, 495),
-                    ("task_B", 495, 675), ("recovery_B", 675, 795))   # s from 'o'
-SESSION13_END_S = 795.0
-CLOCK13 = {"B1": -240, "B2": -150, "B3": -60, "P1": 75, "P2": 135, "P3": 220, "P4": 345,
-           "BP4": 405, "P5": 520, "P6": 645, "BP5": 705}
+SESSION_START_S = 5.0            # GDF time of the 'o' marker (Play happens a moment before)
+SHEET_PHASES = (("rest", 180, 360), ("task_A", 375, 555), ("recovery_A", 570, 690),
+                ("task_B", 705, 885), ("recovery_B", 900, 1020))   # sheet clock, s
+SHEET_END_S = 1025.0             # p, 17:05
+SHEET_TIMES = {"B1": 0, "B2": 60, "B3": 120, "P1": 205, "P2": 300, "P3": 400, "P4": 525,
+               "BP4": 600, "P5": 730, "P6": 855, "BP5": 930}
+
+
+def _session_s(sheet_s: float) -> float:
+    """Sheet clock -> session clock (0 at 'o'), by the one fixed offset in bp.vitals."""
+    from .vitals import SHEET_CLOCK_ORIGIN_S
+    return sheet_s - SHEET_CLOCK_ORIGIN_S
 
 
 def _mmss(s: float) -> str:
@@ -242,9 +251,11 @@ def _mmss(s: float) -> str:
 
 
 def make_synthetic_vitals(n_subjects: int = 8, seed: int = 17) -> pd.DataFrame:
-    """vitals.csv rows for synthetic 13-minute sessions: heart rate rises in the tasks,
-    partly recovers; blood pressure at B1-B3, BP4, BP5. Tagged synthetic."""
-    from .vitals import CUFF_READINGS, validate_vitals
+    """vitals.csv rows for synthetic sessions on the printed-sheet schedule, written as the
+    real file is (subject S<nn>, sheet-clock m:ss, an empty `actual` column) and read
+    through the same conversion: heart rate rises in the tasks, partly recovers; blood
+    pressure at B1-B3, BP4, BP5. Tagged synthetic."""
+    from .vitals import CUFF_READINGS, SHEET_CLOCK_ORIGIN_S, validate_vitals
     rng = np.random.default_rng(seed)
     task = {"P3", "P4", "P5", "P6"}
     recovery = {"BP4", "BP5"}
@@ -252,43 +263,52 @@ def make_synthetic_vitals(n_subjects: int = 8, seed: int = 17) -> pd.DataFrame:
     for i in range(n_subjects):
         hr0, sys0, dia0 = rng.normal(72, 8), rng.normal(115, 8), rng.normal(74, 6)
         gain = rng.normal(1.0, 0.3)
-        for r, clock in CLOCK13.items():
+        for r, clock in SHEET_TIMES.items():
             amp = 12.0 if r in task else (5.0 if r in recovery else 0.0)
-            row = {"subject": i + 1, "reading": r, "clock": _mmss(clock),
+            row = {"subject": f"S{i + 1:02d}", "reading": r, "clock": _mmss(clock), "actual": "",
                    "cuff_start": "", "shown": "", "systolic": np.nan, "diastolic": np.nan,
                    "hr": round(float(hr0 + gain * amp + rng.normal(0, 2.0))),
-                   "spo2": int(rng.integers(96, 100)), "status": "OK"}
+                   "spo2": int(rng.integers(96, 100)), "status": "ok"}
             if r in CUFF_READINGS:
                 row.update(cuff_start=_mmss(clock), shown=_mmss(clock + CUFF_DURATION_S),
                            systolic=round(float(sys0 + gain * amp * 0.8 + rng.normal(0, 3))),
                            diastolic=round(float(dia0 + gain * amp * 0.4 + rng.normal(0, 2.5))))
             rows.append(row)
-    return validate_vitals(set_provenance(pd.DataFrame(rows), SYNTHETIC))
+    return validate_vitals(set_provenance(pd.DataFrame(rows), SYNTHETIC),
+                           clock_origin_s=SHEET_CLOCK_ORIGIN_S)
 
 
-def make_synthetic_session13(vitals: pd.DataFrame, seed: int = 19) -> pd.DataFrame:
-    """Window grid (25 s / 12.5 s from the recording start) for each subject's 13-minute
-    session, labelled from markers built on the schedule and five synthetic ratings.
-    Returns the labelled window table (all windows; filter on `scored`)."""
+def make_synthetic_session(vitals: pd.DataFrame, seed: int = 19) -> pd.DataFrame:
+    """Window grid (25 s / 12.5 s from the recording start) for each subject's session on
+    the printed-sheet schedule, labelled from markers built on it (o and q together, 15 s
+    rating gaps) and five synthetic 0-10 ratings binned by the real rule
+    (load_gdf.rating_class_from_number; raw number kept in rating_raw). Returns the
+    labelled window table (all windows; filter on `scored`)."""
+    import sys
+    from .geometry import ROOT
     from .labels import label_windows
     from .markers import ANCHOR_CODES, PHASE_CODES, phases_from_markers
+    src = os.path.join(ROOT, "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    from load_gdf import rating_class_from_number
     rng = np.random.default_rng(seed)
-    t0 = SESSION13_START_S
-    end = t0 + SESSION13_END_S + 5.0
+    t0 = SESSION_START_S
+    end = t0 + _session_s(SHEET_END_S)
     wins, phases, ratings = [], [], []
     for subj in sorted(vitals["subject"].unique()):
-        m = [(t0, ANCHOR_CODES[0]), (t0 + SESSION13_END_S, ANCHOR_CODES[1])]
-        for ph, a, b in SESSION13_PHASES:
-            m += [(t0 + a, PHASE_CODES[ph][0]), (t0 + b, PHASE_CODES[ph][1])]
+        m = [(t0, ANCHOR_CODES[0]), (end, ANCHOR_CODES[1])]
+        for ph, a, b in SHEET_PHASES:
+            m += [(t0 + _session_s(a), PHASE_CODES[ph][0]), (t0 + _session_s(b), PHASE_CODES[ph][1])]
         phases.append(phases_from_markers(pd.DataFrame(m, columns=["onset_s", "code"]),
                                           subj, 1, SYNTHETIC))
-        for ph, p in (("rest", [0.8, 0.2, 0.0]), ("task_A", [0.15, 0.45, 0.4]),
-                      ("recovery_A", [0.6, 0.35, 0.05]), ("task_B", [0.15, 0.45, 0.4]),
-                      ("recovery_B", [0.6, 0.35, 0.05])):
+        for ph, lo, hi in (("rest", 0, 3), ("task_A", 3, 10), ("recovery_A", 0, 5),
+                           ("task_B", 3, 10), ("recovery_B", 0, 5)):
+            n = int(rng.integers(lo, hi + 1))
             ratings.append({"subject": subj, "session": 1, "phase": ph,
-                            "rating": rng.choice(["low", "moderate", "high"], p=p)})
+                            "rating": rating_class_from_number(n), "rating_raw": n})
         t = 0.0
-        while t + WIN_S <= end:
+        while t + WIN_S <= end + 5.0:
             wins.append({"subject": subj, "session": 1, "win_start_s": t, "win_end_s": t + WIN_S})
             t += STEP_S
     w = set_provenance(pd.DataFrame(wins), SYNTHETIC)

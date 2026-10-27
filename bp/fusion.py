@@ -13,7 +13,7 @@ Two REPORTED models under identical folds on the full scored window set:
                   is BP only. Reported as `alpha_eeg`. Grid 0, 0.1, ..., 1.
 
 B (multinomial logistic regression on the vitals covariates) is a COMPONENT of C, not a
-standalone reported model. Under the 13-minute protocol B carries d_hr only (heart rate
+standalone reported model. Under the session protocol B carries d_hr only (heart rate
 from the oximeter, bp/vitals.py), observed on rest and task windows alike, so it is
 identified on binary task-versus-rest; blood pressure never reaches a window there. The
 notes below on rest windows being unobserved describe the retained 31-minute

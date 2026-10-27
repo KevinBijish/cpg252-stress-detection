@@ -1,4 +1,4 @@
-"""Vitals for the 13-minute session (PROTOCOL.md): heart rate at window level, blood
+"""Vitals for the session (PROTOCOL.md): heart rate at window level, blood
 pressure as a reading-level reactivity table.
 
 File: data/raw/own/vitals.csv, one row per reading, copied from the session sheet

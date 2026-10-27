@@ -239,3 +239,123 @@ def reactivity_report(table: pd.DataFrame) -> pd.DataFrame:
     """Reporting path for the blood-pressure reactivity table: refuses synthetic input."""
     assert_real(table)
     return table
+
+
+def _mmss(s: float) -> str:
+    if not np.isfinite(s):
+        return "  -  "
+    sign, s = ("-" if s < 0 else ""), abs(s)
+    return f"{sign}{int(s // 60)}:{s % 60:04.1f}"
+
+
+def main():
+    """Check one recording's vitals path, printing only (nothing is written except the
+    manifest hash read_vitals makes):
+        python -m bp.vitals data/raw/own/S01.gdf [--npz data/processed/own_windows.npz]
+    read_vitals -> markers.session_start -> each reading against its nearest marker ->
+    build_window_hr (d_hr on scored windows, with the reason where it is missing, and
+    every window whose reading is older than the staleness limit) -> cuff_intervals
+    (overlaps with scored windows; B rows without times listed, excluding nothing) ->
+    bp_reactivity -> reactivity_report."""
+    import argparse
+    from . import markers as mk
+    from .covariates import _carry_forward, mark_cuff_overlap
+    from .windows import windows_from_npz
+    ap = argparse.ArgumentParser()
+    ap.add_argument("gdf")
+    ap.add_argument("--npz", default=os.path.join(ROOT, "data", "processed", "own_windows.npz"))
+    args = ap.parse_args()
+    load_gdf = _src_import("load_gdf")
+    subj = load_gdf.subject_from_name(args.gdf)
+
+    v_all = read_vitals()
+    if v_all is None:
+        raise SystemExit(f"no {VITALS_PATH}")
+    v = v_all[v_all["subject"] == subj].copy()
+    v.attrs.update(v_all.attrs)
+    print(f"read_vitals: {len(v_all)} rows, provenance {get_provenance(v_all)}; subject {subj}: "
+          f"{len(v)} rows, usable {int(v['usable'].sum())}")
+
+    m, fs = mk._gdf_events(args.gdf)
+    t0 = mk.session_start(m)
+    keys = {int(r.press): r.key for r in mk.keyboard_map().itertuples()}
+    found = mk.collapse_duplicates(m[m["code"].isin(list(mk.NAMES))], fs=fs)
+    mt = found["onset_s"].to_numpy()
+    print(f"markers.session_start: o at GDF {t0:.3f} s = sheet {_mmss(SHEET_CLOCK_ORIGIN_S)}")
+
+    hr = heart_rate_readings(v, t0).set_index("checkpoint")
+    print("\nreading  sheet   session  GDF s     time source                     usable  hr   "
+          "nearest marker")
+    for r in v.itertuples():
+        cuff = r.reading in CUFF_READINGS and np.isfinite(r.shown_s)
+        sess = r.shown_s if cuff else r.clock_s
+        g = sess + t0
+        i = int(np.argmin(np.abs(mt - g)))
+        c = int(found["code"].iloc[i])
+        sheet = r.shown_sheet_s if cuff else r.clock_sheet_s
+        print(f"{r.reading:6s} {_mmss(sheet):>7s} {_mmss(sess):>8s} {g:8.2f}  {r.time_source:30s}  "
+              f"{str(bool(r.usable)):5s} {r.hr if np.isfinite(r.hr) else '-':>4} "
+              f"{keys.get(c, '?')} ({mk.NAMES[c]}) {g - mt[i]:+7.1f} s")
+    print("  (cuff rows: time = shown; B rows without recorded times and P rows: time = clock)")
+
+    d = np.load(args.npz)
+    w = windows_from_npz(args.npz)
+    w["phase_name"], w["scored"] = d["phase_name"][w["row"]], d["scored"][w["row"]]
+    w = w[w["subject"] == subj]
+    wh = build_window_hr(w, v, t0)
+    hu = heart_rate_readings(v, t0)
+    hu = hu[hu["has_baseline"]].reset_index(drop=True)
+    idx = _carry_forward(wh["win_end_s"].to_numpy(float), hu["display_s"].to_numpy(float))
+    wh["carried"] = np.where(idx >= 0, hu["checkpoint"].to_numpy()[np.clip(idx, 0, None)], "")
+    wh["carried_time"] = np.where(idx >= 0, hu["reading_time_s"].to_numpy()[np.clip(idx, 0, None)], np.nan)
+    wh["age"] = wh["win_end_s"] - wh["carried_time"]
+    lim = HR_CONFIG.max_staleness_s
+    why = np.where(wh["carried"] == "", "no reading shown yet",
+                   np.where(wh["bl_carried"], "baseline reading (B1/B2) carried",
+                            np.where(wh["age"] > lim, f"stale (> {lim:.0f} s)", "")))
+    wh["why_missing"] = np.where(wh["hr_missing"] == 0, "", why)
+    sc = wh[wh["scored"]]
+    print(f"\nbuild_window_hr: {len(sc)} scored windows; d_hr on {int((sc['hr_missing'] == 0).sum())}, "
+          f"missing on {int((sc['hr_missing'] == 1).sum())}")
+    for ph, g in sc.groupby("phase_name", sort=False):
+        miss = g[g["hr_missing"] == 1]
+        print(f"  {ph:7s} {len(g):2d} windows, d_hr on {int((g['hr_missing'] == 0).sum()):2d}; readings "
+              + ", ".join(f"{k} x{n}" for k, n in g["carried"].value_counts(sort=False).items())
+              + ("; missing: " + ", ".join(f"{k} x{n}" for k, n in miss["why_missing"].value_counts().items())
+                 if len(miss) else ""))
+    print("  scored windows (GDF s):")
+    for r in sc.itertuples():
+        print(f"    {r.phase_name:7s} {r.win_start_s:7.1f}-{r.win_end_s:7.1f}  {r.carried:4s} age "
+              f"{r.age:6.1f} s  " + (f"d_hr {r.d_hr:+6.1f}" if r.hr_missing == 0 else r.why_missing))
+    stale = wh[(wh["carried"] != "") & (wh["age"] > lim)]
+    print(f"  windows (any phase) whose most recent reading is older than {lim:.0f} s: {len(stale)}"
+          + "".join(f"\n    {r.phase_name:10s} {r.win_start_s:7.1f}-{r.win_end_s:7.1f}  {r.carried} "
+                    f"age {r.age:.1f} s" for r in stale.itertuples()))
+
+    iv = cuff_intervals(v, t0)
+    g_s = HR_CONFIG.cuff_guard_s
+    print(f"\ncuff_intervals (inflation start to shown, +/-{g_s:g} s); overlap with scored windows:")
+    for r in iv.itertuples():
+        if not r.times_recorded:
+            print(f"  {r.reading:4s} times not recorded: no interval, excludes nothing")
+            continue
+        lo, hi = r.cuff_start_s - g_s, r.display_s + g_s
+        hit = sc[(sc["win_start_s"] < hi) & (sc["win_end_s"] > lo)]
+        before = sc[sc["win_end_s"] <= lo]["win_end_s"].max()
+        after = sc[sc["win_start_s"] >= hi]["win_start_s"].min()
+        print(f"  {r.reading:4s} GDF {lo:7.1f}-{hi:7.1f} s: {len(hit)} scored windows overlap"
+              + "".join(f" [{x.phase_name} {x.win_start_s:.1f}-{x.win_end_s:.1f}]" for x in hit.itertuples())
+              + f"; margin to last scored window before {lo - before:.1f} s"
+              + (f", to first after {after - hi:.1f} s" if np.isfinite(after) else ", none after"))
+    rec = iv[iv["times_recorded"]].rename(columns={"display_s": "display_s"})
+    flag = mark_cuff_overlap(sc, rec.assign(session=1), HR_CONFIG) if len(rec) else pd.Series(False, index=sc.index)
+    print(f"  covariates.mark_cuff_overlap on scored windows: {int(flag.sum())} flagged "
+          "(report only; no window is excluded)")
+
+    print("\nbp_reactivity -> reactivity_report:")
+    table = reactivity_report(bp_reactivity(v))
+    print(table.drop(columns=["subject"]).round(1).to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

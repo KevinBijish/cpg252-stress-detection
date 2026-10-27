@@ -217,8 +217,13 @@ second format.
       - **Times are on the sheet clock** (B1 = 0:00, `o` = 3:00). `read_vitals` converts
         them with `SHEET_CLOCK_ORIGIN_S`, and `markers.session_start` places them on the
         GDF timeline.
-      - B1–B3 may lack cuff_start/shown (S01 did). Their time then comes from `clock`,
-        marked "schedule (clock), not recorded", and they define no exclusion interval.
+      - **Optional `actual` column** (sheet-clock m:ss; a format addition of 2026-10-27,
+        decided before S02). When filled, it is that reading's time and `clock` keeps the
+        planned time. Empty or absent means on schedule. A cuff row's recorded `shown`
+        still wins.
+      - B1–B3 may lack cuff_start/shown (S01 did). Their time then comes from `clock`
+        (or `actual`), marked "schedule (clock), not recorded", and they define no
+        exclusion interval.
       - Status words: OK, LATE usable; ERR, MOVE, MISSING not usable; anything else is
         refused.
       - Check a session with `python -m bp.vitals data/raw/own/S<nn>.gdf`.

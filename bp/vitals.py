@@ -18,8 +18,13 @@ File: data/raw/own/vitals.csv, one row per reading, copied from the session shee
               constant is tied to the printed session sheet and defined only here.
   cuff_start, shown   m:ss on the same sheet clock, cuff rows only. Required for BP4 and
               BP5. B1-B3 may leave both blank (not recorded): their reading time is
-              then `clock`, marked "schedule (clock), not recorded"; no shown time is
-              ever invented, and they enter no cuff-exclusion interval.
+              then `clock` (or `actual`), marked "schedule (clock), not recorded"; no
+              shown time is ever invented, and they enter no cuff-exclusion interval.
+  actual      OPTIONAL (added 2026-10-27, before S02; a format addition): m:ss on the
+              sheet clock when a reading was taken off schedule (a missed P reading taken
+              late). When filled it is that reading's time and `clock` keeps the planned
+              time. Empty, or the column absent, means on schedule. A cuff row's recorded
+              `shown` time still wins.
   systolic, diastolic mmHg, cuff rows only (required)
   hr          bpm from the oximeter (every row; the sheet's "Pulse" column)
   spo2        %, recorded and NEVER a model feature (mental arithmetic does not cause
@@ -67,8 +72,10 @@ CLOCK = re.compile(r"^\s*([-−])?\s*(\d{1,3}):([0-5]\d)\s*$")
 SHEET_CLOCK_ORIGIN_S = 180.0
 STATUS_USABLE = ("OK", "LATE", "NAN", "")
 STATUS_UNUSABLE = ("ERR", "MOVE", "MISSING")
-TIME_RECORDED = "recorded"
-TIME_FROM_SCHEDULE = "schedule (clock), not recorded"
+TIME_RECORDED = "recorded"                       # cuff row: the time the number was shown
+TIME_ACTUAL = "recorded (actual)"                # the optional `actual` column was filled
+TIME_ON_SCHEDULE = "clock (on schedule)"         # P row, `actual` empty: taken at `clock`
+TIME_FROM_SCHEDULE = "schedule (clock), not recorded"   # B row without cuff times
 
 
 def parse_clock(value) -> float:
@@ -116,7 +123,9 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
         raise ValueError(f"vitals: unknown reading {bad}; expected {list(READINGS)}")
     if out.duplicated(["subject", "reading"]).any():
         raise ValueError("vitals: more than one row for a subject and reading")
-    for c in ("clock", "cuff_start", "shown"):
+    if "actual" not in out:
+        out["actual"] = np.nan                  # absent column: every reading on schedule
+    for c in ("clock", "cuff_start", "shown", "actual"):
         out[f"{c}_sheet_s"] = out[c].map(parse_clock)
         out[f"{c}_s"] = out[f"{c}_sheet_s"] - clock_origin_s
     cuff = out["reading"].isin(CUFF_READINGS)
@@ -134,7 +143,14 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
     if half.any():
         raise ValueError(f"vitals: cuff_start and shown must be both recorded or both blank: "
                          f"{rows(half)}")
-    out["time_source"] = np.where(cuff & times.all(axis=1), TIME_FROM_SCHEDULE, TIME_RECORDED)
+    # a reading's time: shown (cuff rows that recorded it), else `actual` when filled, else
+    # the planned `clock` (P rows: on schedule; B rows without cuff times: not recorded)
+    shown = cuff & out["shown_s"].notna()
+    actual = ~shown & out["actual_s"].notna()
+    out["reading_s"] = np.select([shown, actual], [out["shown_s"], out["actual_s"]], out["clock_s"])
+    out["reading_sheet_s"] = out["reading_s"] + clock_origin_s
+    out["time_source"] = np.select(
+        [shown, actual, cuff], [TIME_RECORDED, TIME_ACTUAL, TIME_FROM_SCHEDULE], TIME_ON_SCHEDULE)
     status = (out["status"].fillna("").astype(str).str.strip().str.upper() if "status" in out
               else pd.Series("OK", index=out.index))
     bad = sorted(set(status) - set(STATUS_USABLE) - set(STATUS_UNUSABLE))
@@ -170,10 +186,9 @@ def heart_rate_readings(v: pd.DataFrame, session_start_s: float) -> pd.DataFrame
     shape build_window_covariates reads. Each oximeter reading is instantaneous: its
     display and physiological times are both the time it was read."""
     v = v[v["usable"]].copy()
-    shown = v["reading"].isin(CUFF_READINGS) & v["shown_s"].notna()
-    # a cuff row's heart rate is read when the number is shown; a B row whose times were
-    # not recorded takes its scheduled clock time instead (time_source says so)
-    t = np.where(shown, v["shown_s"], v["clock_s"]) + session_start_s
+    # reading_s (validate_vitals): shown on cuff rows that recorded it, else `actual` when
+    # filled, else the planned clock time; time_source says which
+    t = v["reading_s"].to_numpy(float) + session_start_s
     out = pd.DataFrame({
         "subject": v["subject"].to_numpy(), "session": 1,
         "checkpoint": v["reading"].to_numpy(), "hr": v["hr"].astype(float).to_numpy(),
@@ -393,16 +408,14 @@ def main():
     print("\nreading  sheet   session  GDF s     time source                     usable  hr   "
           "nearest marker")
     for r in v.itertuples():
-        cuff = r.reading in CUFF_READINGS and np.isfinite(r.shown_s)
-        sess = r.shown_s if cuff else r.clock_s
+        sess, sheet = r.reading_s, r.reading_sheet_s
         g = sess + t0
         i = int(np.argmin(np.abs(mt - g)))
         c = int(found["code"].iloc[i])
-        sheet = r.shown_sheet_s if cuff else r.clock_sheet_s
         print(f"{r.reading:6s} {_mmss(sheet):>7s} {_mmss(sess):>8s} {g:8.2f}  {r.time_source:30s}  "
               f"{str(bool(r.usable)):5s} {r.hr if np.isfinite(r.hr) else '-':>4} "
               f"{keys.get(c, '?')} ({mk.NAMES[c]}) {g - mt[i]:+7.1f} s")
-    print("  (cuff rows: time = shown; B rows without recorded times and P rows: time = clock)")
+    print("  (time = shown on cuff rows that recorded it, else actual when filled, else clock)")
 
     d = np.load(args.npz)
     w = windows_from_npz(args.npz)

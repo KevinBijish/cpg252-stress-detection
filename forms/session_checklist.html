@@ -92,7 +92,7 @@
   <div class="cols"><div><ul>
     <li>Remove cuff, oximeter and headset.</li>
     <li>Photos or scans of the sheet saved as <code>S&lt;nn&gt; …</code> — no names in file names.</li>
-    <li><code>data/raw/own/vitals.csv</code>: 11 rows (B1–B3, P1–P6, BP4, BP5), subject <code>S&lt;nn&gt;</code>, sheet-clock times, status ok / late / err / move / missing.</li>
+    <li><code>data/raw/own/vitals.csv</code>: 11 rows (B1–B3, P1–P6, BP4, BP5), subject <code>S&lt;nn&gt;</code>, sheet-clock times, status ok / late / err / move / missing. <b><code>actual</code></b> only for a reading taken off schedule (leave empty otherwise); <code>clock</code> stays the planned time.</li>
     <li><code>data/raw/own/ratings.csv</code>: 5 rows, subject <code>S&lt;nn&gt;</code>, rating 0–10, time asked.</li>
   </ul></div><div><ul>
     <li><code>python src\load_gdf.py data\raw\own\S&lt;nn&gt;.gdf --out S&lt;nn&gt;</code> — all gates pass; note any phase that keeps fewer than half its slots.</li>

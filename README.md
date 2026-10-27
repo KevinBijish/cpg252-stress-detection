@@ -2040,6 +2040,12 @@ pipeline record only; no model has been fitted on it.
   - No shown time is ever invented.
   - They enter no cuff-exclusion interval, and are listed as "times not recorded".
   - BP4 and BP5 still need both times.
+- **Optional `actual` column** (added 2026-10-27, before S02 was recorded: a format
+  addition, not a post-data change).
+  - It holds the sheet-clock time of a reading taken off schedule.
+  - When filled, it is that reading's time, and `clock` keeps the planned time.
+  - Empty, or absent as in S01's file, means the reading was on schedule.
+  - On a cuff row, the recorded `shown` time still takes precedence.
 - **Status words.**
   - OK and LATE are usable.
   - ERR, MOVE and MISSING (a reading not taken) are not usable.

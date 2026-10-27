@@ -1053,7 +1053,8 @@ def test_sheet_clock_subject_ids_and_unrecorded_b_times():
     assert (by.loc["BP5", "cuff_start_s"], by.loc["BP5", "shown_s"]) == (755, 782)
     assert by.loc["BP5", "shown_sheet_s"] == 962
     assert (by.loc[["B1", "B2", "B3"], "time_source"] == vt.TIME_FROM_SCHEDULE).all()
-    assert (by.loc[["P1", "BP4", "BP5"], "time_source"] == vt.TIME_RECORDED).all()
+    assert (by.loc[["BP4", "BP5"], "time_source"] == vt.TIME_RECORDED).all()
+    assert by.loc["P1", "time_source"] == vt.TIME_ON_SCHEDULE            # no `actual` column
     assert not by.loc["P3", "usable"] and by.loc["P1", "usable"]           # missing: unusable
     hr = vt.heart_rate_readings(v, 100.0).set_index("checkpoint")
     assert hr.loc["B3", "reading_time_s"] == 100.0 - 60                    # clock, not shown
@@ -1063,6 +1064,38 @@ def test_sheet_clock_subject_ids_and_unrecorded_b_times():
     assert not iv.loc[["B1", "B2", "B3"], "times_recorded"].any()
     assert iv.loc[["B1", "B2", "B3"], ["cuff_start_s", "display_s"]].isna().all().all()
     assert iv.loc["BP4", "times_recorded"]
+
+
+@pytest.mark.parametrize("with_column", [False, True])
+def test_actual_column_absent_or_empty_means_on_schedule(with_column):
+    rows = _sheet_rows()
+    if with_column:
+        rows["actual"] = np.nan                                         # present, all empty
+    v = vt.validate_vitals(cv.set_provenance(rows, cv.SYNTHETIC),
+                           clock_origin_s=vt.SHEET_CLOCK_ORIGIN_S, subjects={4}).set_index("reading")
+    assert v.loc["P1", "reading_s"] == v.loc["P1", "clock_s"] == 25
+    assert v.loc["P1", "time_source"] == vt.TIME_ON_SCHEDULE
+    assert v.loc["BP4", "reading_s"] == v.loc["BP4", "shown_s"] == 455
+
+
+def test_actual_column_filled_is_the_reading_time(tmp_path):
+    rows = _sheet_rows()
+    rows["actual"] = pd.Series([np.nan] * len(rows), dtype=object)
+    rows.loc[rows["reading"] == "P1", "actual"] = "3:50"               # taken 25 s late
+    rows.loc[rows["reading"] == "B3", "actual"] = "2:10"               # B row without cuff times
+    rows.loc[rows["reading"] == "BP4", "actual"] = "10:20"             # shown still wins
+    p = tmp_path / "FIXTURE_vitals_actual.csv"
+    rows.to_csv(p, index=False)
+    v = vt.read_vitals(str(p), subjects={4}).set_index("reading")
+    assert v.loc["P1", "clock_s"] == 25 and v.loc["P1", "reading_s"] == 50
+    assert v.loc["P1", "time_source"] == vt.TIME_ACTUAL
+    assert v.loc["B3", "reading_s"] == -50 and v.loc["B3", "time_source"] == vt.TIME_ACTUAL
+    assert v.loc["BP4", "reading_s"] == 455 and v.loc["BP4", "time_source"] == vt.TIME_RECORDED
+    hr = vt.heart_rate_readings(v.reset_index(), 100.0).set_index("checkpoint")
+    assert hr.loc["P1", "reading_time_s"] == 150.0 and hr.loc["P1", "display_s"] == 150.0
+    with pytest.raises(ValueError, match="not a \\[-\\]mm:ss"):
+        rows.loc[rows["reading"] == "P1", "actual"] = "late"
+        vt.validate_vitals(cv.set_provenance(rows, cv.SYNTHETIC), clock_origin_s=180, subjects={4})
 
 
 @pytest.mark.parametrize("change,msg", [

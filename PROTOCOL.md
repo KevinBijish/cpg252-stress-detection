@@ -286,19 +286,23 @@ exactly these words (past tense, naming the span). **The answer is a whole numbe
     reading (B1, B2, B3, P1–P6, BP4, BP5), copied from the session sheet. Every time is
     on the sheet clock:
     ```
-    subject,reading,clock,cuff_start,shown,systolic,diastolic,hr,spo2,status
-    S07,B1,0:00,0:00,0:25,118,76,72,98,ok
-    S07,P1,3:25,,,,,74,98,ok
-    S07,BP4,10:00,10:00,10:35,126,80,88,97,ok
+    subject,reading,clock,actual,cuff_start,shown,systolic,diastolic,hr,spo2,status
+    S07,B1,0:00,,0:00,0:25,118,76,72,98,ok
+    S07,P1,3:25,,,,,,74,98,ok
+    S07,P3,6:40,7:05,,,,,96,98,late
+    S07,BP4,10:00,,10:00,10:35,126,80,88,97,ok
     ```
     - `subject` is `S<nn>`, matching the GDF file name.
     - `clock` is the sheet-clock time: the planned time for cuff rows and P rows.
+    - **`actual` is optional.** Write the sheet-clock time only when a reading was taken
+      off schedule, for example a missed P reading taken as soon as possible. When it is
+      filled, it is that reading's time and `clock` stays the planned time.
+      - Leave it empty for a reading taken on schedule. A file without the column means
+        every reading was on schedule (S01).
+      - On a cuff row, the recorded `shown` time is used instead.
     - `cuff_start` and `shown` go on cuff rows only. Leave them blank only if they were
       not recorded; BP4 and BP5 must have them.
     - `status` is `ok`, `late`, `err`, `move` or `missing` (a reading not taken).
-    - **A P reading taken late:** the sheet's "actual time" box has no column in
-      `vitals.csv` yet (see section 10). Until then, write the planned time in `clock`,
-      and keep the actual time on the paper sheet.
 14. **Write the five ratings into `data/raw/own/ratings.csv`,** one row each, copied from
     the session sheet:
     ```
@@ -419,7 +423,3 @@ acquisition server's own markers.
 1. **The own-data analysis has run end to end for S01 only:** the gate, windows, labels,
    calibration and the vitals path. No model can be fitted until there are enough
    participants for leave-one-subject-out.
-2. **Actual times of late P readings.** The session sheet has an "actual time" box on
-   each P row, but `vitals.csv` has no column for it yet. Proposed: an optional
-   `actual` column (sheet-clock m:ss) used as that reading's time when filled, with
-   `clock` keeping the planned time. It is not added until decided.

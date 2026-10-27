@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPG252 Task B</title>
+<style>
+  :root { --bg:#0a0a0a; --fg:#e8e8e8; --dim:#6a6a6a; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; }
+  body {
+    background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden; user-select:none; -webkit-user-select:none;
+  }
+  #screen { width:100%; height:100%; display:flex; align-items:center; justify-content:center; }
+  #word {
+    font-size:clamp(3rem,14vw,11rem); font-weight:800; letter-spacing:.02em;
+    line-height:1; text-align:center;
+  }
+  #fix { font-size:clamp(2rem,5vw,4rem); color:var(--dim); font-weight:400; }
+  .panel { max-width:46rem; padding:2.5rem 2rem; text-align:left; }
+  h1 { font-size:1.35rem; margin:0 0 .25rem; font-weight:650; letter-spacing:.01em; }
+  .sub { color:var(--dim); font-size:.9rem; margin:0 0 1.75rem; }
+  ol { margin:0 0 1.75rem; padding-left:1.25rem; line-height:1.75; font-size:1rem; }
+  li { margin-bottom:.4rem; }
+  .row { display:flex; gap:.75rem; flex-wrap:wrap; }
+  button {
+    font:inherit; font-size:.95rem; font-weight:600; padding:.8rem 1.4rem;
+    border-radius:.5rem; border:1px solid #333; background:#161616; color:var(--fg);
+    cursor:pointer;
+  }
+  button.primary { background:#e8e8e8; color:#0a0a0a; border-color:#e8e8e8; }
+  button:hover { filter:brightness(1.15); }
+  .note { color:var(--dim); font-size:.82rem; margin-top:1.5rem; line-height:1.6; }
+  #done { text-align:center; }
+  #done .big { font-size:clamp(2.5rem,9vw,6rem); font-weight:800; letter-spacing:.04em; }
+  #done .sm { color:var(--dim); margin-top:1rem; font-size:.95rem; }
+  kbd { background:#1e1e1e; border:1px solid #3a3a3a; border-radius:.25rem;
+        padding:.1rem .4rem; font-size:.85em; font-family:ui-monospace,monospace; }
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<script>
+const SEQ = [["RED","BLUE"],["BLUE","RED"],["RED","BLUE"],["YELLOW","RED"],["BLUE","RED"],["GREEN","BLUE"],["BLUE","RED"],["GREEN","BLUE"],["YELLOW","GREEN"],["GREEN","RED"],["BLUE","YELLOW"],["GREEN","RED"],["BLUE","GREEN"],["YELLOW","GREEN"],["GREEN","RED"],["YELLOW","RED"],["BLUE","GREEN"],["RED","BLUE"],["YELLOW","GREEN"],["GREEN","YELLOW"],["BLUE","RED"],["GREEN","RED"],["RED","YELLOW"],["YELLOW","BLUE"],["GREEN","RED"],["RED","BLUE"],["YELLOW","BLUE"],["RED","GREEN"],["GREEN","YELLOW"],["RED","BLUE"],["GREEN","YELLOW"],["YELLOW","GREEN"],["RED","GREEN"],["YELLOW","BLUE"],["GREEN","BLUE"],["BLUE","GREEN"],["GREEN","RED"],["RED","YELLOW"],["BLUE","YELLOW"],["RED","BLUE"],["GREEN","YELLOW"],["BLUE","YELLOW"],["YELLOW","GREEN"],["RED","YELLOW"],["BLUE","RED"],["GREEN","YELLOW"],["RED","BLUE"],["BLUE","GREEN"],["YELLOW","GREEN"],["RED","BLUE"],["YELLOW","RED"],["RED","GREEN"],["BLUE","YELLOW"],["GREEN","YELLOW"],["RED","BLUE"],["GREEN","YELLOW"],["YELLOW","GREEN"],["BLUE","RED"],["GREEN","RED"],["YELLOW","GREEN"],["BLUE","YELLOW"],["RED","YELLOW"],["YELLOW","RED"],["BLUE","YELLOW"],["RED","GREEN"],["BLUE","GREEN"],["GREEN","YELLOW"],["YELLOW","BLUE"],["BLUE","YELLOW"],["RED","BLUE"],["YELLOW","RED"],["RED","YELLOW"],["GREEN","BLUE"],["RED","YELLOW"],["YELLOW","BLUE"],["GREEN","BLUE"],["YELLOW","GREEN"],["BLUE","YELLOW"],["RED","BLUE"],["YELLOW","RED"],["RED","GREEN"],["GREEN","YELLOW"],["BLUE","RED"],["GREEN","BLUE"],["RED","GREEN"],["GREEN","RED"],["RED","YELLOW"],["BLUE","YELLOW"],["GREEN","BLUE"],["RED","GREEN"],["BLUE","RED"],["YELLOW","RED"],["RED","YELLOW"],["BLUE","RED"],["RED","YELLOW"],["BLUE","GREEN"],["YELLOW","GREEN"],["RED","BLUE"],["GREEN","YELLOW"],["BLUE","RED"],["YELLOW","RED"],["GREEN","BLUE"],["RED","BLUE"],["GREEN","RED"],["YELLOW","BLUE"],["RED","YELLOW"],["YELLOW","GREEN"],["RED","BLUE"],["YELLOW","RED"],["GREEN","YELLOW"],["RED","BLUE"],["GREEN","YELLOW"],["RED","YELLOW"],["YELLOW","GREEN"],["GREEN","RED"],["BLUE","GREEN"],["GREEN","BLUE"],["BLUE","GREEN"],["GREEN","YELLOW"],["YELLOW","BLUE"]];
+const INK = { RED:"#ff4d4f", GREEN:"#3dd13d", BLUE:"#4d94ff", YELLOW:"#ffd700" };
+
+const WORD_MS = 1300, BLANK_MS = 200, RUN_S = 185, PRACTICE_N = 12;
+
+const screenEl = document.getElementById("screen");
+let timers = [], aborted = false, atFixation = false;
+
+function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
+
+function start(){
+  clearTimers(); aborted = false;
+  screenEl.innerHTML = `
+    <div class="panel">
+      <h1>CPG252 &mdash; Task B (Stroop)</h1>
+      <p class="sub">Fixed sequence, seed 252. Do not modify.</p>
+      <ol>
+        <li>Words appear one at a time. The participant <strong>says the colour of the ink out loud</strong> and ignores what the word says.</li>
+        <li>Each word stays for 1.3 seconds and then advances on its own. Nothing is clicked or typed.</li>
+        <li>Run <strong>Practice</strong> before the headset recording starts, never during it.</li>
+        <li>Then click <strong>Fixation screen</strong> and leave it up for the whole session. The participant looks at the <code>+</code> during rest, Task A and both recoveries, so their eyes sit in the same place in every phase.</li>
+        <li>At 8:15 press <kbd>F9</kbd> on this laptop to start Task B, then go back to the OpenViBE window and press <kbd>r</kbd>.</li>
+        <li>Mark a tally on the session sheet for each wrong answer. Say &ldquo;No&rdquo; once, flatly, and let it continue.</li>
+        <li>When Task B ends the <code>+</code> comes back by itself. Leave it up until the session is over.</li>
+      </ol>
+      <div class="row">
+        <button onclick="run(PRACTICE_N, false)">Practice &mdash; 12 items</button>
+        <button class="primary" onclick="fixation()">Fixation screen</button>
+        <button onclick="run(SEQ.length, true)">Start Task B now</button>
+      </div>
+      <p class="note">
+        Task B runs for 3 minutes 5 seconds so it does not stop before you press <kbd>f</kbd> at 11:15.<br>
+        From the fixation screen: <kbd>F9</kbd> starts Task B, <kbd>Esc</kbd> returns here.
+      </p>
+    </div>`;
+}
+
+const TARGET = `<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+  <circle cx="28" cy="28" r="21" fill="none" stroke="#6a6a6a" stroke-width="3"/>
+  <line x1="28" y1="3"  x2="28" y2="53" stroke="#0a0a0a" stroke-width="3"/>
+  <line x1="3"  y1="28" x2="53" y2="28" stroke="#0a0a0a" stroke-width="3"/>
+  <circle cx="28" cy="28" r="4.5" fill="#6a6a6a"/>
+</svg>`;
+
+function fixation(){
+  clearTimers(); aborted = false; atFixation = true;
+  screenEl.innerHTML = '<div id="fix">' + TARGET + '</div>';
+}
+
+function run(n, timed){
+  atFixation = false;
+  clearTimers(); aborted = false;
+  const items = SEQ.slice(0, n);
+  let i = 0;
+  const deadline = timed ? performance.now() + RUN_S * 1000 : Infinity;
+
+  function fixation(){
+    if (aborted) return;
+    screenEl.innerHTML = '<div id="fix">+</div>';
+    timers.push(setTimeout(show, BLANK_MS));
+  }
+  function show(){
+    if (aborted) return;
+    if (performance.now() >= deadline) return finish(timed);
+    if (i >= items.length){ if (!timed) return finish(timed); i = 0; }
+    const [w, c] = items[i++];
+    screenEl.innerHTML = '<div id="word"></div>';
+    const el = document.getElementById("word");
+    el.textContent = w; el.style.color = INK[c];
+    timers.push(setTimeout(fixation, WORD_MS));
+  }
+  screenEl.innerHTML = '<div id="fix">+</div>';
+  timers.push(setTimeout(show, 1200));
+}
+
+function finish(timed){
+  clearTimers();
+  if (timed){ fixation(); return; }   // Task B ends straight back to the + screen
+  screenEl.innerHTML = `
+    <div id="done">
+      <div class="big">STOP</div>
+      <div class="sm">Practice complete. Press <kbd>Esc</kbd> to go back.</div>
+    </div>`;
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape"){ aborted = true; atFixation = false; clearTimers(); start(); }
+  if (e.key === "F9" && atFixation){ e.preventDefault(); run(SEQ.length, true); }
+});
+
+start();
+</script>
+</body>
+</html>

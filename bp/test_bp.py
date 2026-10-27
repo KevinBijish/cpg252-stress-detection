@@ -1029,6 +1029,65 @@ def test_vitals_file_is_validated():
             vt.validate_vitals(cv.set_provenance(bad, cv.SYNTHETIC))
 
 
+def _sheet_rows():
+    """Sheet-clock vitals rows shaped like a real session file (synthetic values)."""
+    return pd.DataFrame([
+        ("S04", "B1", "0:00", "", "", 120, 80, 70, 98, "ok"),
+        ("S04", "B2", "1:00", "", "", 118, 78, 72, 98, "ok"),
+        ("S04", "B3", "2:00", "", "", 117, 77, 71, 98, "ok"),
+        ("S04", "P1", "3:25", "", "", np.nan, np.nan, 73, 98, "ok"),
+        ("S04", "P3", "6:40", "", "", np.nan, np.nan, np.nan, np.nan, "missing"),
+        ("S04", "BP4", "10:00", "10:00", "10:35", 125, 79, 80, 98, "ok"),
+        ("S04", "BP5", "15:30", "15:35", "16:02", 124, 78, 79, 98, "ok"),
+    ], columns=vt.COLUMNS + ["status"]).replace("", np.nan)
+
+
+def test_sheet_clock_subject_ids_and_unrecorded_b_times():
+    v = vt.validate_vitals(cv.set_provenance(_sheet_rows(), cv.SYNTHETIC),
+                           clock_origin_s=vt.SHEET_CLOCK_ORIGIN_S, subjects={4})
+    assert vt.SHEET_CLOCK_ORIGIN_S == 180.0
+    assert v["subject"].unique().tolist() == [4] and v["subject_id"].iloc[0] == "S04"
+    by = v.set_index("reading")
+    assert by.loc["B1", "clock_s"] == -180 and by.loc["P1", "clock_s"] == 25
+    assert (by.loc["BP5", "cuff_start_s"], by.loc["BP5", "shown_s"]) == (755, 782)
+    assert by.loc["BP5", "shown_sheet_s"] == 962
+    assert (by.loc[["B1", "B2", "B3"], "time_source"] == vt.TIME_FROM_SCHEDULE).all()
+    assert (by.loc[["P1", "BP4", "BP5"], "time_source"] == vt.TIME_RECORDED).all()
+    assert not by.loc["P3", "usable"] and by.loc["P1", "usable"]           # missing: unusable
+    hr = vt.heart_rate_readings(v, 100.0).set_index("checkpoint")
+    assert hr.loc["B3", "reading_time_s"] == 100.0 - 60                    # clock, not shown
+    assert hr.loc["BP4", "reading_time_s"] == 100.0 + 455                  # shown 10:35
+    assert hr.loc["B3", "time_source"] == vt.TIME_FROM_SCHEDULE
+    iv = vt.cuff_intervals(v, 100.0).set_index("reading")
+    assert not iv.loc[["B1", "B2", "B3"], "times_recorded"].any()
+    assert iv.loc[["B1", "B2", "B3"], ["cuff_start_s", "display_s"]].isna().all().all()
+    assert iv.loc["BP4", "times_recorded"]
+
+
+@pytest.mark.parametrize("change,msg", [
+    (lambda d: d.assign(subject="S05"), "match no recording"),
+    (lambda d: d.assign(subject="P4"), "neither S<nn> nor an integer"),
+    (lambda d: d.assign(status="fine"), "unknown status"),
+    (lambda d: d.assign(shown=d["shown"].where(d["reading"] != "BP4")), "only B1-B3"),
+    (lambda d: d.assign(cuff_start=d["cuff_start"].mask(d["reading"] == "B3", "2:00")),
+     "both recorded or both blank"),
+])
+def test_vitals_refusals(change, msg):
+    with pytest.raises(ValueError, match=msg):
+        vt.validate_vitals(cv.set_provenance(change(_sheet_rows()), cv.SYNTHETIC),
+                           clock_origin_s=vt.SHEET_CLOCK_ORIGIN_S, subjects={4})
+
+
+def test_vitals_fixture_file_is_synthetic_and_on_the_sheet_clock(tmp_path):
+    p = tmp_path / "FIXTURE_vitals.csv"
+    _sheet_rows().to_csv(p, index=False)
+    v = vt.read_vitals(str(p), subjects={4})
+    assert cv.get_provenance(v) == cv.SYNTHETIC
+    assert v.set_index("reading").loc["B3", "clock_s"] == -60
+    with pytest.raises(cv.ProvenanceError):
+        vt.reactivity_report(vt.bp_reactivity(v))
+
+
 def test_session_start_comes_from_the_o_marker():
     m = _mk([(5.0, 0x8001), (5.01, 0x8001), (20.0, 0x8007)])
     assert mk.session_start(m) == 5.0

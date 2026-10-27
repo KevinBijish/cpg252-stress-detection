@@ -1968,6 +1968,23 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Vitals file conventions (2026-10-27, fixed before any own-data analysis).**
+- **Clock.** `vitals.csv` times are on the printed session sheet's clock, which starts
+  at B1 = 0:00 and reads 3:00 at the `o` key.
+  - Session time = sheet time − 180 s (`bp.vitals.SHEET_CLOCK_ORIGIN_S`, defined only
+    there and tied to that sheet).
+  - The GDF time is `markers.session_start` plus the session time.
+- **B1–B3 without recorded times.** `cuff_start` and `shown` may be left blank on B rows.
+  - Their reading time is then the `clock` column, marked "schedule (clock), not
+    recorded".
+  - No shown time is ever invented.
+  - They enter no cuff-exclusion interval, and are listed as "times not recorded".
+  - BP4 and BP5 still need both times.
+- **Status words.**
+  - OK and LATE are usable.
+  - ERR, MOVE and MISSING (a reading not taken) are not usable.
+  - Any other word is refused, and a blank hr is never usable.
+
 **Own-data subject IDs and numeric ratings (2026-10-27, fixed before any own-data
 analysis).**
 - **Subject IDs.** `ratings.csv` and `vitals.csv` may write a subject as `S<nn>` (as in

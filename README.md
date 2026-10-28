@@ -1968,6 +1968,65 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S02, the second participant (real data, ingested 2026-10-28).** This is a quality and
+pipeline record only; no model result is reported.
+- **File.** `S02.gdf` was copied from the recording and hashed into the manifest; the
+  name-bearing original was then deleted. A second copy said to be byte-identical was
+  never on this machine, so only one copy was ingested.
+- **EEG.** Every gate passed:
+  - 436,960 samples at 512 Hz (853.4 s);
+  - held 2.36%, with the worst 10 s at 3.9%;
+  - rail 0.00%, no holds and no non-finite samples;
+  - the readers agree on all 48 events, one of them the key release past the end,
+    ignored by the parser bound.
+- **Markers.** g and p were each pressed twice and resolved to the first press
+  (`bp/marker_resolutions.csv`, see below). The operator pressed most keys early,
+  between −7.7 and −1.8 s against the sheet; q and r were late, at +4.3 and +2.0 s.
+- **Windows.** 68 windows, none dropped for holds:
+
+  | Phase | Duration | Grid slots | Kept |
+  |---|---:|---:|---:|
+  | rest | 172.2 s | 12 | 12 |
+  | task A | 183.8 s | 13 | 13 |
+  | recovery A | 122.6 s | 7 | 7 |
+  | task B | 175.2 s | 12 | 12 |
+  | recovery B | 118.5 s | 8 | 8 |
+
+  - 38 windows are scored (y_binary 13 rest, 25 task).
+  - 25 task windows carry three-class labels, all moderate: task A rated 5, task B rated
+    4. Rest was rated 1.
+- **Heart rate (`d_hr`).**
+  - Primary: 38 of 38 scored windows.
+  - Sensitivity (no cross-phase carry): 37 of 38. The first task A window carries P2
+    under the primary. w was pressed 5.6 s early, so P3 came 30.6 s into the marked task
+    rather than 25 s.
+  - No window's reading is older than 180 s.
+- **Cuffs.** No scored window overlaps a cuff interval.
+  - BP4's zone starts 48.5 s after the last scored task A window (42.8 s after the s
+    marker) and ends 74.0 s before task B.
+  - BP5's zone starts 47.5 s after the last scored task B window (37.8 s after f).
+  - B1–B3 have no recorded times.
+- **Blood-pressure reactivity** (mmHg, against the B1–B2 mean):
+
+  | Reading | SBP | DBP | MAP | PP | Δ MAP | Δ PP |
+  |---|---:|---:|---:|---:|---:|---:|
+  | B1 | 131 | 69 | 89.7 | 62 | +0.7 | +2.0 |
+  | B2 | 127 | 69 | 88.3 | 58 | −0.7 | −2.0 |
+  | B3 | 127 | 69 | 88.3 | 58 | −0.7 | −2.0 |
+  | BP4 | 131 | 75 | 93.7 | 56 | +4.7 | −4.0 |
+  | BP5 | 122 | 68 | 86.0 | 54 | −3.0 | −6.0 |
+
+- **Task A** (`data/raw/own/task_a.csv`, new): 27 subtractions; 5 restarts at steps 0,
+  4, 1, 9 and 10; final run to step 3. **Screening was not collected and is recorded as
+  `missing`,** so S02's colour-vision status, and with it Task B's usability, is
+  unknown.
+- **First LOSO with S01 and S02** (calibration mode, band power):
+  - Binary: `evaluate()` completes on 67 scored rows. Two subjects are degenerate, and
+    no metric is reported.
+  - Three-class: `evaluate()` fails. S02's task windows are all one class (moderate),
+    so the fold that trains on S02 alone holds a single class. That is expected with two
+    subjects.
+
 **Marker parsing lessons from S02 (2026-10-28).**
 - **OpenViBE does not always write a key press twice.**
   - In S02, ten keys were double-written 0–35 ms apart: one press, held slightly long.

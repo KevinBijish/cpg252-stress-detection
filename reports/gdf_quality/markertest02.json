@@ -96,6 +96,7 @@
     "events_disagreeing": 0,
     "agree": true
   },
+  "events_ignored": [],
   "header_report_only": {
     "version": "GDF 1.25",
     "physical_min": -1.7014117331926443e+38,

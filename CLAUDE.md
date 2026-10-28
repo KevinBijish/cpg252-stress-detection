@@ -260,6 +260,10 @@ second format.
     - The colour flag is pass / fail / missing. **fail unscores that subject's Task B
       windows; missing drops nothing.**
     - Screening answers not collected are written `missing`, never blank.
+    - **Exercise rule (2026-10-28):** `exercise_2h` = Y excludes the subject from the
+      primary LOSO runs (kept in the pre-declared sensitivity run); applied as a
+      subject filter before folds (`evaluation.apply_subject_rule`, `load_dataset(run=)`).
+      `sleep_hours` is a number or `missing`.
     - `reports/fold_coverage.csv` (`evaluation.fold_coverage`) records the classes in
       train and test for every LOSO fold.
   - **y_binary comes from the PHASE** (rest 0, task A/B 1) and needs no ratings file.

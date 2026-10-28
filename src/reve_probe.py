@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 import manifest
-from evaluation import CONDITIONS, condition_rows, evaluate
+from evaluation import CONDITIONS, apply_subject_rule, condition_rows, evaluate
 from baseline_bandpower import ROOT
 
 EMB_DIR = os.path.join(ROOT, "data", "embeddings")
@@ -81,6 +81,7 @@ def main():
             if args.datasets and ds not in args.datasets:
                 continue
             d, meta = load_checked(os.path.join(EMB_DIR, f"{ds}_pooled_calibration.npz"))
+            d = apply_subject_rule(d, ds)        # primary run, before folds
             r = condition_rows(d, filt)
             res = evaluate(d["features"][r], d[ycol][r], d["subject"][r], names,
                            f"REVE pooled [calibration] + PCA {n}  {cname}  (post hoc)",
@@ -95,6 +96,7 @@ def main():
                 if args.datasets and ds not in args.datasets:
                     continue
                 d, meta = load_checked(os.path.join(EMB_DIR, f"{ds}_{pooling}_{mode}.npz"))
+                d = apply_subject_rule(d, ds)        # primary run, before folds
                 reportable = bool(meta["reportable"])
                 r = condition_rows(d, filt)
                 title = f"REVE {pooling} [{mode}]  {cname}  ({meta['embedding_dim']} features)"

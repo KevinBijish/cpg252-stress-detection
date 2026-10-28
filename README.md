@@ -1971,6 +1971,21 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Exercise exclusion rule (fixed 2026-10-28, before any metric was viewed).**
+- **The rule.** A subject with `exercise_2h` = Y (heavy exercise in the 2 hours before
+  the session, `task_a.csv`) is **excluded from the primary LOSO runs** and included in a
+  **pre-declared sensitivity run** on the same folds. `missing` does not exclude.
+- **Implementation.** A subject-level filter (`evaluation.apply_subject_rule`) is applied
+  before any fold is built.
+  - It runs in `evaluation.load_dataset(dataset, run="primary")` for band power, EEGNet
+    and fusion, and in the REVE probe.
+  - REVE embeddings keep every subject, so the sensitivity run (`run="sensitivity"`) has
+    them.
+  - Each run logs the subjects it removed.
+  - The rule applies to own data only; the public datasets have no Task A record.
+- **Reader checks** (`load_gdf.read_task_a`): `sleep_hours` must be a number of hours or
+  `missing`, alongside the existing Y/N, blank-cell and arithmetic checks.
+
 **Own data registered and every model run blind on S01–S03 (2026-10-28).** No metric was
 computed, printed or opened.
 - **Registration.** `own_windows.npz` is in `evaluation.DATASET_NPZ`, as built (25 s

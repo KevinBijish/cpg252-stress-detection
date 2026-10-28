@@ -384,6 +384,7 @@ TASK_A_COLUMNS = ["subject", "total_subtractions", "restarts", "restart_steps", 
                   "sleep_hours", "colour_difficulty"]
 YES_NO = ("caffeine_2h", "exercise_2h", "smoker", "colour_difficulty")
 COLOUR_FLAG = {"N": "pass", "Y": "fail", MISSING: "missing"}   # colour difficulty Y -> fail
+EXERCISE_COLUMN = "exercise_2h"     # heavy exercise in the 2 h before the session (Y / N / missing)
 
 
 def read_task_a(path=TASK_A_PATH, subjects=None):
@@ -410,6 +411,10 @@ def read_task_a(path=TASK_A_PATH, subjects=None):
              if c != "restart_steps" and str(getattr(r, c)).strip() == ""]
     if blank:
         raise ValueError(f"{path}: blank cells {blank}; write `missing` for an answer not collected")
+    sleep = t["sleep_hours"].str.strip()
+    bad = sorted(set(sleep[(sleep != MISSING) & pd.to_numeric(sleep, errors="coerce").isna()]))
+    if bad:
+        raise ValueError(f"{path}: sleep_hours must be a number of hours or missing, got {bad}")
     for c in YES_NO:
         bad = sorted(set(t[c].str.strip()) - {"Y", "N", MISSING})
         if bad:

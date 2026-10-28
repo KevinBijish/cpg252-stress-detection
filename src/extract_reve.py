@@ -91,7 +91,9 @@ def source_windows(name):
     if not os.path.exists(path):
         print(f"{fname} missing; running src/{loader}")
         runpy.run_path(os.path.join(ROOT, "src", loader), run_name="__main__")
-    return load_dataset(name)          # applies the declared subject restriction
+    # every subject is embedded (the sensitivity run needs them); the probe applies
+    # the run's subject rule before building folds
+    return load_dataset(name, run="sensitivity")
 
 
 def main():

@@ -83,8 +83,49 @@ DATASET_NPZ = {"eegmat": "eegmat_fp1_windows.npz", "sam40": "sam40_windows.npz",
 DATASET_SUBJECTS = {"nirabi": (2, 5, 8, 9, 10, 11, 13, 15)}
 
 
-def load_dataset(dataset):
-    """The dataset's npz as a dict, restricted to its declared subjects."""
+RUNS = ("primary", "sensitivity")
+
+
+def exercise_excluded(dataset, task_a=None):
+    """Subjects with exercise_2h = Y in task_a.csv (own data only; other datasets have no
+    Task A record). Rule fixed 2026-10-28 before any metric was viewed: they are excluded
+    from the primary LOSO runs and kept in the pre-declared sensitivity run; missing does
+    not exclude."""
+    if dataset != "own":
+        return []
+    if task_a is None:
+        import load_gdf
+        task_a = load_gdf.read_task_a()
+        col = load_gdf.EXERCISE_COLUMN
+    else:
+        col = "exercise_2h"
+    if task_a is None:
+        return []
+    return sorted(int(s) for s in task_a.loc[task_a[col].str.strip() == "Y", "subject"])
+
+
+def apply_subject_rule(d, dataset, run="primary", task_a=None, verbose=True):
+    """Subject-level filter applied BEFORE any fold is built: in the primary run, drop the
+    exercise-excluded subjects from every array; the sensitivity run keeps everyone. Logs
+    which subjects were removed."""
+    if run not in RUNS:
+        raise ValueError(f"run must be one of {RUNS}")
+    out = exercise_excluded(dataset, task_a)
+    present = sorted(set(out) & set(np.unique(d["subject"]).tolist()))
+    if verbose:
+        print(f"  exercise rule [{run}] {dataset}: "
+              + (f"removed subjects {present}" if run == "primary" and present else
+                 f"kept subjects {present} (sensitivity run)" if present else "no subject removed"))
+    if run == "sensitivity" or not present:
+        return d
+    m = ~np.isin(d["subject"], present)
+    n = len(m)
+    return {k: (v[m] if np.ndim(v) and len(v) == n else v) for k, v in d.items()}
+
+
+def load_dataset(dataset, run="primary"):
+    """The dataset's npz as a dict, restricted to its declared subjects, then to the
+    subjects the run includes (apply_subject_rule; run="sensitivity" keeps all)."""
     path = os.path.join(ROOT, "data", "processed", DATASET_NPZ[dataset])
     d = dict(np.load(path))
     assert_npz_real(d, path)
@@ -93,7 +134,7 @@ def load_dataset(dataset):
         m = np.isin(d["subject"], keep)
         n = len(m)
         d = {k: (v[m] if np.ndim(v) and len(v) == n else v) for k, v in d.items()}
-    return d
+    return apply_subject_rule(d, dataset, run)
 
 
 FOLD_COVERAGE_CSV = os.path.join(ROOT, "reports", "fold_coverage.csv")

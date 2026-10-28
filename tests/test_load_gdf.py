@@ -413,7 +413,8 @@ def test_task_a_colour_flag_and_task_b(tmp_path):
     assert L.colour_flag(None, 4) == "missing"
     for change, msg in (({"colour_difficulty": ""}, "blank cells"),
                         ({"smoker": "no"}, "must be Y, N or missing"),
-                        ({"total_subtractions": "11"}, "do not add up")):
+                        ({"total_subtractions": "11"}, "do not add up"),
+                        ({"sleep_hours": "good"}, "sleep_hours must be a number")):
         bad = [dict(rows[0], **change)]
         pd.DataFrame(bad, columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
         try:
@@ -422,6 +423,9 @@ def test_task_a_colour_flag_and_task_b(tmp_path):
             assert msg in str(e), e
         else:
             raise AssertionError(msg)
+    pd.DataFrame([dict(rows[0], sleep_hours="7.5"), dict(rows[1], sleep_hours="missing")],
+                 columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
+    assert len(L.read_task_a(p, subjects={4, 5})) == 2          # a number or missing passes
     q = os.path.join(str(tmp_path), "task_b.csv")
     open(q, "w").write("subject,stroop_errors\nS04,3\nS05,\n")
     tb = L.read_task_b(q, subjects={4, 5})
@@ -434,6 +438,27 @@ def test_task_a_colour_flag_and_task_b(tmp_path):
     else:
         raise AssertionError("negative tally accepted")
     print("PASS task_a colour flag pass/fail/missing, blanks and bad arithmetic refused; task_b tallies")
+
+
+def test_exercise_rule_is_a_subject_filter_before_folds():
+    """exercise_2h = Y: out of the primary run, in the sensitivity run; missing keeps."""
+    import pandas as pd
+    import evaluation as E
+    d = {"subject": np.repeat([1, 2, 3], 4), "y_binary": np.tile([0, 1], 6), "fs": 200}
+    ta = pd.DataFrame({"subject": [1, 2, 3], "exercise_2h": ["N", "Y", "missing"]})
+    prim = E.apply_subject_rule(d, "own", "primary", task_a=ta)
+    sens = E.apply_subject_rule(d, "own", "sensitivity", task_a=ta)
+    assert sorted(set(prim["subject"])) == [1, 3] and len(prim["y_binary"]) == 8
+    assert sorted(set(sens["subject"])) == [1, 2, 3] and prim["fs"] == 200
+    assert E.exercise_excluded("own", ta) == [2]
+    assert E.exercise_excluded("eegmat", ta) == []                 # no Task A record there
+    try:
+        E.apply_subject_rule(d, "own", "other", task_a=ta)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unknown run accepted")
+    print("PASS exercise rule: Y removed from the primary run before folds, kept in sensitivity")
 
 
 def test_colour_flag_fail_unscores_task_b():
@@ -619,5 +644,6 @@ if __name__ == "__main__":
     test_hold_dropping_on_synthetic_signal()
     test_calibration_window_touching_a_hold()
     test_short_rest_refused_in_samples()
+    test_exercise_rule_is_a_subject_filter_before_folds()
     test_colour_flag_fail_unscores_task_b()
     print("ALL PASS")

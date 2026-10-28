@@ -20,6 +20,11 @@ Rules the parser enforces (a session that breaks one is refused, not repaired):
     collapsing (a second press 250 ms or more after the first) is refused, naming the
     code and every onset; neither press is taken, because only the operator's paper
     record says which one was meant
+  - such a repeat is resolved only by a dated, sourced row in bp/marker_resolutions.csv
+    (apply_resolutions, applied by phase_table_from_gdf): it names the press that counts,
+    and is refused if the file's press count does not match. An event COUNT cannot tell
+    one double-written press from two presses (OpenViBE does not always write a press
+    twice); only the gap can, which is what the 250 ms rule measures
   - real markers are integer sample indices from our own parse of the GDF event table
     (load_gdf.read_gdf_raw, index = POS - 1), never MNE's annotation onsets (rounded to
     6 decimals). Collapsing, ordering and phase boundaries are then compared in samples;
@@ -223,13 +228,71 @@ def _hashed_in_manifest(path: str) -> bool:
     return h == row["sha256"].iloc[0]
 
 
+RESOLUTIONS_PATH = os.path.join(ROOT, "bp", "marker_resolutions.csv")
+
+
+def read_resolutions(path: str = RESOLUTIONS_PATH) -> pd.DataFrame:
+    """Dated, sourced decisions on repeated presses (bp/marker_resolutions.csv): for
+    `subject`, key `code` was pressed `presses` times (after the 250 ms collapse) and
+    press number `keep` (1-based) is the real one. Committed; subject IDs only."""
+    if not os.path.exists(path):
+        return pd.DataFrame(columns=["subject", "key", "code", "presses", "keep", "decided", "source"])
+    import sys
+    src = os.path.join(ROOT, "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    from load_gdf import subject_number
+    r = pd.read_csv(path, dtype=str)
+    r["subject"] = [subject_number(s, path) for s in r["subject"]]
+    r["code"] = [int(c, 16) for c in r["code"]]
+    r["presses"], r["keep"] = r["presses"].astype(int), r["keep"].astype(int)
+    bad = r[~r["code"].isin(list(_START) + list(_END) + list(ANCHOR_CODES))]
+    if len(bad):
+        raise ValueError(f"{path}: resolutions only apply to scheme codes, got {bad['code'].tolist()}")
+    if ((r["keep"] < 1) | (r["keep"] > r["presses"])).any():
+        raise ValueError(f"{path}: keep must lie in 1..presses")
+    if r.duplicated(["subject", "code"]).any():
+        raise ValueError(f"{path}: more than one resolution for a subject and code")
+    return r
+
+
+def apply_resolutions(markers: pd.DataFrame, subject, fs: int,
+                      resolutions: pd.DataFrame | None = None):
+    """(markers, applied): for each resolution of `subject`, keep only the chosen press of
+    that code and drop the others (with their within-250 ms duplicates). Presses are
+    counted after collapse_duplicates, so the 250 ms rule is unchanged. A resolution whose
+    press count does not match the file is refused (MarkerError), never applied."""
+    res = read_resolutions() if resolutions is None else resolutions
+    res = res[res["subject"] == subject]
+    applied, m = [], markers
+    window = int(DUPLICATE_WINDOW_S * fs)
+    for r in res.itertuples():
+        presses = collapse_duplicates(m[m["code"] == r.code], fs=fs)
+        if len(presses) != r.presses:
+            raise MarkerError(f"subject {subject}: resolution for 0x{r.code:04X} ({NAMES[r.code]}) "
+                              f"expects {r.presses} presses, the file has {len(presses)}; refused")
+        k = int(presses["sample"].iloc[r.keep - 1])
+        drop = (m["code"] == r.code) & ~((m["sample"] >= k) & (m["sample"] < k + window))
+        applied.append({"code": f"0x{r.code:04X}", "key": r.key, "presses": int(r.presses),
+                        "kept_press": int(r.keep), "kept_onset_s": k / fs,
+                        "dropped_onsets_s": [float(t) for t in collapse_duplicates(m[drop], fs=fs)["onset_s"]],
+                        "decided": r.decided, "source": r.source})
+        m = m[~drop]
+    return m, applied
+
+
 def phase_table_from_gdf(path: str, subject, session) -> pd.DataFrame:
-    """Phase table for one real recording. The GDF must be hashed in manifest.csv."""
+    """Phase table for one real recording. The GDF must be hashed in manifest.csv. Repeated
+    presses listed in bp/marker_resolutions.csv for this subject are resolved first;
+    the resolutions applied are in .attrs["marker_resolutions"]."""
     if not _hashed_in_manifest(path):
         raise MarkerError(f"{path} is not in manifest.csv with a matching SHA-256; hash it "
                           "(python src/manifest.py own <file>) before building labels from it")
     markers, fs = _gdf_events(path)
-    return phases_from_markers(markers, subject, session, REAL, fs=fs)
+    markers, applied = apply_resolutions(markers, subject, fs)
+    ph = phases_from_markers(markers, subject, session, REAL, fs=fs)
+    ph.attrs["marker_resolutions"] = applied
+    return ph
 
 
 def main():
@@ -246,6 +309,12 @@ def main():
     for s, t, c in zip(found["sample"], found["onset_s"], found["code"]):
         print(f"  sample {s:7d}  {t:9.3f} s  0x{c:04X}  {NAMES[c]}")
     try:
+        name = os.path.basename(path)
+        if name[:1].upper() == "S" and name[1:-4].isdigit():
+            m, applied = apply_resolutions(m, int(name[1:-4]), fs)
+            for a in applied:
+                print(f"  resolution {a['decided']}: {a['key']} ({a['code']}) press "
+                      f"{a['kept_press']} of {a['presses']} kept; dropped {a['dropped_onsets_s']}")
         ph = phases_from_markers(m, "check", 1, "synthetic", fs=fs)
         print("Phase table (check only, not tagged real):")
         print(ph[["phase", "start_sample", "end_sample", "start_s", "end_s"]].to_string(index=False)

@@ -149,6 +149,8 @@ SIGNAL_MIN_DISTINCT = 50           # fixed 2026-10-23; real files 516-2757 value
 REQUIRED_MARKERS = (0x8001, 0x8002, 0x8007, 0x8008, 0x8101, 0x8102,
                     0x8103, 0x8104, 0x8105, 0x8106, 0x8107, 0x8108)
 DRIFT_CODES = (0x8310, 0x8311, 0x8312)
+KEY_RELEASE = 0x8100               # keyboard stimulator key-up; unused by the analysis
+ACQ_BLOCK_SAMPLES = 32             # OpenViBE samples per sent block (Acquisition Server conf)
 
 
 def read_gdf_raw(path):
@@ -157,8 +159,13 @@ def read_gdf_raw(path):
 
     Event positions are kept as integers. GDF's POS is 1-based (MNE's reader subtracts 1
     the same way), so the 0-based sample index is POS - 1; every POS must lie in
-    [1, n_samples], else the file is refused. onset_s = sample / fs is for display and
-    logging only: every comparison uses `sample`."""
+    [1, n_samples], else the file is refused. The one exception is a parser bound
+    (2026-10-28), not a quality threshold: a key release (0x8100) whose index is at most
+    one acquisition block (ACQ_BLOCK_SAMPLES = 32) past the last sample is the signature
+    of Stop pressed right after a key release. It is left out of `events`, listed in
+    `events_ignored`, and kept in `events_all` for the reader-alignment check.
+    onset_s = sample / fs is for display and logging only: every comparison uses
+    `sample`."""
     b = open(path, "rb").read()
     ns = struct.unpack("<I", b[252:256])[0]
     nrec = struct.unpack("<q", b[236:244])[0]
@@ -185,16 +192,29 @@ def read_gdf_raw(path):
         n = struct.unpack("<I", b[end + 4:end + 8])[0]
         pos = np.frombuffer(b[end + 8:end + 8 + 4 * n], "<u4").astype(np.int64)
         codes = np.frombuffer(b[end + 8 + 4 * n:end + 8 + 6 * n], "<u2").astype(int)
-        if n and (pos.min() < 1 or pos.max() > len(x)):
-            raise GDFQualityError(f"{path}: event POS outside [1, {len(x)}] (min {pos.min()}, "
-                                  f"max {pos.max()}); POS is 1-based, so this file breaks "
-                                  "the convention")
-        events = {"n": int(n), "codes": codes, "sample": pos - 1,
-                  "onset_s": (pos - 1) / fs}
+        events_all = {"n": int(n), "codes": codes, "sample": pos - 1, "onset_s": (pos - 1) / fs}
+        out = (pos < 1) | (pos > len(x))
+        # parser bound (2026-10-28): a key release stamped after the final acquisition
+        # block (Stop pressed right after a key release) is set aside, never refused
+        tail = out & (codes == KEY_RELEASE) & (pos - 1 - (len(x) - 1) <= ACQ_BLOCK_SAMPLES) & (pos >= 1)
+        if (out & ~tail).any():
+            bad = [(f"0x{c:04X}", int(p)) for c, p in zip(codes[out & ~tail], pos[out & ~tail])]
+            raise GDFQualityError(f"{path}: event POS outside [1, {len(x)}]: {bad}; POS is "
+                                  "1-based, and only a key release (0x8100) within one "
+                                  f"acquisition block ({ACQ_BLOCK_SAMPLES} samples) after the "
+                                  "last sample may lie beyond it")
+        ignored = [{"code": f"0x{c:04X}", "pos": int(p), "sample": int(p - 1),
+                    "samples_past_last": int(p - 1 - (len(x) - 1))}
+                   for c, p in zip(codes[tail], pos[tail])]
+        keep = ~tail
+        events = {"n": int(keep.sum()), "codes": codes[keep], "sample": pos[keep] - 1,
+                  "onset_s": (pos[keep] - 1) / fs}
     return {"version": b[:8].decode("ascii", "replace").strip(), "samples": x, "fs": int(fs),
             "physical_min": pmin, "physical_max": pmax,
             "digital_bytes_as_float64": [dmin_f, dmax_f], "digital_bytes_as_int64": [dmin_i, dmax_i],
-            "events": events, "event_table_bytes": len(b) - end}
+            "events": events, "events_all": events_all if events is not None else None,
+            "events_ignored": ignored if events is not None else [],
+            "event_table_bytes": len(b) - end}
 
 
 def scaling_check(x):
@@ -416,7 +436,7 @@ def reader_alignment(parsed, mne_raw):
         reasons.append(f"readers disagree on sampling rate: ours {parsed['fs']}, "
                        f"MNE {mne_raw.info['sfreq']:g}")
     ann = mne_raw.annotations
-    ev = parsed["events"]
+    ev = parsed["events_all"]                 # every event, as MNE reads them
     mne_idx = np.round(np.asarray(ann.onset) * mne_raw.info["sfreq"]).astype(np.int64)
     mne_codes = [int(d) if str(d).isdigit() else None for d in ann.description]
     if len(mne_idx) != ev["n"]:
@@ -572,6 +592,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
                    "min_distinct_values": SIGNAL_MIN_DISTINCT},
         "markers": marker_info,
         "reader_alignment": align_info,                 # None: no event table, MNE cannot read
+        "events_ignored": raw["events_ignored"],        # parser bound: key release past the end
         "header_report_only": {"version": raw["version"],
                                "physical_min": raw["physical_min"], "physical_max": raw["physical_max"],
                                "digital_bytes_as_float64": raw["digital_bytes_as_float64"],
@@ -588,7 +609,10 @@ def load_recording(path, subject, phase=None, ratings_path=None):
     for (a, b, f), (_, _, r) in zip(segments, rail_segs):
         print(f"    {a:6.0f}-{b:6.0f} s  held {f:6.1%}  rail {r:6.2%}")
     print(f"    signal: std {sig['std_counts']:.1f} counts, {sig['distinct_values']} distinct; "
-          f"markers: {marker_info['n_events']} events, missing "
+          f"markers: {marker_info['n_events']} events"
+          + (f" (+{len(raw['events_ignored'])} key release past the last sample, ignored: "
+             f"{raw['events_ignored']})" if raw["events_ignored"] else "")
+          + ", missing "
           f"{marker_info['required_missing'] or 'none'}")
     if not held_ok:
         reasons.append(f"held-sample fraction {overall:.1%} ({overall:.4f}) exceeds the "
@@ -609,6 +633,12 @@ def load_recording(path, subject, phase=None, ratings_path=None):
     n = len(W)
     w, _ = win_samples(fs)                      # native-rate window, as grid_windows
     phases = phase_table(path, subject)
+    if phases is not None and phases.attrs.get("marker_resolutions"):
+        report["marker_resolutions"] = phases.attrs["marker_resolutions"]
+        for r in report["marker_resolutions"]:
+            print(f"  marker resolution ({r['decided']}): {r['key']} {r['code']} press "
+                  f"{r['kept_press']} of {r['presses']} kept at {r['kept_onset_s']:.3f} s; "
+                  f"dropped {r['dropped_onsets_s']} - {r['source']}")
     W, starts = list(W), list(starts)
     rest_start = rest_end = -1                  # sample indices; -1 = no rest phase
     if phases is not None:

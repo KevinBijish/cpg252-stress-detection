@@ -486,7 +486,9 @@ commands for every dataset, including the Nirabi subject list, are in the README
     2 task, 0 otherwise; straddling windows are unscored.
   - **Integer samples throughout (2026-10-26).** Marker positions come from our own
     parse of the GDF event table (`load_gdf.read_gdf_raw`, 0-based index = POS − 1,
-    POS must lie in [1, n]), **never from MNE's annotation onsets**, which are rounded to
+    POS must lie in [1, n]; the one parser-bound exception, 2026-10-28, is a key release
+    0x8100 at most one 32-sample acquisition block past the last sample, ignored and
+    reported), **never from MNE's annotation onsets**, which are rounded to
     6 decimals. Phase boundaries, window starts and the calibration cut are integer
     sample indices, and every comparison between them is in samples
     (`start_sample`, `native_fs`, `rest_start_sample`, `rest_end_sample` in the npz);
@@ -495,7 +497,10 @@ commands for every dataset, including the Nirabi subject list, are in the README
     event's code and index. Never compare a marker time in seconds against a window
     boundary.
   - **A repeated phase marker or session anchor** (same code again ≥ 250 ms later) is
-    refused, naming the code and every onset; neither press is taken.
+    refused, naming the code and every onset; neither press is taken. It can only be
+    resolved by a dated, sourced row in `bp/marker_resolutions.csv` (press count must
+    match). Never judge repeats by event count: OpenViBE does not always write a press
+    twice; only the gap distinguishes them (README, 2026-10-28).
   - **No seconds fallback:** `calibration_split` refuses a marker session without the
     sample columns unless `allow_seconds=True` (synthetic code-path checks only).
   - **Provenance in the npz:** every session npz carries a per-window `provenance`

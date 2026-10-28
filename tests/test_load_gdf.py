@@ -183,6 +183,58 @@ def test_readers_agree_on_every_own_recording_with_an_event_table():
           "POS 16495 -> sample 16494 -> 32.21484375 s")
 
 
+def test_parser_bound_key_release_after_the_last_block(tmp_path):
+    """S02.gdf: the key release after the second p is stamped one sample past the last
+    sample (POS n + 1). A key release within one acquisition block (32 samples) of the
+    end is set aside and reported; any other out-of-range event is refused. A parser
+    bound, not a quality threshold."""
+    import struct, shutil
+    p = os.path.join(OWN, "S02.gdf")
+    raw = L.read_gdf_raw(p)
+    n = len(raw["samples"])
+    assert raw["events_ignored"] == [{"code": "0x8100", "pos": n + 1, "sample": n,
+                                      "samples_past_last": 1}]
+    assert raw["events"]["n"] == 47 and raw["events_all"]["n"] == 48
+    assert L.reader_alignment(raw, L._read_mne(p))[0] == []        # MNE reads all 48
+    b = bytearray(open(p, "rb").read())
+    end = len(b) - raw["event_table_bytes"]
+    k = 47                                                          # the last event
+    code_at, pos_at = end + 8 + 4 * 48 + 2 * k, end + 8 + 4 * k
+    for change, label in (((code_at, struct.pack("<H", 0x8002)), "a scheme code"),
+                          ((pos_at, struct.pack("<I", n + 40)), "40 samples past the end")):
+        bb = bytearray(b)
+        bb[change[0]:change[0] + len(change[1])] = change[1]
+        q = os.path.join(str(tmp_path), "bound.gdf")
+        open(q, "wb").write(bytes(bb))
+        try:
+            L.read_gdf_raw(q)
+        except L.GDFQualityError as e:
+            assert "event POS outside" in str(e), e
+        else:
+            raise AssertionError(f"out-of-range {label} accepted")
+    print("PASS parser bound: key release one sample past the end ignored and reported; "
+          "a scheme code or a release beyond one block refused")
+
+
+def test_s02_repeated_g_and_p_need_their_resolution():
+    sys.path.insert(0, ROOT)
+    from bp import covariates as cv, markers as mk
+    m, fs = mk._gdf_events(os.path.join(OWN, "S02.gdf"))
+    try:
+        mk.phases_from_markers(m, 2, 1, cv.SYNTHETIC, fs=fs)
+    except mk.MarkerError as e:
+        assert "repeated marker 0x8002" in str(e), e          # reported in code order
+    else:
+        raise AssertionError("S02's repeated g accepted without a resolution")
+    r, applied = mk.apply_resolutions(m, 2, fs)
+    ph = mk.phases_from_markers(r, 2, 1, cv.SYNTHETIC, fs=fs).set_index("phase")
+    dur = ((ph["end_sample"] - ph["start_sample"]) / fs).round(1).to_dict()
+    assert dur == {"rest": 172.2, "task_A": 183.8, "recovery_A": 122.6, "task_B": 175.2,
+                   "recovery_B": 118.5}, dur
+    assert [a["key"] for a in applied] == ["g", "p"]
+    print("PASS S02: repeated g and p refused without a resolution; first press of each kept with it")
+
+
 def test_reader_disagreement_refuses():
     import mne
     p = os.path.join(OWN, "throw4.gdf")
@@ -447,6 +499,10 @@ if __name__ == "__main__":
     test_phase_table_is_read_from_the_markers()
     test_readers_agree_on_every_own_recording_with_an_event_table()
     test_reader_disagreement_refuses()
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        test_parser_bound_key_release_after_the_last_block(d)
+    test_s02_repeated_g_and_p_need_their_resolution()
     test_throw4_pass_path_in_samples()
     test_cli_on_markertest05_with_fixture_ratings_is_blocked_from_reporting()
     test_seconds_fallback_is_refused_unless_opted_in()

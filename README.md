@@ -1968,6 +1968,46 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Marker parsing lessons from S02 (2026-10-28).**
+- **OpenViBE does not always write a key press twice.**
+  - In S02, ten keys were double-written 0–35 ms apart: one press, held slightly long.
+  - g and p were single-written, and each was genuinely pressed twice: 3.0 s and 3.7 s
+    apart.
+  - So an event **count** cannot tell one double-written press from two single-written
+    presses; only the **gap** can.
+  - The 250 ms gap rule (fixed 2026-10-16) is therefore correct, and a count-based check
+    would be wrong. The rule is unchanged.
+- **Repeated presses are resolved only by a dated, sourced row** in
+  `bp/marker_resolutions.csv` (`markers.apply_resolutions`).
+  - Each row names the subject, the key, how many presses the file holds, which press
+    counts, the date and the source.
+  - A row whose press count does not match the file is refused. Without a row, a repeat
+    is still refused.
+  - **S02, g and p: the first press of each counts** (decided 2026-10-28). The source is
+    an **inference from the marker times, not operator recollection**:
+    - the operator pressed markers early all session (a −3.5, w −5.6, e −7.7, d −5.0,
+      f −2.8, t −2.9 s against the sheet);
+    - the first g (−4.4 s) and first p (−3.0 s) fit that pattern; the second presses
+      (−1.4 s and +0.8 s) do not;
+    - s (−1.8 s) and r (+2.0 s) also lie outside the 2–8 s range, so the inference rests
+      on the overall early pattern.
+  - g ends recovery B and p ends the session, so neither choice affects a scored window.
+- **Parser bound: a key release just past the end of the data is ignored.**
+  - **What S02 showed:** the release after the second p is stamped at POS n + 1, one
+    sample past the last sample. Until now the parser refused any event outside [1, n].
+  - **Why it is allowed:** OpenViBE sends samples in blocks of **32** (Acquisition Server
+    `SampleCountPerBuffer = 32`). An event stamped after the final block is the expected
+    signature of Stop pressed immediately after a key release, and a release (0x8100)
+    carries no information the analysis uses.
+  - **The rule:** an out-of-range event is ignored only when it is a key release
+    **and** lies within one block (32 samples, 62.5 ms) of the last sample. Any other
+    out-of-range event is still refused. Either way it is reported (`events_ignored` in
+    the quality report), and it stays in the reader-alignment check, since MNE reads it
+    too.
+  - **This is a parser bound, not a quality threshold.** The held-sample, signal and
+    marker gates are scientific decisions and do not move. An array-index bounds check
+    written before anyone had seen a real end-of-session is maintenance.
+
 **S01, the first participant (recorded 2026-10-26, real data).** This is a quality and
 pipeline record only; no model has been fitted on it.
 - **EEG.** Every gate passed:

@@ -736,6 +736,57 @@ def test_repeated_session_anchor_is_refused_naming_both_onsets(code, name):
     assert len(mk.phases_from_markers(_mk(ok), "P", 1, cv.SYNTHETIC)) == 1
 
 
+def _repeat_session():
+    """Synthetic, in samples at 512 Hz: every key double-written within ms except g and p,
+    which are single-written and pressed twice, 3 s and 3.7 s apart (S02's pattern)."""
+    rows = []
+    for code, s in [(0x8001, 1000), (0x8007, 2000), (0x8008, 90000), (0x8101, 97000),
+                    (0x8102, 190000), (0x8103, 197000), (0x8104, 260000), (0x8105, 267000),
+                    (0x8106, 360000), (0x8107, 367000)]:
+        rows += [(s, code), (s + 6, code), (s + 80, 0x8100)]
+    rows += [(430000, 0x8108), (430030, 0x8100), (431536, 0x8108), (431600, 0x8100),
+             (433000, 0x8002), (433010, 0x8100), (434900, 0x8002), (434990, 0x8100)]
+    return pd.DataFrame({"sample": [r[0] for r in rows], "onset_s": [r[0] / 512 for r in rows],
+                         "code": [r[1] for r in rows]})
+
+
+def _res(g_keep=1, p_keep=1, g_presses=2):
+    return pd.DataFrame({"subject": [2, 2], "key": ["g", "p"], "code": [0x8108, 0x8002],
+                         "presses": [g_presses, 2], "keep": [g_keep, p_keep],
+                         "decided": ["2026-10-28"] * 2, "source": ["test"] * 2})
+
+
+def test_repeated_presses_are_refused_until_resolved():
+    m = _repeat_session()
+    with pytest.raises(mk.MarkerError, match=r"repeated marker 0x8002 \(session end\)"):
+        mk.phases_from_markers(m, 2, 1, cv.SYNTHETIC, fs=512)
+    # the event count alone would call g a double-written press: only the gap tells
+    assert (m["code"] == 0x8108).sum() == 2 and (m["code"] == 0x8101).sum() == 2
+    r, applied = mk.apply_resolutions(m, 2, 512, _res())
+    ph = mk.phases_from_markers(r, 2, 1, cv.SYNTHETIC, fs=512)
+    assert ph.set_index("phase").loc["recovery_B", "end_sample"] == 430000      # first g
+    assert [a["kept_press"] for a in applied] == [1, 1]
+    assert applied[0]["dropped_onsets_s"] == [431536 / 512]
+    r2, _ = mk.apply_resolutions(m, 2, 512, _res(g_keep=2))
+    assert mk.phases_from_markers(r2, 2, 1, cv.SYNTHETIC, fs=512).set_index(
+        "phase").loc["recovery_B", "end_sample"] == 431536                      # second g
+    assert len(mk.apply_resolutions(m, 7, 512, _res())[1]) == 0                 # other subject
+
+
+def test_a_stale_resolution_is_refused():
+    with pytest.raises(mk.MarkerError, match="expects 3 presses, the file has 2"):
+        mk.apply_resolutions(_repeat_session(), 2, 512, _res(g_presses=3))
+
+
+def test_resolution_file_is_read():
+    r = mk.read_resolutions()
+    assert set(r.columns) >= {"subject", "key", "code", "presses", "keep", "decided", "source"}
+    s2 = r[r["subject"] == 2].set_index("key")
+    assert s2.loc["g", "code"] == 0x8108 and s2.loc["p", "code"] == 0x8002
+    assert (s2["keep"] == 1).all() and (s2["presses"] == 2).all()
+    assert s2["source"].str.contains("Inference from the marker times").all()
+
+
 def test_duplicate_window_is_fixed_at_250_ms():
     assert mk.DUPLICATE_WINDOW_S == 0.250
 

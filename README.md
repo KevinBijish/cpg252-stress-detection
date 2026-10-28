@@ -1968,6 +1968,68 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S03, the third participant (real data, ingested 2026-10-28).** This is a quality and
+pipeline record only; no model result is reported.
+- **EEG.** Every gate passed:
+  - 442,464 samples at 512 Hz (864.2 s);
+  - held 2.31%, with the worst 10 s at 3.4%;
+  - rail 0.00%, no holds and no non-finite samples;
+  - 48 events, all 12 codes, each key pressed once, no drift codes and none out of
+    range;
+  - the readers agree.
+- **Windows.** 69 windows, none dropped for holds:
+
+  | Phase | Duration | Grid slots | Kept |
+  |---|---:|---:|---:|
+  | rest | 176.0 s | 12 | 12 |
+  | task A | 182.9 s | 13 | 13 |
+  | recovery A | 115.2 s | 7 | 7 |
+  | task B | 183.2 s | 13 | 13 |
+  | recovery B | 123.6 s | 8 | 8 |
+
+  - 39 windows are scored (y_binary 13 rest, 26 task).
+  - 26 task windows carry three-class labels, all low: task A rated 3, task B rated 2.
+- **Vitals provenance.** The paper sheet was filled in one row low throughout. The
+  entered values are the corrected assignments, confirmed by the cuff start times.
+- **SpO₂ screen (rule above).**
+  - B1 read SpO₂ 85 with pulse 46, while B2 and B3 read 96 with pulse 61 one and two
+    minutes later. Low pulse and low saturation together are the signature of an
+    oximeter that has not locked on.
+  - B1's pulse is excluded; its cuff values (128/63) are kept.
+  - S03 is the only subject affected so far, and lost 1 reading.
+  - **The `d_hr` baseline therefore rests on a single reading (B2, 61 bpm) and is
+    noisier.** Including B1 would have given 53.5 bpm and inflated every delta by
+    7.5 bpm, rest included.
+- **Heart rate (`d_hr`).** Primary 39 of 39 scored windows; sensitivity 38 of 39.
+  - The first task B window carries BP4, the recovery reading, under the primary. P5 came
+    28.6 s after r, after that window ended.
+  - No reading is older than 180 s.
+- **Cuffs.** BP4 took 40 s and BP5 33 s; the cuff probably re-inflated. Both exclusion
+  zones come from the recorded start and shown times, not a nominal duration.
+  - BP4's zone starts 31.8 s after the s marker (37.5 s after the last scored task A
+    window) and ends 52.5 s before task B.
+  - BP5's zone starts 40.3 s after the f marker (47.5 s after the last scored task B
+    window).
+  - No scored window overlaps either zone.
+- **Blood-pressure reactivity** (mmHg, against the B1–B2 cuff mean; B1's cuff values are
+  kept):
+
+  | Reading | SBP | DBP | MAP | PP | Δ MAP | Δ PP |
+  |---|---:|---:|---:|---:|---:|---:|
+  | B1 | 128 | 63 | 84.7 | 65 | +1.8 | −0.5 |
+  | B2 | 125 | 59 | 81.0 | 66 | −1.8 | +0.5 |
+  | B3 | 117 | 65 | 82.3 | 52 | −0.5 | −13.5 |
+  | BP4 | 127 | 67 | 87.0 | 60 | +4.2 | −5.5 |
+  | BP5 | 130 | 72 | 91.3 | 58 | +8.5 | −7.5 |
+
+- **Task A** (`task_a.csv`): 31 subtractions; 3 restarts at steps 18, 5 and 1; final
+  run to step 7. Screening was not collected and is recorded as `missing`.
+- **LOSO with S01–S03** (calibration mode, band power): binary (103 rows) and
+  three-class (73 rows) both complete. No metric is looked at with three subjects.
+  - Each subject's task windows fall in one or two classes (S01 moderate/high, S02
+    moderate, S03 low).
+  - So the fold holding out S03 trains on no "low" windows.
+
 **Oximeter quality screen: SpO₂ below 90 % (rule fixed 2026-10-28, before S03's
 vitals were entered).**
 - **The rule.** Any oximeter reading with SpO₂ below 90 % is excluded, pulse and SpO₂

@@ -65,10 +65,11 @@ def fit_predict_factory(n_classes):
     return fit_predict
 
 
-def load_scored(dataset):
+def load_scored(dataset, run="primary"):
     """Calibration-normalised scored windows; subjects without a calibration window are
-    excluded (all subjects have one in EEGMAT and SAM 40)."""
-    d = load_dataset(dataset)
+    excluded (all subjects have one in EEGMAT and SAM 40). `run` selects the subject rule
+    (evaluation.apply_subject_rule), applied before any fold."""
+    d = load_dataset(dataset, run=run)
     calib, scored, calibrated = scored_split(d)
     d = {k: (v[calibrated] if np.ndim(v) and len(v) == len(calibrated) else v)
          for k, v in d.items()}

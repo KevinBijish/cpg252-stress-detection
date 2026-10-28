@@ -1971,6 +1971,19 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Task A record provenance, S01–S03 (`data/raw/own/task_a.csv`, 2026-10-28).**
+- **S01's Task A counts** come from its answer key photo (`S01 Answer list.jpeg`): 43
+  subtractions, 4 restarts at steps 1, 1, 1, 1, final run to step 39. The vitals sheet
+  holds no Task A fields.
+- **`caffeine_2h` and `exercise_2h`** are N for S01, S02 and S03, from the experimenter's
+  recall on 2026-10-28. The session sheets' screening blocks were empty.
+- **Sleep:** all three were reported as having slept well, but no hours were recorded,
+  so `sleep_hours` is `missing`.
+- **Still missing for all three:** smoker, colour difficulty, caffeine time and last
+  smoked.
+  - So every colour flag is `missing` and no Task B window is dropped.
+  - No subject has `exercise_2h` = Y, so the exercise rule removes no one.
+
 **Exercise exclusion rule (fixed 2026-10-28, before any metric was viewed).**
 - **The rule.** A subject with `exercise_2h` = Y (heavy exercise in the 2 hours before
   the session, `task_a.csv`) is **excluded from the primary LOSO runs** and included in a

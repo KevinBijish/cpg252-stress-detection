@@ -137,6 +137,27 @@ writes to the repo.
   - Treat this as a **limitation on cross-dataset comparisons**, alongside the
     pre-filtering difference noted in the EEGMAT Method section.
 
+- **REVE pretraining overlap with our datasets** (checked 2026-10-28 against El Ouahidi
+  et al., NeurIPS 2025, arXiv 2510.21585 v1: Appendix B pretraining sources and Table 7).
+  - **EEGMAT: excluded.** The authors "only removed recordings shorter than 10 seconds,
+    and those used in downstream tasks", and Mental Arithmetic (MAT, Zyma et al., 2019)
+    is one of their downstream datasets.
+  - **SAM 40: not included.**
+    - It is not named anywhere in the paper; there is no "SAM40" and no Ghosh et al.
+      dataset.
+    - The pretraining sources are MOABB, PhysioNet, OpenNeuro, NMT, HMS, SparrKULee,
+      Inria Large, THINGS2, TDBRAIN and TUH. SAM 40 is hosted on Figshare, and none of
+      these is Figshare.
+    - The paper's one Figshare citation is Mumtaz's depression dataset.
+  - **Nirabi 2025: not included.** It is not named or cited in the paper, and none of the
+    sources above hosts it.
+  - Both judgements rest on the published source list. A re-upload under another name on
+    a listed platform cannot be ruled out from the paper alone.
+- **Fusion log floor.** `fusion.log_pool` adds `eps = 1e-9` to both branches' posteriors
+  before the logarithm. So a class column zero-filled by `_expand` (absent from a fold's
+  training rows) stays finite: the fused scores are finite and row-normalised at every
+  alpha in the grid, endpoints included (checked 2026-10-28).
+
 ## Results: EEGMAT, Fp1-only band-power baseline
 
 > **Window length changed from 30 s to 25 s (2026-10-02).** Every dataset now uses

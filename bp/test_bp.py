@@ -199,6 +199,22 @@ def test_alpha_selection_prefers_the_informative_branch():
     assert fu.select_alpha(flat, sharp, y, groups) < 1.0
 
 
+def test_alpha_selection_when_a_training_fold_lacks_a_class():
+    """Posteriors span the full class set {0, 1, 2}; the training rows hold only {0, 2}.
+    Labels must come from the posterior columns, not np.unique(y_tr) (2026-10-28 fix)."""
+    y = np.array([0, 0, 2, 2] * 10)
+    groups = np.repeat(np.arange(4), 10)
+    sharp = np.full((40, 3), 0.05)
+    sharp[np.arange(40), y] = 0.9                      # EEG right, in full-set columns
+    to_one = np.full((40, 3), 0.05); to_one[:, 1] = 0.9   # BP always says class 1
+    full = np.array([0, 1, 2])
+    assert fu.select_alpha(sharp, to_one, y, groups, classes=full) == 1.0
+    with pytest.raises((IndexError, ValueError)):      # the old default cannot map column 2
+        fu.select_alpha(sharp, to_one, y, groups)
+    with pytest.raises(ValueError, match="posterior columns"):
+        fu.select_alpha(sharp, to_one, y, groups, classes=np.array([0, 2]))
+
+
 # --- baselines and deltas ---------------------------------------------------
 
 def test_baseline_is_mean_of_usable_bl_checkpoints(session):

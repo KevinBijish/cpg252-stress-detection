@@ -103,15 +103,23 @@ def log_pool(p_eeg: np.ndarray, p_bp: np.ndarray, alpha: float,
 
 def select_alpha(p_eeg_tr: np.ndarray, p_bp_tr: np.ndarray, y_tr: np.ndarray,
                  groups_tr: np.ndarray, grid: tuple = ALPHA_GRID,
-                 hr_missing: np.ndarray | None = None) -> float:
+                 hr_missing: np.ndarray | None = None,
+                 classes: np.ndarray | None = None) -> float:
     """Pick the EEG weight using TRAINING subjects' inner out-of-fold posteriors only.
 
     Scored as the mean of per-subject balanced accuracies so that subjects with
     more windows do not dominate the choice. Ties go to the larger alpha, i.e.
     to the EEG-only end, so a weight is only moved off 1.0 by evidence. Rows in
     hr_missing are gated to EEG, exactly as at test time.
+
+    classes: the labels of the posterior columns (loso_compare passes the full class set
+    the posteriors were expanded onto). Defaulting to np.unique(y_tr) is correct only when
+    every class is present in y_tr; when a training fold lacks a class the columns and
+    np.unique(y_tr) disagree (fixed 2026-10-28: it raised, or mislabelled silently).
     """
-    classes = np.unique(y_tr)
+    classes = np.unique(y_tr) if classes is None else np.asarray(classes)
+    if p_eeg_tr.shape[1] != len(classes):
+        raise ValueError(f"{p_eeg_tr.shape[1]} posterior columns for {len(classes)} classes")
     best_a, best_s = 1.0, -np.inf
     for a in grid:
         pooled = log_pool(p_eeg_tr, p_bp_tr, float(a), hr_missing=hr_missing)
@@ -241,7 +249,8 @@ def loso_compare(
             sel = g_tr == h
             pb_inner[sel], gate_inner[sel], _ = _bp_branch(
                 X, y, observed, tr[~sel], tr[sel], classes, C)
-        alpha = select_alpha(pa_inner, pb_inner, y[tr], groups[tr], grid, hr_missing=gate_inner)
+        alpha = select_alpha(pa_inner, pb_inner, y[tr], groups[tr], grid, hr_missing=gate_inner,
+                             classes=classes)
         pc_te = log_pool(pa_te, pb_te, alpha, hr_missing=gate_te)
 
         pred = {"A": classes[pa_te.argmax(1)], "C": classes[pc_te.argmax(1)]}

@@ -115,7 +115,8 @@ writes to the repo.
 
 ## Known issues and limitations
 
-- **Resampling differs between loaders** (logged 2026-10-09; no loader changed). All
+- **Resampling differs between loaders** (logged 2026-10-09, own data added 2026-10-28;
+  no loader changed). All
   loaders high-pass at the native rate on continuous data only, and all resample with an
   anti-aliasing filter. Beyond that they differ:
 
@@ -124,6 +125,7 @@ writes to the repo.
   | EEGMAT | 500 Hz, whole recording | MNE `raw.resample` (FFT) on the whole recording, then windowed | **no** |
   | SAM 40 | 128 Hz, per trial (one window) | per window, `resample_poly(25, 16)`, default (constant) padding | yes |
   | Nirabi | 250 Hz, per gap-free run | per window, `resample_poly(4, 5, padtype="line")` | yes |
+  | own (`load_gdf.py`) | 512 Hz, per hold-free run | per window, `resample_poly(25, 64)`, default (constant) padding, the SAM 40 method | yes |
 
   - **Why no loader was changed:** the outputs are committed and reproducible, and
     changing a loader would alter published numbers.
@@ -1542,7 +1544,8 @@ below the mean:
 > **Current specification:** CLAUDE.md, "Blood pressure branch". The text below is kept
 > as the dated record; later amendments supersede parts of it. In particular, Model B is
 > no longer reported at all, at reading or window level. See the second 2026-10-09
-> amendment.
+> amendment. **Under the current session, model B is pulse only (`d_hr`), not BP, and C is
+> EEG + `d_hr`** (2026-10-17); the table below describes the 31-minute protocol.
 
 This specification was fixed before any blood pressure data was collected. It
 supersedes all earlier versions, including the six-covariate design in earlier commits
@@ -1967,6 +1970,33 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
 
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
+
+**Own data registered and every model run blind on S01–S03 (2026-10-28).** No metric was
+computed, printed or opened.
+- **Registration.** `own_windows.npz` is in `evaluation.DATASET_NPZ`, as built (25 s
+  windows, 12.5 s step, own resampling path: see Known issues).
+  - The conditions are `own_binary` (the npz's scored windows) and `own_three` (scored
+    task windows with a rating).
+  - REVE extraction also lists own data. Its encoder took the 5000-sample windows
+    unchanged (27 patches), as for the public datasets. EEGNet takes the window length
+    from the data.
+- **No cross-dataset training.** Every model is fitted inside a `LeaveOneGroupOut`
+  split of one dataset's condition rows. The only outside training is REVE's own
+  pretraining: a frozen encoder whose corpus is the authors', not checked here.
+- **Runs:** A (band power), B and C (fusion: B is `d_hr` only, fitted inside C), REVE
+  (pooled, calibration) and EEGNet (calibration), each on both conditions.
+  - Every run had 103 binary / 73 three-class rows and held out subjects 1, 2 and 3, as
+    in `fold_coverage.csv`.
+  - B and C's feature list is `['d_hr']`, and B was identified in every fold.
+  - All predictions files were deleted.
+- **Bug fixed in `fusion.select_alpha`** (frozen BP-spec code; no rule changed).
+  - It took class labels from the classes present in the inner training rows, while the
+    posteriors span the full class set. When an inner fold lacked a class, it raised;
+    with equal-sized but different sets, it would have mislabelled silently.
+  - Own three-class data, where each subject covers one or two classes, raised it on the
+    first run. It now uses the full class set (`classes=`).
+  - Fusion had never run on real data, and synthetic folds always hold every class, so
+    no earlier result changes. A regression test covers both failure modes.
 
 **Colour-vision screen and Task B tallies (rules fixed 2026-10-28).**
 - **Colour-difficulty flag** (`task_a.csv`, column `colour_difficulty`; `load_gdf.colour_flag`):

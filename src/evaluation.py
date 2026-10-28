@@ -71,9 +71,14 @@ CONDITIONS = {
     "sam40_tertiles_task": ("sam40", "y_three", "task_only", ["low", "moderate", "high"]),
     "nirabi_binary":       ("nirabi", "y_binary", None, ["baseline", "task"]),
     "nirabi_four":         ("nirabi", "level", None, ["baseline", "low", "mid", "high"]),
+    # own sessions (src/load_gdf.py): only windows wholly inside rest / task_A / task_B
+    # are scored (the npz `scored` array); three-class uses the rated task windows
+    "own_binary":          ("own", "y_binary", "session_scored", ["rest", "task"]),
+    "own_three":           ("own", "y_three", "session_task_rated", ["low", "moderate", "high"]),
 }
 DATASET_NPZ = {"eegmat": "eegmat_fp1_windows.npz", "sam40": "sam40_windows.npz",
-               "nirabi": "nirabi2025_windows.npz"}
+               "nirabi": "nirabi2025_windows.npz",
+               "own": "own_windows.npz"}
 # Declared subject restrictions (fixed before these analyses; CLAUDE.md, Datasets).
 DATASET_SUBJECTS = {"nirabi": (2, 5, 8, 9, 10, 11, 13, 15)}
 
@@ -139,6 +144,10 @@ def condition_rows(d, row_filter):
         return np.ones(len(d["subject"]), bool)
     if row_filter == "task_only":
         return d["phase"] == 2                      # SAM 40: Relax windows removed
+    if row_filter == "session_scored":               # own: rest, task_A, task_B windows
+        return d["scored"].astype(bool) & (d["y_binary"] >= 0)
+    if row_filter == "session_task_rated":           # own: scored task windows with a rating
+        return d["scored"].astype(bool) & (d["phase"] == 2) & (d["y_three"] >= 0)
     raise ValueError(row_filter)
 
 

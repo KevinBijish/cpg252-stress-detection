@@ -58,17 +58,20 @@ SOURCES = {
     "eegmat": ("eegmat_fp1_windows.npz", "load_eegmat.py"),
     "sam40":  ("sam40_windows.npz", "load_sam40.py"),
     "nirabi": ("nirabi2025_windows.npz", "load_nirabi.py"),
+    "own":    ("own_windows.npz", "load_gdf.py"),
 }
 RECORDING_UNIT = {
     "eegmat": "subject (rest + task EDF files together)",
     "sam40":  "subject (all 12 trials of the session)",
     "nirabi": "subject (baseline + all task recordings)",
+    "own":    "subject (one session file)",
 }
 CALIBRATION_UNIT = {
     "eegmat": "first 25 s of the rest EDF (window at t = 0)",
     "sam40":  "Relax trial 1 (one 25 s window)",
     "nirabi": "first 25 s of the baseline (natural) recording (window at t = 0, if it "
               "survived the gap rule)",
+    "own":    "first 25 s from the rest marker (one off-grid window, compared in samples)",
 }
 REPORTABLE = {
     "window": (True, "uses only the window being encoded"),
@@ -82,6 +85,9 @@ REPORTABLE = {
 def source_windows(name):
     fname, loader = SOURCES[name]
     path = os.path.join(ROOT, "data", "processed", fname)
+    if not os.path.exists(path) and name == "own":
+        raise SystemExit(f"{fname} missing: build it with python src/load_gdf.py "
+                         "data/raw/own/S01.gdf data/raw/own/S02.gdf ... (one call, all sessions)")
     if not os.path.exists(path):
         print(f"{fname} missing; running src/{loader}")
         runpy.run_path(os.path.join(ROOT, "src", loader), run_name="__main__")

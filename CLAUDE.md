@@ -312,12 +312,14 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
     subject).
 - **Models, under identical LOSO folds. Reported: A and C only.**
   - A = EEG only (band-power logistic regression, `evaluation.bandpower_fit_predict`)
-  - C = fused. **A and C are compared on the full scored window set**; C − A is the
+  - C = fused: **EEG + `d_hr` under the current session** (EEG + BP under the retained
+    31-minute protocol). **A and C are compared on the full scored window set**; C − A is the
     reported contribution: balanced accuracy and macro-F1 per subject, subject bootstrap
     with seed 13 and 2000 resamples, never a window-level confidence interval anywhere,
     always with `fusion.replication_note`.
-  - B = BP + cuff pulse (StandardScaler + L2 multinomial logistic regression, C = 1.0,
-    balanced class weights) is **a component of C, not a standalone reported model**. It
+  - B = **pulse only (`d_hr`) under the current session**; BP + cuff pulse under the
+    retained 31-minute protocol (StandardScaler + L2 multinomial logistic regression,
+    C = 1.0, balanced class weights). B is **a component of C, not a standalone reported model**. It
     is fitted only on observed windows of the training subjects, acts only on observed
     windows, and is never fitted on a single class: if the observed training windows
     hold fewer than two classes, B is unidentified in that fold and C == A there.

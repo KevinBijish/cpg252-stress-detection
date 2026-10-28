@@ -1968,6 +1968,24 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Oximeter quality screen: SpO₂ below 90 % (rule fixed 2026-10-28, before S03's
+vitals were entered).**
+- **The rule.** Any oximeter reading with SpO₂ below 90 % is excluded, pulse and SpO₂
+  together, because they come from one measurement (`bp.vitals.SPO2_MIN`). 90 % itself
+  is kept.
+- **Why.** Below 90 % is the standard clinical threshold for hypoxemia, and it is not
+  attainable by a healthy seated participant. Such a reading means the sensor had not
+  settled or had lost contact.
+- **The threshold is clinical,** not chosen from our data, and it does not move.
+- **Cuff values on the same row are kept,** because they come from a different device.
+  SpO₂ remains a quality screen only, never a model feature.
+- **Baseline.** Where a baseline oximeter reading is excluded, the `d_hr` baseline is the
+  mean of the remaining baseline readings (B1/B2). `hr_base_n` records how many there
+  were. If none remain, the subject has no `d_hr` baseline, and deltas are never
+  zero-filled.
+- **Effect on data so far.** S01 and S02 are unaffected: their lowest SpO₂ readings are
+  99 and 97. Each new subject's effect is reported by `python -m bp.vitals`.
+
 **S02, the second participant (real data, ingested 2026-10-28).** This is a quality and
 pipeline record only; no model result is reported.
 - **File.** `S02.gdf` was copied from the recording and hashed into the manifest; the

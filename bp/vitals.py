@@ -28,7 +28,14 @@ File: data/raw/own/vitals.csv, one row per reading, copied from the session shee
   systolic, diastolic mmHg, cuff rows only (required)
   hr          bpm from the oximeter (every row; the sheet's "Pulse" column)
   spo2        %, recorded and NEVER a model feature (mental arithmetic does not cause
-              desaturation; a correlation with condition would be movement artifact)
+              desaturation; a correlation with condition would be movement artifact).
+              It IS a quality screen (2026-10-28): an oximeter reading with SpO2 below
+              SPO2_MIN (90 %, the clinical hypoxemia threshold, not attainable by a
+              healthy seated participant) means the sensor had not settled or lost
+              contact, so that row's pulse is excluded with it (one measurement). The
+              cuff values on the same row are kept (a different device). The d_hr
+              baseline is the mean of the remaining B1/B2 pulses (hr_base_n says how
+              many).
   status      OK / LATE usable; ERR / MOVE / MISSING not usable (MISSING: not taken);
               any other word is refused. A blank hr is never usable.
 
@@ -72,6 +79,7 @@ CLOCK = re.compile(r"^\s*([-−])?\s*(\d{1,3}):([0-5]\d)\s*$")
 SHEET_CLOCK_ORIGIN_S = 180.0
 STATUS_USABLE = ("OK", "LATE", "NAN", "")
 STATUS_UNUSABLE = ("ERR", "MOVE", "MISSING")
+SPO2_MIN = 90.0        # clinical hypoxemia threshold (2026-10-28); fixed, not from our data
 TIME_RECORDED = "recorded"                       # cuff row: the time the number was shown
 TIME_ACTUAL = "recorded (actual)"                # the optional `actual` column was filled
 TIME_ON_SCHEDULE = "clock (on schedule)"         # P row, `actual` empty: taken at `clock`
@@ -157,7 +165,10 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
     if bad:
         raise ValueError(f"vitals: unknown status {bad}; expected one of "
                          f"{[s for s in STATUS_USABLE + STATUS_UNUSABLE if s]} or blank")
-    out["usable"] = status.isin(STATUS_USABLE) & out["hr"].notna()
+    # a reading below the hypoxemia threshold is an unsettled or detached oximeter: its
+    # pulse goes with its SpO2 (one measurement); the row's cuff values are unaffected
+    out["spo2_excluded"] = pd.to_numeric(out["spo2"], errors="coerce") < SPO2_MIN
+    out["usable"] = status.isin(STATUS_USABLE) & out["hr"].notna() & ~out["spo2_excluded"]
     return out
 
 
@@ -194,9 +205,10 @@ def heart_rate_readings(v: pd.DataFrame, session_start_s: float) -> pd.DataFrame
         "checkpoint": v["reading"].to_numpy(), "hr": v["hr"].astype(float).to_numpy(),
         "cuff_start_s": t, "display_s": t, "reading_time_s": t, "usable": True,
         "time_source": v["time_source"].to_numpy() if "time_source" in v else TIME_RECORDED})
-    base = (out[out["checkpoint"].isin(BASELINE_READINGS)].groupby("subject")["hr"].mean()
-            .rename("hr_base"))
+    bl = out[out["checkpoint"].isin(BASELINE_READINGS)].groupby("subject")["hr"]
+    base = pd.concat([bl.mean().rename("hr_base"), bl.size().rename("hr_base_n")], axis=1)
     out = out.merge(base, on="subject", how="left")
+    out["hr_base_n"] = out["hr_base_n"].fillna(0).astype(int)   # 1: a single-reading baseline
     out["has_baseline"] = out["hr_base"].notna()
     out["d_hr"] = out["hr"] - out["hr_base"]
     out.attrs.update(v.attrs)
@@ -380,7 +392,7 @@ def main():
     bp_reactivity -> reactivity_report."""
     import argparse
     from . import markers as mk
-    from .covariates import _carry_forward, mark_cuff_overlap
+    from .covariates import mark_cuff_overlap
     from .windows import windows_from_npz
     ap = argparse.ArgumentParser()
     ap.add_argument("gdf")
@@ -396,6 +408,15 @@ def main():
     v.attrs.update(v_all.attrs)
     print(f"read_vitals: {len(v_all)} rows, provenance {get_provenance(v_all)}; subject {subj}: "
           f"{len(v)} rows, usable {int(v['usable'].sum())}")
+    lost = v_all[v_all["spo2_excluded"]].groupby("subject_id")["reading"].apply(list)
+    print(f"SpO2 < {SPO2_MIN:g} % screen (pulse excluded with it; cuff values kept): "
+          + (", ".join(f"{s} lost {len(r)} ({', '.join(r)})" for s, r in lost.items())
+             if len(lost) else "no reading excluded in any subject"))
+    hb = heart_rate_readings(v, 0.0)
+    if len(hb):
+        n = int(hb["hr_base_n"].iloc[0])
+        print(f"d_hr baseline: mean of {n} reading(s), {hb['hr_base'].iloc[0]:.1f} bpm"
+              + (" - a SINGLE-reading baseline, noisier" if n == 1 else ""))
 
     m, fs = mk._gdf_events(args.gdf)
     t0 = mk.session_start(m)
@@ -404,7 +425,6 @@ def main():
     mt = found["onset_s"].to_numpy()
     print(f"markers.session_start: o at GDF {t0:.3f} s = sheet {_mmss(SHEET_CLOCK_ORIGIN_S)}")
 
-    hr = heart_rate_readings(v, t0).set_index("checkpoint")
     print("\nreading  sheet   session  GDF s     time source                     usable  hr   "
           "nearest marker")
     for r in v.itertuples():

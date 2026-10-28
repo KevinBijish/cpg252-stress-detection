@@ -1179,6 +1179,27 @@ def test_vitals_refusals(change, msg):
                            clock_origin_s=vt.SHEET_CLOCK_ORIGIN_S, subjects={4})
 
 
+def test_spo2_below_90_excludes_the_pulse_and_keeps_the_cuff():
+    rows = _sheet_rows()
+    rows.loc[rows["reading"] == "B1", ["hr", "spo2"]] = [46, 85]       # unsettled oximeter
+    rows.loc[rows["reading"] == "P1", "spo2"] = 90                    # at the threshold: kept
+    v = vt.validate_vitals(cv.set_provenance(rows, cv.SYNTHETIC),
+                           clock_origin_s=vt.SHEET_CLOCK_ORIGIN_S, subjects={4}).set_index("reading")
+    assert vt.SPO2_MIN == 90.0
+    assert v.loc["B1", "spo2_excluded"] and not v.loc["B1", "usable"]
+    assert not v.loc["P1", "spo2_excluded"] and v.loc["P1", "usable"]
+    hr = vt.heart_rate_readings(v.reset_index(), 0.0)
+    assert "B1" not in set(hr["checkpoint"])
+    assert (hr["hr_base"] == 72).all() and (hr["hr_base_n"] == 1).all()  # B2 alone
+    t = vt.bp_reactivity(v.reset_index()).set_index("reading")
+    assert t.loc["B1", "systolic"] == 120                                # cuff value kept
+    rows.loc[rows["reading"] == "B2", "spo2"] = 80                     # both baselines lost
+    v2 = vt.validate_vitals(cv.set_provenance(rows, cv.SYNTHETIC),
+                            clock_origin_s=vt.SHEET_CLOCK_ORIGIN_S, subjects={4})
+    h2 = vt.heart_rate_readings(v2, 0.0)
+    assert not h2["has_baseline"].any() and h2["d_hr"].isna().all()    # never zero-filled
+
+
 def test_vitals_fixture_file_is_synthetic_and_on_the_sheet_clock(tmp_path):
     p = tmp_path / "FIXTURE_vitals.csv"
     _sheet_rows().to_csv(p, index=False)

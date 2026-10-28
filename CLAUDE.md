@@ -19,6 +19,10 @@ modalities: single-channel EEG and intermittent cuff blood pressure.
   - **SpO₂ is recorded and never used as a model feature.** Mental arithmetic does not
     cause oxygen desaturation, so any correlation with task condition would be movement
     artifact.
+  - **SpO₂ is a quality screen (2026-10-28).** A reading below 90 % (the clinical
+    hypoxemia threshold; fixed, not from our data) means an unsettled or detached
+    sensor. That row's pulse is excluded with it, its cuff values are kept, and the `d_hr`
+    baseline is the mean of the remaining B1/B2 pulses (`hr_base_n`).
 
 ## Project history that matters
 Mid-semester evaluation failed on three counts: too few references, no real
@@ -197,7 +201,7 @@ second format.
     need no exclusion:** nothing compresses the arm, and no muscle tension reaches the
     forehead sensor.
   - **Baseline rule:** baseline is the **mean of B1 and B2** for both blood pressure and
-    heart rate. **B3 is an independent rest observation and never enters the
+    heart rate (for heart rate, of those not excluded by the SpO₂ < 90 % screen). **B3 is an independent rest observation and never enters the
     baseline.** This is what makes rest-versus-task estimable for the heart-rate branch.
     The old seven-inflation schedule could not test it: its only rest readings were the
     two that defined the baseline, so their deltas were near zero by arithmetic.

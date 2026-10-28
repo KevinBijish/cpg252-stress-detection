@@ -349,5 +349,6 @@
       "windows_dropped_for_holds": 0,
       "windows_kept": 1
     }
-  }
+  },
+  "colour_flag": "missing"
 }

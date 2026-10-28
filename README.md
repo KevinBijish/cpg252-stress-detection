@@ -1968,6 +1968,28 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Colour-vision screen and Task B tallies (rules fixed 2026-10-28).**
+- **Colour-difficulty flag** (`task_a.csv`, column `colour_difficulty`; `load_gdf.colour_flag`):
+  - Each subject is **pass** (N), **fail** (Y) or **missing** (not collected, or no row).
+  - **fail** marks that subject's Task B windows unusable: they are unscored, for every
+    target and model.
+  - **missing** is recorded per subject (`colour_flag` in the npz and quality report) and
+    drops nothing.
+  - The flag is never inferred from performance.
+- **Current state:** S01, S02 and S03 are all **missing**. S01 has no `task_a.csv` row,
+  and S02 and S03 were not screened. Nothing is dropped.
+- **Stroop error tallies** go in `data/raw/own/task_b.csv` (subject, stroop_errors).
+  - They are for reporting only, never a model feature.
+  - A blank means no tally was recorded; no value is ever invented.
+  - S01, S02 and S03 are blank: no tally exists in the repo for any of them.
+- **Fold class coverage** (`reports/fold_coverage.csv`, `evaluation.fold_coverage`). For
+  each LOSO fold it lists the classes in train and in test, with `uncovered` = a test
+  class absent from train. Labels only; nothing is changed, dropped or reweighted.
+  - Own data, binary: every fold covered.
+  - Own data, three-class: two of three folds are uncovered.
+    - Held-out S01 has "high", which no other subject has.
+    - Held-out S03 has "low", which no other subject has.
+
 **S03, the third participant (real data, ingested 2026-10-28).** This is a quality and
 pipeline record only; no model result is reported.
 - **EEG.** Every gate passed:

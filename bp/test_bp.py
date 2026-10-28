@@ -1200,6 +1200,16 @@ def test_spo2_below_90_excludes_the_pulse_and_keeps_the_cuff():
     assert not h2["has_baseline"].any() and h2["d_hr"].isna().all()    # never zero-filled
 
 
+def test_spo2_screen_removes_a_non_baseline_reading():
+    rows = _sheet_rows()
+    rows.loc[rows["reading"] == "P1", "spo2"] = 82                     # an in-session reading
+    v = vt.validate_vitals(cv.set_provenance(rows, cv.SYNTHETIC),
+                           clock_origin_s=vt.SHEET_CLOCK_ORIGIN_S, subjects={4})
+    hr = vt.heart_rate_readings(v, 0.0)
+    assert "P1" not in set(hr["checkpoint"])
+    assert (hr["hr_base"] == 71).all() and (hr["hr_base_n"] == 2).all()   # baseline untouched
+
+
 def test_vitals_fixture_file_is_synthetic_and_on_the_sheet_clock(tmp_path):
     p = tmp_path / "FIXTURE_vitals.csv"
     _sheet_rows().to_csv(p, index=False)

@@ -255,6 +255,13 @@ second format.
     - Word ratings (low / moderate / high) are still read, but a file may not mix the
       two.
     - `time_asked` is provenance only, never used for alignment.
+  - **Task records:** `data/raw/own/task_a.csv` (`load_gdf.read_task_a`) and
+    `task_b.csv` (`read_task_b`, Stroop error tallies, reporting only).
+    - The colour flag is pass / fail / missing. **fail unscores that subject's Task B
+      windows; missing drops nothing.**
+    - Screening answers not collected are written `missing`, never blank.
+    - `reports/fold_coverage.csv` (`evaluation.fold_coverage`) records the classes in
+      train and test for every LOSO fold.
   - **y_binary comes from the PHASE** (rest 0, task A/B 1) and needs no ratings file.
   - **y_three comes from the RATING, on task windows only** (low 0, moderate 1,
     high 2). Rest and recovery ratings are stored but are not targets, as with SAM 40's

@@ -376,6 +376,86 @@ def session_labels(names, subject, ratings):
     return y_binary, y_three, labelled
 
 
+TASK_A_PATH = os.path.join(ROOT, "data", "raw", "own", "task_a.csv")
+TASK_B_PATH = os.path.join(ROOT, "data", "raw", "own", "task_b.csv")
+MISSING = "missing"
+TASK_A_COLUMNS = ["subject", "total_subtractions", "restarts", "restart_steps", "final_step",
+                  "caffeine_2h", "caffeine_when", "exercise_2h", "smoker", "last_smoked",
+                  "sleep_hours", "colour_difficulty"]
+YES_NO = ("caffeine_2h", "exercise_2h", "smoker", "colour_difficulty")
+COLOUR_FLAG = {"N": "pass", "Y": "fail", MISSING: "missing"}   # colour difficulty Y -> fail
+
+
+def read_task_a(path=TASK_A_PATH, subjects=None):
+    """The Task A record (one row per session), validated, or None if absent. subject is
+    S<nn> or an integer and must match a recording (as for ratings). Refuses: a blank
+    cell (a screening answer not collected is written `missing`, never blank, so it can
+    never read as "no"); a Y/N field holding anything else; restarts not equal to the
+    number of restart steps; a total not equal to their sum plus the final step."""
+    if not os.path.exists(path):
+        return None
+    t = pd.read_csv(path, dtype=str, keep_default_na=False)
+    missing = [c for c in TASK_A_COLUMNS if c not in t.columns]
+    if missing:
+        raise ValueError(f"{path}: missing columns {missing}")
+    t["subject_id"] = t["subject"]
+    t["subject"] = [subject_number(s, path) for s in t["subject"]]
+    if subjects is None and os.path.abspath(path) == os.path.abspath(TASK_A_PATH):
+        subjects = recorded_subjects()
+    if subjects is not None:
+        check_subjects(t["subject"], subjects, path)
+    if t.duplicated("subject").any():
+        raise ValueError(f"{path}: more than one row for a subject")
+    blank = [(r.subject_id, c) for r in t.itertuples() for c in TASK_A_COLUMNS
+             if c != "restart_steps" and str(getattr(r, c)).strip() == ""]
+    if blank:
+        raise ValueError(f"{path}: blank cells {blank}; write `missing` for an answer not collected")
+    for c in YES_NO:
+        bad = sorted(set(t[c].str.strip()) - {"Y", "N", MISSING})
+        if bad:
+            raise ValueError(f"{path}: {c} must be Y, N or missing, got {bad}")
+    for r in t.itertuples():
+        steps = [int(x) for x in r.restart_steps.split(";") if x.strip() != ""]
+        if len(steps) != int(r.restarts) or sum(steps) + int(r.final_step) != int(r.total_subtractions):
+            raise ValueError(f"{path}: {r.subject_id}: restarts / steps / total do not add up")
+    if os.path.abspath(path) == os.path.abspath(TASK_A_PATH):
+        manifest.update("own", [path])
+    return t
+
+
+def colour_flag(task_a, subject):
+    """pass / fail / missing for one subject. fail (colour difficulty Y) makes that
+    subject's Task B windows unusable; missing (not collected, or no row) is recorded and
+    drops nothing."""
+    if task_a is None:
+        return "missing"
+    row = task_a[task_a["subject"] == subject]
+    return COLOUR_FLAG[row["colour_difficulty"].iloc[0].strip()] if len(row) else "missing"
+
+
+def read_task_b(path=TASK_B_PATH, subjects=None):
+    """Task B record: subject, stroop_errors (the operator's tally of wrong answers). For
+    reporting only, never a model feature. A blank tally means none was recorded (NaN)."""
+    if not os.path.exists(path):
+        return None
+    t = pd.read_csv(path, dtype={"subject": str})
+    if list(t.columns[:2]) != ["subject", "stroop_errors"]:
+        raise ValueError(f"{path}: expected columns subject, stroop_errors")
+    t["subject_id"] = t["subject"]
+    t["subject"] = [subject_number(s, path) for s in t["subject"]]
+    if subjects is None and os.path.abspath(path) == os.path.abspath(TASK_B_PATH):
+        subjects = recorded_subjects()
+    if subjects is not None:
+        check_subjects(t["subject"], subjects, path)
+    e = pd.to_numeric(t["stroop_errors"], errors="coerce")
+    bad = t["stroop_errors"].notna() & (e.isna() | (e < 0) | (e != e.round()))
+    if bad.any():
+        raise ValueError(f"{path}: stroop_errors must be a whole number >= 0 or blank")
+    if os.path.abspath(path) == os.path.abspath(TASK_B_PATH):
+        manifest.update("own", [path])
+    return t
+
+
 def session_rating_raw(names, subject, ratings):
     """Per window, the raw 0-10 rating of its phase as written on the sheet (-1: none, or
     the file used words). Kept beside y_three in every output."""
@@ -686,6 +766,15 @@ def load_recording(path, subject, phase=None, ratings_path=None):
         ratings = read_ratings(ratings_path, subjects=known)
         y_binary, y_three, labelled = session_labels(names, subject, ratings)
         rating_raw = session_rating_raw(names, subject, ratings)
+        # colour-vision screen (task_a.csv): fail makes Task B unusable; missing drops nothing
+        flag = colour_flag(read_task_a(subjects=known) if provenance == "real" else None, subject)
+        report["colour_flag"] = flag
+        if flag == "fail":
+            scored = scored & (names != "task_B")
+            print(f"  colour flag FAIL: {int((names == 'task_B').sum())} task_B windows unscored")
+        else:
+            print(f"  colour flag: {flag}")
+        _report(path, report)
         source = "markers"
         print(f"  phases from markers: {', '.join(phases['phase'])}; windows tagged "
               + ", ".join(f"{p} {int((names == p).sum())}" for p in dict.fromkeys(names))
@@ -698,6 +787,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
         phase_int = np.full(n, phase)
         scored = np.zeros(n, dtype=bool)
         y_binary = y_three = rating_raw = np.full(n, -1)
+        flag = "missing"
         labelled = np.zeros(n, dtype=bool)
         source = "argument"
     n = len(W)
@@ -712,7 +802,8 @@ def load_recording(path, subject, phase=None, ratings_path=None):
             "rest_start_sample": np.full(n, rest_start, dtype=np.int64),
             "rest_end_sample": np.full(n, rest_end, dtype=np.int64),
             "rest_start_s": np.full(n, sec(rest_start)), "rest_end_s": np.full(n, sec(rest_end)),
-            "rating_raw": rating_raw, "provenance": np.full(n, provenance)}
+            "rating_raw": rating_raw, "colour_flag": np.full(n, flag),
+            "provenance": np.full(n, provenance)}
 
 
 def main():

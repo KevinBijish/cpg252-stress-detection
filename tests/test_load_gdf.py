@@ -352,6 +352,108 @@ def test_seconds_fallback_is_refused_unless_opted_in():
     print("PASS seconds fallback refused for marker sessions unless allow_seconds=True")
 
 
+def _signal_with_hold(seconds=120, hold=(40.0, 43.0), seed=5):
+    """Synthetic device counts at 512 Hz with one flat stretch (a hold). Code path only."""
+    rng = np.random.default_rng(seed)
+    x = np.round(rng.normal(0, 60, int(seconds * L.NATIVE_FS)))
+    a, b = (int(t * L.NATIVE_FS) for t in hold)
+    x[a:b] = 17.0
+    return x, a, b
+
+
+def test_hold_dropping_on_synthetic_signal():
+    x, a, b = _signal_with_hold()
+    W, starts, dropped, holds = L.grid_windows(x)
+    w = 25 * L.NATIVE_FS
+    assert len(holds) == 1 and dropped > 0
+    assert all(s + w <= a or s >= b for s in starts)                 # no kept window spans it
+    allg = list(range(0, len(x) - w + 1, w // 2))
+    assert len(starts) + dropped == len(allg)
+    print(f"PASS hold dropping (synthetic): {dropped} grid windows dropped around one 3 s hold")
+
+
+def test_calibration_window_touching_a_hold():
+    x, a, b = _signal_with_hold()
+    w = 25 * L.NATIVE_FS
+    assert L.window_at_sample(x, a - w // 2) is None                 # overlaps the hold
+    assert L.window_at_sample(x, b + 512) is not None                # clear of it
+    print("PASS calibration window touching a hold returns None (no calibration window)")
+
+
+def test_short_rest_refused_in_samples():
+    from baseline_bandpower import calibration_split
+    n = 3
+    kw = dict(phase_source=np.full(n, "markers"), start_sample=np.array([5000, 11400, 17800]),
+              rest_start_sample=np.full(n, 5000), rest_end_sample=np.full(n, 5000 + 12799),
+              native_fs=np.full(n, 512))
+    try:
+        calibration_split(np.ones(n, int), np.zeros(n), 25.0, np.full(n, 3), **kw)
+    except ValueError as e:
+        assert "shorter than the 25 s calibration stretch" in str(e), e
+    else:
+        raise AssertionError("rest one sample short of 25 s accepted")
+    kw["rest_end_sample"] = np.full(n, 5000 + 12800)
+    calib, _ = calibration_split(np.ones(n, int), np.zeros(n), 25.0, np.full(n, 3), **kw)
+    assert calib.tolist() == [True, False, False]
+    print("PASS short rest refused in samples (12799 refused, 12800 accepted)")
+
+
+def test_task_a_colour_flag_and_task_b(tmp_path):
+    import pandas as pd
+    p = os.path.join(str(tmp_path), "task_a.csv")
+    base = dict(total_subtractions="10", restarts="1", restart_steps="4", final_step="6",
+                caffeine_2h="N", caffeine_when="missing", exercise_2h="N", smoker="N",
+                last_smoked="missing", sleep_hours="7")
+    rows = [dict(subject="S04", colour_difficulty="Y", **base),
+            dict(subject="S05", colour_difficulty="N", **base),
+            dict(subject="S06", colour_difficulty="missing", **base)]
+    pd.DataFrame(rows, columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
+    t = L.read_task_a(p, subjects={4, 5, 6})
+    assert [L.colour_flag(t, s) for s in (4, 5, 6, 7)] == ["fail", "pass", "missing", "missing"]
+    assert L.colour_flag(None, 4) == "missing"
+    for change, msg in (({"colour_difficulty": ""}, "blank cells"),
+                        ({"smoker": "no"}, "must be Y, N or missing"),
+                        ({"total_subtractions": "11"}, "do not add up")):
+        bad = [dict(rows[0], **change)]
+        pd.DataFrame(bad, columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
+        try:
+            L.read_task_a(p, subjects={4})
+        except ValueError as e:
+            assert msg in str(e), e
+        else:
+            raise AssertionError(msg)
+    q = os.path.join(str(tmp_path), "task_b.csv")
+    open(q, "w").write("subject,stroop_errors\nS04,3\nS05,\n")
+    tb = L.read_task_b(q, subjects={4, 5})
+    assert tb["stroop_errors"].iloc[0] == 3 and np.isnan(tb["stroop_errors"].iloc[1])
+    open(q, "w").write("subject,stroop_errors\nS04,-1\n")
+    try:
+        L.read_task_b(q, subjects={4})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("negative tally accepted")
+    print("PASS task_a colour flag pass/fail/missing, blanks and bad arithmetic refused; task_b tallies")
+
+
+def test_colour_flag_fail_unscores_task_b():
+    """markertest05 (dry run, subject 99, one task_B window), with read_task_a replaced in
+    memory by a row flagging colour difficulty Y: its task_B window is unscored."""
+    import pandas as pd
+    orig = L.read_task_a
+    L.read_task_a = lambda path=None, subjects=None: pd.DataFrame(
+        {"subject": [99], "colour_difficulty": ["Y"]})
+    try:
+        d = L.load_recording(os.path.join(OWN, "markertest05.gdf"), 99)
+    finally:
+        L.read_task_a = orig
+        L.load_recording(os.path.join(OWN, "markertest05.gdf"), 99)   # rewrite its report unpatched
+    tb = d["phase_name"] == "task_B"
+    assert tb.sum() == 1 and not d["scored"][tb].any() and (d["colour_flag"] == "fail").all()
+    assert d["scored"][d["phase_name"] == "rest"].any()             # other phases untouched
+    print("PASS colour flag fail unscores Task B windows only")
+
+
 # --- a synthetic session (code-path check only; no number from it is reported) -------
 
 def _synthetic_session(tmp_dir, rows=None, rest=(5.0, 200.0)):
@@ -513,4 +615,9 @@ if __name__ == "__main__":
         test_short_rest_is_refused_by_calibration(d)
         test_ratings_file_is_validated(d)
         test_numeric_ratings_and_subject_ids(d)
+        test_task_a_colour_flag_and_task_b(d)
+    test_hold_dropping_on_synthetic_signal()
+    test_calibration_window_touching_a_hold()
+    test_short_rest_refused_in_samples()
+    test_colour_flag_fail_unscores_task_b()
     print("ALL PASS")

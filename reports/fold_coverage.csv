@@ -1,0 +1,7 @@
+dataset,target,held_out_subject,train_classes,test_classes,uncovered
+own,binary,1,rest;task,rest;task,False
+own,binary,2,rest;task,rest;task,False
+own,binary,3,rest;task,rest;task,False
+own,three,1,low;moderate,moderate;high,True
+own,three,2,low;moderate;high,moderate,False
+own,three,3,moderate;high,low,True

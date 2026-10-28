@@ -91,6 +91,36 @@ def load_dataset(dataset):
     return d
 
 
+FOLD_COVERAGE_CSV = os.path.join(ROOT, "reports", "fold_coverage.csv")
+
+
+def fold_coverage(y, groups, class_names, dataset, target):
+    """One row per LOSO fold (the same LeaveOneGroupOut split loso() uses): the classes
+    present in train and in test, and uncovered = a test class is absent from train.
+    Labels only: no model is fitted, nothing is changed, dropped or reweighted."""
+    rows = []
+    for tr, te in LeaveOneGroupOut().split(y, y, groups):
+        a, b = sorted(set(y[tr].tolist())), sorted(set(y[te].tolist()))
+        name = lambda cs: ";".join(class_names[c] for c in cs)
+        rows.append({"dataset": dataset, "target": target,
+                     "held_out_subject": int(groups[te][0]),
+                     "train_classes": name(a), "test_classes": name(b),
+                     "uncovered": bool(set(b) - set(a))})
+    return pd.DataFrame(rows)
+
+
+def write_fold_coverage(frames, path=FOLD_COVERAGE_CSV):
+    """Upsert fold-coverage rows by (dataset, target), keeping other datasets' rows."""
+    new = pd.concat(frames, ignore_index=True)
+    if os.path.exists(path):
+        old = pd.read_csv(path)
+        keep = ~old.set_index(["dataset", "target"]).index.isin(
+            new.set_index(["dataset", "target"]).index)
+        new = pd.concat([old[keep], new], ignore_index=True)
+    new.sort_values(["dataset", "target", "held_out_subject"]).to_csv(path, index=False)
+    return path
+
+
 def scored_split(d):
     """(calib, scored, calibrated) row masks over d: calibration windows, windows not
     overlapping the calibration stretch, and rows whose subject has a calibration window."""

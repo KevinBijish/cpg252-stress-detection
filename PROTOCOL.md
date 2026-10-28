@@ -421,7 +421,18 @@ Then two minutes of seated rest.
       never used for alignment.
     - Add rows; never edit another session's. If a rating wasn't asked, leave its row
       out: those windows are left unlabelled, which is not an error.
-24. **Run the same-day checks** (section 7).
+24. **Write the Task A record into `data/raw/own/task_a.csv`,** one row per session,
+    copied from the answer key:
+    ```
+    subject,total_subtractions,restarts,restart_steps,final_step,caffeine_2h,caffeine_when,exercise_2h,smoker,last_smoked,sleep_hours,colour_difficulty
+    S07,27,5,0;4;1;9;10,3,N,missing,N,N,missing,7,N
+    ```
+    - `restart_steps`: the restart boxes in order, separated by `;` (empty if none).
+    - `total_subtractions` = the sum of every restart box plus `final_step`.
+    - **A screening answer not collected is written `missing`, never left blank,** so it
+      cannot be read as "no". Colour difficulty `Y` flags Task B as unusable for that
+      participant; `missing` means it is unknown.
+25. **Run the same-day checks** (section 7).
 
 **Key rules**
 - **Each phase key is pressed once, in order.** A wrong or repeated phase key can't be

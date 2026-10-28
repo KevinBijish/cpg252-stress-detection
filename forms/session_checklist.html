@@ -99,6 +99,7 @@
     <li>Photos or scans saved as <code>S&lt;nn&gt; …</code> — no names in file names.</li>
     <li><code>data/raw/own/vitals.csv</code>: 11 rows, subject <code>S&lt;nn&gt;</code>, sheet-clock times, status ok / late / err / move / missing; <b><code>actual</code></b> only for a reading taken off schedule.</li>
     <li><code>data/raw/own/ratings.csv</code>: 5 rows, subject <code>S&lt;nn&gt;</code>, rating 0–10, time asked.</li>
+    <li><code>data/raw/own/task_a.csv</code>: total, restarts, restart steps, final step, screening (<code>missing</code> if not asked — never blank).</li>
   </ul></div><div><ul>
     <li><code>python src\load_gdf.py data\raw\own\S&lt;nn&gt;.gdf --out S&lt;nn&gt;</code> — all gates pass; note any phase keeping fewer than half its slots.</li>
     <li><code>python -m bp.markers data\raw\own\S&lt;nn&gt;.gdf</code> — 12 markers in order, five phases.</li>

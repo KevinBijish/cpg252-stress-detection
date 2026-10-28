@@ -1971,6 +1971,67 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S04, the fourth participant (real data, recorded 2026-10-27, ingested 2026-10-28).**
+This is a quality and pipeline record only; no model result is reported.
+- **Photos.** Both photos were transcribed independently and agree with the
+  experimenter's reading on every value. The two photo filenames are swapped:
+  `S04 Answer list.jpeg` is the session sheet, and `S04 Bp and Spo2 list.jpeg` is the
+  Task A answer key.
+- **EEG.** Every gate passed:
+  - 439,392 samples at 512 Hz (858.2 s);
+  - scaling OK; signal std 121.5 counts, 1,455 distinct values;
+  - held 2.82%, with the worst 10 s at 5.2%;
+  - rail 0.00%, no holds and no non-finite samples;
+  - 48 events, every key pressed once, no drift codes and none out of range;
+  - the readers agree.
+- **Windows.** 68 windows, none dropped for holds:
+
+  | Phase | Duration | Grid slots | Kept |
+  |---|---:|---:|---:|
+  | rest | 173.9 s | 12 | 12 |
+  | task A | 180.3 s | 12 | 12 |
+  | recovery A | 121.4 s | 8 | 8 |
+  | task B | 184.3 s | 13 | 13 |
+  | recovery B | 122.0 s | 8 | 8 |
+
+  - 38 windows are scored (y_binary 13 rest, 25 task).
+  - 25 task windows carry three-class labels, all moderate: task A rated 4, task B
+    rated 5.
+- **Heart rate (`d_hr`).** The SpO₂ screen excluded nothing; the lowest reading was 95.
+  The baseline is the mean of B1 and B2, 81.5 bpm. `d_hr` covers 38 of 38 scored windows
+  under both the primary and the sensitivity variant, and no reading is older than
+  180 s.
+- **Cuffs.** No scored window overlaps a cuff zone. B1–B3 have no recorded times.
+  - BP4's zone starts 33.5 s after the s marker (42.1 s after the last scored task A
+    window) and ends 61.4 s before task B.
+  - BP5's zone starts 33.8 s after the f marker (34.6 s after the last scored task B
+    window).
+- **Blood-pressure reactivity** (mmHg, against the B1–B2 mean):
+
+  | Reading | SBP | DBP | MAP | PP | Δ MAP | Δ PP |
+  |---|---:|---:|---:|---:|---:|---:|
+  | B1 | 116 | 76 | 89.3 | 40 | +1.8 | −2.0 |
+  | B2 | 115 | 71 | 85.7 | 44 | −1.8 | +2.0 |
+  | B3 | 122 | 67 | 85.3 | 55 | −2.2 | +13.0 |
+  | BP4 | 121 | 75 | 90.3 | 46 | +2.8 | +4.0 |
+  | BP5 | 120 | 73 | 88.7 | 47 | +1.2 | +5.0 |
+
+- **Task A** (`task_a.csv`): 22 subtractions; restarts at steps 1 and 7; final run to
+  step 14.
+  - The counts come from the answer key photo.
+  - `exercise_2h` = Y comes from the experimenter's report on 2026-10-28: about 1.5 h of
+    exercise ending right before the session.
+  - The other screening fields were not collected (`missing`). The colour flag is
+    `missing`.
+- **Exercise rule.** S04 is removed from the primary run and kept in the sensitivity
+  run, and every load logs it.
+  - Primary: 103 binary / 73 three-class rows from S01–S03, unchanged.
+  - Sensitivity: 138 / 98 rows from S01–S04. That is primary plus S04's 35 / 25
+    calibration-mode windows; 3 rest windows overlap its calibration stretch.
+  - Every model (A, B + C, REVE, EEGNet) ran blind under both runs with matching rows and
+    folds. Predictions were deleted and no metric was viewed.
+  - `fold_coverage.csv` now records the run; S04's fold appears in sensitivity only.
+
 **Task A record provenance, S01–S03 (`data/raw/own/task_a.csv`, 2026-10-28).**
 - **S01's Task A counts** come from its answer key photo (`S01 Answer list.jpeg`): 43
   subtractions, 4 restarts at steps 1, 1, 1, 1, final run to step 39. The vitals sheet

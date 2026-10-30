@@ -1992,6 +1992,15 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Task A total rule (fixed 2026-10-31).**
+- **The rule.** When an answer key's restart boxes plus its final step do not equal the
+  total written on it, **the boxes are the record.**
+  - `total_subtractions` is recomputed from them.
+  - The written total and the correction are noted in that subject's provenance.
+- **Effect on the reader.** `load_gdf.read_task_a`'s arithmetic check is unchanged: every
+  stored row must still add up.
+- **Scope.** Task A counts are reporting only, so no model is affected.
+
 **S04, the fourth participant (real data, recorded 2026-10-27, ingested 2026-10-28).**
 This is a quality and pipeline record only; no model result is reported.
 - **Photos.** Both photos were transcribed independently and agree with the

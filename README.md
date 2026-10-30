@@ -1992,6 +1992,80 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S05, the fifth participant (real data, recorded 2026-10-27, ingested 2026-10-31).** This
+is a quality and pipeline record only; no model result is reported.
+- **Provenance.**
+  - **B2 pulse = 79**, confirmed by the experimenter on 2026-10-31. The photo's digit is
+    ambiguous: it reads as 71 at full resolution, with a hooked flag but no closed loop.
+    The value comes from the experimenter's confirmation.
+  - **Task A rating 8** was written over another number on the sheet; the experimenter
+    confirmed 8.
+  - **Task A counts and the Stroop tally** come from the answer key photo.
+    - Restart boxes 0, 1, 5, 7, 7 (written at 6:25, 6:57, 7:29, 8:12, 8:50); final step 7.
+    - **Total correction (Task A total rule):** the written total is 26, but the boxes
+      sum to 27 (0 + 1 + 5 + 7 + 7 + 7). The boxes are the record, so
+      `total_subtractions` = 27. A second box of 0 would have matched 26, but it reads
+      as 1.
+    - Stroop mistakes: 9 (`task_b.csv`).
+  - **`caffeine_2h` and `exercise_2h`** are N, from the experimenter's report on
+    2026-10-31. The sheet's screening block was empty, and the other screening fields
+    are `missing`.
+  - **Deviations:**
+    - P6 not recorded (marked MISSING).
+    - BP5 started at 16:00 instead of 15:30. That is exactly 30 s late, which is not
+      more than 30 s, so its status stays OK.
+- **EEG.** Every gate passed:
+  - 445,536 samples at 512 Hz (870.2 s);
+  - scaling OK; signal std 194.3 counts, 2,497 distinct values;
+  - held 2.31%, with the worst 10 s at 9.4% (240–250 s);
+  - rail 0.05%;
+  - 48 events, every key pressed once, no drift codes; the readers agree.
+  - **One hold, in task A, dropped 2 of its 13 grid slots.** This is the first real
+    participant to lose windows to a hold.
+- **Windows.** 67 windows:
+
+  | Phase | Duration | Grid slots | Dropped for holds | Kept |
+  |---|---:|---:|---:|---:|
+  | rest | 176.7 s | 12 | 0 | 12 |
+  | task A | 182.3 s | 13 | 2 | 11 |
+  | recovery A | 120.5 s | 7 | 0 | 7 |
+  | task B | 189.2 s | 13 | 0 | 13 |
+  | recovery B | 115.3 s | 7 | 0 | 7 |
+
+  - 37 windows are scored (y_binary 13 rest, 24 task).
+  - 24 task windows carry three-class labels, all high: task A rated 8, task B rated 6.
+- **Heart rate (`d_hr`).** The baseline is the mean of B1 and B2, 81.5 bpm; the SpO₂
+  screen excluded nothing (the lowest reading was 97). `d_hr` covers 37 of 37 scored
+  windows under both the primary and the sensitivity variant.
+  - With P6 missing, all 13 task B windows carry P5, aged 7.9–157.9 s, inside the 180 s
+    limit.
+  - 7 later windows (straddle and recovery B, all unscored) carry P5 past 180 s and get
+    no `d_hr`.
+- **Cuffs.** No scored window overlaps a cuff zone. B1–B3 have no recorded times.
+  - BP4's zone starts 34.3 s after the s marker (39.6 s after the last scored task A
+    window) and ends 76.9 s before task B.
+  - **BP5's late zone** (sheet 15:50–16:40) lies inside recovery B: 54.7 s after f
+    (62.1 s after the last scored task B window) and 22.5 s before g.
+- **Blood-pressure reactivity** (mmHg, against the B1–B2 mean):
+
+  | Reading | SBP | DBP | MAP | PP | Δ MAP | Δ PP |
+  |---|---:|---:|---:|---:|---:|---:|
+  | B1 | 149 | 81 | 103.7 | 68 | +2.0 | −1.5 |
+  | B2 | 147 | 76 | 99.7 | 71 | −2.0 | +1.5 |
+  | B3 | 139 | 74 | 95.7 | 65 | −6.0 | −4.5 |
+  | BP4 | 131 | 79 | 96.3 | 52 | −5.3 | −17.5 |
+  | BP5 | 140 | 86 | 104.0 | 54 | +2.3 | −15.5 |
+
+- **Colour flag:** `missing`.
+- **Runs.** S05 is in the primary run; the exercise rule still excludes only S04.
+  - Primary: 137 binary / 97 three-class rows (S01–S03 and S05; +34 / +24 from S05,
+    whose 3 rest windows overlapping its calibration stretch drop out).
+  - Sensitivity: 172 / 122 rows (S01–S05).
+  - Every model (A, B + C, REVE, EEGNet) ran blind under both runs with matching rows and
+    folds. Predictions were deleted and no metric was viewed.
+  - `fold_coverage.csv` is regenerated. In the three-class target, only the held-out S03
+    fold is uncovered now: S03 alone reports "low".
+
 **Task A total rule (fixed 2026-10-31).**
 - **The rule.** When an answer key's restart boxes plus its final step do not equal the
   total written on it, **the boxes are the record.**

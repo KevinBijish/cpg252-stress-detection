@@ -1,0 +1,8 @@
+subject,B1_systolic,B2_systolic,n_compared,baseline_spread_sbp,threshold_mmhg,baseline_unsettled
+S01,138.0,137.0,2,1.0,10.0,False
+S02,131.0,127.0,2,4.0,10.0,False
+S03,128.0,125.0,2,3.0,10.0,False
+S04,116.0,115.0,2,1.0,10.0,False
+S05,149.0,147.0,2,2.0,10.0,False
+S06,130.0,127.0,2,3.0,10.0,False
+S07,135.0,119.0,2,16.0,10.0,True

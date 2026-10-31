@@ -1992,6 +1992,52 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Baseline rules (2026-10-31, before any metric was viewed).** Both rules were fixed
+before any own-data model metric had been computed or viewed, and apply to the current
+session protocol (PROTOCOL.md).
+- **Unsettled-baseline flag: reporting only; it excludes nothing.** The definition is the
+  31-minute protocol's, unchanged (`covariates.compute_baselines`,
+  `BPConfig.baseline_spread_warn_mmhg`), applied to B1 and B2.
+  - It compares the systolic spread (max − min) of the usable B1/B2 cuff readings, and
+    flags the subject when the spread is strictly greater than 10 mmHg.
+  - Diastolic is not compared. A single usable reading gives a spread of 0. The SpO₂
+    screen does not touch cuff values, so it does not change the flag.
+  - Code: `vitals.baseline_unsettled`. Table: `reports/own_baseline_unsettled.csv`.
+- **B1–B2 is the primary baseline, unchanged:** the pulse mean for `d_hr`, and the MAP
+  and PP means for the reactivity table.
+- **B2–B3 (`baseline_b23`) is a pre-declared sensitivity check, never the primary.**
+  - Motivation: first readings in a session can run high (settling, cuff familiarisation),
+    which would bias a baseline that includes them.
+  - It is a switch (`baseline=vitals.BASELINE_B23` on `heart_rate_readings`,
+    `build_window_hr` and `bp_reactivity`), not a second pipeline. The default is the
+    primary.
+  - The SpO₂ screen applies exactly as for the primary. If one pulse is removed, the
+    remaining one is the baseline (`hr_base_n` = 1). If none remain, there is no
+    baseline, the windows get no `d_hr`, and nothing is zero-filled.
+  - The pair is also the `bl_carried` set. B1–B3 are all taken before the recording, so
+    no scored window carries any of them.
+  - Per-subject baselines under both: `reports/own_baselines.csv`. Reactivity under both
+    (ΔMAP and ΔPP at every cuff reading, BP4 and BP5 being the reactivity readings):
+    `reports/own_reactivity_baselines.csv`. Regenerate with `python -m bp.baseline_report`
+    (refuses synthetic input).
+- **Reporting: results are reported under both baselines.** If the conclusion differs
+  between them, both are shown and the difference is stated. The primary is never
+  replaced.
+- **Blind runs under `baseline_b23`:** every model (A, B + C, REVE, EEGNet) on own_binary
+  and own_three, for both subject sets.
+  - Rows and folds matched the primary-baseline runs: primary 170 / 120 (S01–S03, S05,
+    S06), sensitivity 240 / 170 (S01–S07), and folds identical to `fold_coverage.csv`.
+  - B + C's feature list is `['d_hr']`, and B was identified in every fold.
+  - `d_hr` coverage is identical under both baselines (167 of 170 primary rows, 237 of
+    240 sensitivity rows, the same windows and readings). The 3 without are S01's task
+    A windows, whose P2 is past the 180 s limit, as under B1–B2. No window is
+    `bl_carried` under either.
+  - A, REVE and EEGNet are EEG only, and the switch does not reach them. They were rerun
+    as row and fold checks only. Predictions were deleted and no metric was viewed.
+- **Latent bug fixed in `vitals.build_window_hr`** (no rule changed). With no usable
+  baseline pulse at all, the primary variant raised an IndexError instead of giving
+  every window no `d_hr`. No real subject has reached this case.
+
 **S07, the seventh participant (real data, recorded 2026-10-27, ingested 2026-10-31).**
 This is a quality and pipeline record only; no model result is reported.
 - **Provenance.**

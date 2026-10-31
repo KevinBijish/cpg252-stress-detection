@@ -1,0 +1,15 @@
+subject,baseline,readings,hr_base,hr_base_n,map_base,pp_base
+S01,primary,B1+B2,99.0,2,103.5,51.0
+S02,primary,B1+B2,90.0,2,89.0,60.0
+S03,primary,B1+B2,61.0,1,82.83,65.5
+S04,primary,B1+B2,81.5,2,87.5,42.0
+S05,primary,B1+B2,81.5,2,101.67,69.5
+S06,primary,B1+B2,87.0,2,93.83,52.0
+S07,primary,B1+B2,94.5,2,93.0,51.0
+S01,baseline_b23,B2+B3,97.5,2,99.33,52.0
+S02,baseline_b23,B2+B3,92.5,2,88.33,58.0
+S03,baseline_b23,B2+B3,61.0,2,81.67,59.0
+S04,baseline_b23,B2+B3,86.0,2,85.5,49.5
+S05,baseline_b23,B2+B3,80.0,2,97.67,68.0
+S06,baseline_b23,B2+B3,86.0,2,93.17,47.0
+S07,baseline_b23,B2+B3,95.5,2,90.5,48.0

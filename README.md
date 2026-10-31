@@ -2009,11 +2009,12 @@ is a quality and pipeline record only; no model result is reported.
   - **`caffeine_2h` and `exercise_2h`** are N, from the experimenter's report on
     2026-10-31. The sheet's screening block was empty, and the other screening fields
     were not collected.
-  - **Pending a transcription decision (2026-10-31):**
-    - the second restart box (1 or 2, so a total of 27 or 28). The `task_a.csv` row is
-      not written until it is settled.
-    - the task B rating time (14:56 or 14:58). `time_asked` is left blank; it is
-      provenance only.
+  - **Two values read at full resolution** differ from an independent reading of the
+    photo, and the full-resolution reading was used (decided 2026-10-31):
+    - **second restart box = 1**, not 2. So the boxes are 4, 1, 2, 14, and
+      `total_subtractions` = 4 + 1 + 2 + 14 + 6 = **27**, recomputed under the Task A
+      total rule because the total box was blank.
+    - **task B rating time = 14:56**, not 14:58.
     Neither affects any model input.
 - **EEG.** Every gate passed:
   - 443,520 samples at 512 Hz (866.3 s);

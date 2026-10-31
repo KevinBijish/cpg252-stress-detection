@@ -429,9 +429,9 @@ Then two minutes of seated rest.
     ```
     - `restart_steps`: the restart boxes in order, separated by `;` (empty if none).
     - `total_subtractions` = the sum of every restart box plus `final_step`.
-    - If the total written on the answer key differs, the boxes are the record: enter the
-      recomputed total and note the written one in the README provenance
-      (rule fixed 2026-10-31).
+    - If the total written on the answer key is blank or differs, the boxes are the
+      record: enter the recomputed total and note the written one (or that it was
+      blank) in the README provenance (rule fixed 2026-10-31).
     - **A screening answer not collected is written `missing`, never left blank,** so it
       cannot be read as "no". Colour difficulty `Y` flags Task B as unusable for that
       participant; `missing` means it is unknown.

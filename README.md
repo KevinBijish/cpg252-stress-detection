@@ -2066,11 +2066,12 @@ is a quality and pipeline record only; no model result is reported.
   - `fold_coverage.csv` is regenerated. In the three-class target, only the held-out S03
     fold is uncovered now: S03 alone reports "low".
 
-**Task A total rule (fixed 2026-10-31).**
-- **The rule.** When an answer key's restart boxes plus its final step do not equal the
-  total written on it, **the boxes are the record.**
+**Task A total rule (fixed 2026-10-31; extended the same day to a blank total).**
+- **The rule.** When an answer key's total is **blank, or** its restart boxes plus its
+  final step do not equal the total written on it, **the boxes are the record.**
   - `total_subtractions` is recomputed from them.
-  - The written total and the correction are noted in that subject's provenance.
+  - The written total (or its absence) and the correction are noted in that subject's
+    provenance.
 - **Effect on the reader.** `load_gdf.read_task_a`'s arithmetic check is unchanged: every
   stored row must still add up.
 - **Scope.** Task A counts are reporting only, so no model is affected.

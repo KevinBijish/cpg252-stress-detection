@@ -1992,6 +1992,78 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S06, the sixth participant (real data, recorded 2026-10-27, ingested 2026-10-31).** This
+is a quality and pipeline record only; no model result is reported.
+- **Provenance.**
+  - **File-field discrepancy.** The session sheet's file field names a "(5)" file
+    although this is participant 6. `S06.gdf` was checked before anything else:
+    - its hash and length (3,548,968 bytes; 443,520 samples) match no other recording;
+    - its first 60 s differ from every earlier file;
+    - all 12 markers fit this sheet's times within −0.8 to +4.8 s.
+    So it is a separate recording, and the "(5)" is a naming slip.
+  - **Pre-session margin note** "rating 2, 0:45", written before the session started. It
+    is not a protocol rating and is not used as a label.
+  - **Stroop tally (5) and Task A counts** come from the answer key photo. Restart boxes
+    were written at 6:47, 7:05, 7:10 and 8:19; final step 6. **The total box was blank,**
+    so the total is recomputed from the boxes (Task A total rule).
+  - **`caffeine_2h` and `exercise_2h`** are N, from the experimenter's report on
+    2026-10-31. The sheet's screening block was empty, and the other screening fields
+    were not collected.
+  - **Pending a transcription decision (2026-10-31):**
+    - the second restart box (1 or 2, so a total of 27 or 28). The `task_a.csv` row is
+      not written until it is settled.
+    - the task B rating time (14:56 or 14:58). `time_asked` is left blank; it is
+      provenance only.
+    Neither affects any model input.
+- **EEG.** Every gate passed:
+  - 443,520 samples at 512 Hz (866.3 s);
+  - scaling OK; signal std 134.7 counts, 2,036 distinct values;
+  - held 2.9%, with the worst 10 s at 24.9% (260–270 s);
+  - rail 0.05%;
+  - 48 events, every key pressed once, no drift codes; the readers agree.
+  - **Three holds in task A dropped 3 of its 13 grid slots.**
+- **Windows.** 64 windows:
+
+  | Phase | Duration | Grid slots | Dropped for holds | Kept |
+  |---|---:|---:|---:|---:|
+  | rest | 178.2 s | 12 | 0 | 12 |
+  | task A | 183.5 s | 13 | 3 | 10 |
+  | recovery A | 118.0 s | 8 | 0 | 8 |
+  | task B | 184.3 s | 13 | 0 | 13 |
+  | recovery B | 118.5 s | 8 | 0 | 8 |
+
+  - 36 windows are scored (y_binary 13 rest, 23 task).
+  - 23 task windows carry three-class labels: task A rated 6 (high, 10 windows), task B
+    rated 5 (moderate, 13 windows).
+- **Heart rate (`d_hr`).** The baseline is the mean of B1 and B2, 87.0 bpm; the SpO₂
+  screen excluded nothing (the lowest reading was 96). `d_hr` covers 36 of 36 scored
+  windows under both the primary and the sensitivity variant, and no window's reading is
+  older than 180 s.
+- **Cuffs.** No scored window overlaps a cuff zone. B1–B3 have no recorded times.
+  - BP4's zone starts 31.4 s after the s marker (38.7 s after the last scored task A
+    window) and ends 68.8 s before task B.
+  - BP5's zone starts 30.1 s after the f marker (31.2 s after the last scored task B
+    window).
+- **Blood-pressure reactivity** (mmHg, against the B1–B2 mean):
+
+  | Reading | SBP | DBP | MAP | PP | Δ MAP | Δ PP |
+  |---|---:|---:|---:|---:|---:|---:|
+  | B1 | 130 | 74 | 92.7 | 56 | −1.2 | +4.0 |
+  | B2 | 127 | 79 | 95.0 | 48 | +1.2 | −4.0 |
+  | B3 | 122 | 76 | 91.3 | 46 | −2.5 | −6.0 |
+  | BP4 | 121 | 74 | 89.7 | 47 | −4.2 | −5.0 |
+  | BP5 | 130 | 75 | 93.3 | 55 | −0.5 | +3.0 |
+
+- **Colour flag:** `missing`.
+- **Runs.** S06 is in the primary run; the exercise rule still excludes only S04.
+  - Primary: 170 binary / 120 three-class rows (+33 / +23 from S06, whose 3 rest windows
+    overlapping its calibration stretch drop out).
+  - Sensitivity: 205 / 145 rows.
+  - Every model (A, B + C, REVE, EEGNet) ran blind under both runs with matching rows and
+    folds. Predictions were deleted and no metric was viewed.
+  - In `fold_coverage.csv`, only the held-out S03 fold of the three-class target is
+    uncovered.
+
 **S05, the fifth participant (real data, recorded 2026-10-27, ingested 2026-10-31).** This
 is a quality and pipeline record only; no model result is reported.
 - **Provenance.**

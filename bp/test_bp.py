@@ -1226,6 +1226,81 @@ def test_spo2_screen_removes_a_non_baseline_reading():
     assert (hr["hr_base"] == 71).all() and (hr["hr_base_n"] == 2).all()   # baseline untouched
 
 
+def _sheet_vitals(rows=None):
+    return vt.validate_vitals(cv.set_provenance(_sheet_rows() if rows is None else rows, cv.SYNTHETIC),
+                              clock_origin_s=vt.SHEET_CLOCK_ORIGIN_S, subjects={4})
+
+
+def test_baseline_b23_is_the_mean_of_b2_and_b3():
+    v = _sheet_vitals()
+    hr = vt.heart_rate_readings(v, 0.0, baseline=vt.BASELINE_B23)
+    assert (hr["hr_base"] == 71.5).all() and (hr["hr_base_n"] == 2).all()   # (72 + 71) / 2
+    assert hr.attrs["hr_baseline"] == vt.BASELINE_B23
+    t = vt.bp_reactivity(v, baseline=vt.BASELINE_B23).set_index("reading")
+    base_map = (t.loc["B2", "map"] + t.loc["B3", "map"]) / 2
+    assert t.loc["BP4", "d_map"] == pytest.approx(t.loc["BP4", "map"] - base_map)
+    assert t.loc["BP5", "d_pp"] == pytest.approx(t.loc["BP5", "pp"] - (40 + 40) / 2)
+    assert t.index[t["in_baseline"]].tolist() == ["B2", "B3"]
+    assert t.loc["B1", "role"] == "first reading (not in baseline)"
+    assert (t["baseline"] == vt.BASELINE_B23).all()
+    with pytest.raises(ValueError, match="unknown baseline"):
+        vt.heart_rate_readings(v, 0.0, baseline="b13")
+
+
+def test_baseline_b23_spo2_screen_one_and_both_readings():
+    rows = _sheet_rows()
+    rows.loc[rows["reading"] == "B3", "spo2"] = 85                     # one baseline pulse lost
+    hr = vt.heart_rate_readings(_sheet_vitals(rows), 0.0, baseline=vt.BASELINE_B23)
+    assert (hr["hr_base"] == 72).all() and (hr["hr_base_n"] == 1).all()   # B2 alone
+    t = vt.bp_reactivity(_sheet_vitals(rows), baseline=vt.BASELINE_B23).set_index("reading")
+    assert t.loc["B3", "systolic"] == 117 and t.loc["B3", "in_baseline"]  # cuff value kept
+    rows.loc[rows["reading"] == "B2", "spo2"] = 80                     # both lost
+    v2 = _sheet_vitals(rows)
+    h2 = vt.heart_rate_readings(v2, 0.0, baseline=vt.BASELINE_B23)
+    assert not h2["has_baseline"].any() and h2["d_hr"].isna().all() and (h2["hr_base_n"] == 0).all()
+    assert vt.heart_rate_readings(v2, 0.0)["has_baseline"].all()        # B1 still serves the primary
+    _, ph, w = _hr_case()
+    for variant, kw in ((vt.PRIMARY, {}), (vt.SENSITIVITY_NO_CROSS_PHASE, {"phases": ph, "fs": 512})):
+        wh = vt.build_window_hr(w, v2, 100.0, variant=variant, baseline=vt.BASELINE_B23, **kw)
+        assert (wh["hr_missing"] == 1).all()                            # no d_hr anywhere
+        assert wh.attrs["hr_baseline"] == vt.BASELINE_B23
+
+
+def test_baseline_default_is_unchanged():
+    v, ph, w = _hr_case()
+    assert vt.BASELINES[vt.BASELINE_PRIMARY] == vt.BASELINE_READINGS == ("B1", "B2")
+    a, b = vt.heart_rate_readings(v, 100.0), vt.heart_rate_readings(v, 100.0, baseline=vt.BASELINE_PRIMARY)
+    pd.testing.assert_frame_equal(a, b)
+    assert (a["hr_base"] == 71).all()                                   # (70 + 72) / 2
+    for variant, kw in ((vt.PRIMARY, {}), (vt.SENSITIVITY_NO_CROSS_PHASE, {"phases": ph, "fs": 512})):
+        d = vt.build_window_hr(w, v, 100.0, variant=variant, **kw)
+        p = vt.build_window_hr(w, v, 100.0, variant=variant, baseline=vt.BASELINE_PRIMARY, **kw)
+        pd.testing.assert_frame_equal(d, p)
+        assert d.attrs["hr_baseline"] == vt.BASELINE_PRIMARY
+    ref = cv.build_window_covariates(w, vt.heart_rate_readings(v, 100.0), vt.HR_CONFIG)
+    assert vt.build_window_hr(w, v, 100.0)["d_hr"].tolist() == ref["d_hr"].tolist()
+    t = vt.bp_reactivity(v)
+    pd.testing.assert_frame_equal(t, vt.bp_reactivity(v, baseline=vt.BASELINE_PRIMARY))
+    assert t.loc[t["in_baseline"], "reading"].tolist() == ["B1", "B2"]
+    assert t.set_index("reading").loc["B3", "role"] == "independent rest"
+
+
+@pytest.mark.parametrize("b1, b2, b1_status, spread, n, flagged", [
+    (120, 118, "ok", 2, 2, False),
+    (130, 120, "ok", 10, 2, False),        # strictly greater than 10: 10 is not flagged
+    (131, 120, "ok", 11, 2, True),
+    (150, 120, "err", 0, 1, False),        # an unusable reading is not compared
+])
+def test_baseline_unsettled_flag(b1, b2, b1_status, spread, n, flagged):
+    rows = _sheet_rows()
+    rows.loc[rows["reading"] == "B1", ["systolic", "status"]] = [b1, b1_status]
+    rows.loc[rows["reading"] == "B2", "systolic"] = b2
+    rows.loc[rows["reading"] == "B3", "systolic"] = 200                # B3 never compared
+    f = vt.baseline_unsettled(_sheet_vitals(rows)).iloc[0]
+    assert cv.BPConfig().baseline_spread_warn_mmhg == f["threshold_mmhg"] == 10.0
+    assert (f["baseline_spread_sbp"], f["n_compared"], bool(f["baseline_unsettled"])) == (spread, n, flagged)
+
+
 def test_vitals_fixture_file_is_synthetic_and_on_the_sheet_clock(tmp_path):
     p = tmp_path / "FIXTURE_vitals.csv"
     _sheet_rows().to_csv(p, index=False)

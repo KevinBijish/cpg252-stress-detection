@@ -51,6 +51,18 @@ is excluded from the baseline. It is never joined to windows and never enters a 
 every inflation sits outside the task phases, so no blood-pressure reading is
 contemporaneous with a task window. `reactivity_report` is the reporting path and calls
 assert_real first.
+
+Baseline rules (2026-10-31, decided before any metric was viewed):
+  baseline    switch on heart_rate_readings, build_window_hr and bp_reactivity.
+              BASELINE_PRIMARY (the default and the primary): mean of B1 and B2.
+              BASELINE_B23 (pre-declared sensitivity check, never the primary): mean of
+              B2 and B3. The SpO2 screen applies to either pair the same way (hr_base_n
+              says how many pulses remain; none means no baseline, never zero-filled),
+              and the pair is also the bl_carried set.
+  baseline_unsettled  reporting flag only, excluding nothing: the 31-minute protocol's
+              definition (covariates.compute_baselines) applied to B1 and B2, i.e. the
+              systolic spread (max - min) of the usable B1/B2 cuff readings is strictly
+              greater than BPConfig.baseline_spread_warn_mmhg (10 mmHg).
 """
 from __future__ import annotations
 
@@ -59,6 +71,8 @@ import re
 
 import numpy as np
 import pandas as pd
+
+from dataclasses import replace
 
 from .covariates import (REAL, SYNTHETIC, BPConfig, _carry_forward, assert_real, build_window_covariates,
                          get_provenance, set_provenance)
@@ -74,6 +88,11 @@ ROLE = {"B1": "baseline", "B2": "baseline", "B3": "independent rest",
 COLUMNS = ["subject", "reading", "clock", "cuff_start", "shown", "systolic", "diastolic",
            "hr", "spo2"]
 HR_CONFIG = BPConfig(feature_set="hr", baseline_checkpoints=BASELINE_READINGS)
+# Baseline switch (2026-10-31, before any metric was viewed): the primary is B1-B2;
+# B2-B3 is a pre-declared sensitivity check and never replaces it.
+BASELINE_PRIMARY = "primary"
+BASELINE_B23 = "baseline_b23"
+BASELINES = {BASELINE_PRIMARY: BASELINE_READINGS, BASELINE_B23: ("B2", "B3")}
 CLOCK = re.compile(r"^\s*([-−])?\s*(\d{1,3}):([0-5]\d)\s*$")
 # The printed session sheet's clock starts at B1 = 0:00 and reads 3:00 at the 'o' key.
 SHEET_CLOCK_ORIGIN_S = 180.0
@@ -191,11 +210,21 @@ def read_vitals(path: str = VITALS_PATH, subjects=None) -> pd.DataFrame | None:
                            clock_origin_s=SHEET_CLOCK_ORIGIN_S, subjects=subjects)
 
 
-def heart_rate_readings(v: pd.DataFrame, session_start_s: float) -> pd.DataFrame:
+def baseline_readings(baseline: str = BASELINE_PRIMARY) -> tuple:
+    """The two cuff readings whose mean is the baseline under `baseline`."""
+    if baseline not in BASELINES:
+        raise ValueError(f"unknown baseline {baseline!r}; expected one of {list(BASELINES)}")
+    return BASELINES[baseline]
+
+
+def heart_rate_readings(v: pd.DataFrame, session_start_s: float,
+                        baseline: str = BASELINE_PRIMARY) -> pd.DataFrame:
     """One row per usable heart-rate reading on the GDF timeline (session_start_s = the
-    onset of the 0x8001 marker), with d_hr against the mean of B1 and B2, in the frame
-    shape build_window_covariates reads. Each oximeter reading is instantaneous: its
-    display and physiological times are both the time it was read."""
+    onset of the 0x8001 marker), with d_hr against the mean of B1 and B2 (or of the pair
+    `baseline` names), in the frame shape build_window_covariates reads. Each oximeter
+    reading is instantaneous: its display and physiological times are both the time it
+    was read."""
+    pair = baseline_readings(baseline)
     v = v[v["usable"]].copy()
     # reading_s (validate_vitals): shown on cuff rows that recorded it, else `actual` when
     # filled, else the planned clock time; time_source says which
@@ -205,13 +234,14 @@ def heart_rate_readings(v: pd.DataFrame, session_start_s: float) -> pd.DataFrame
         "checkpoint": v["reading"].to_numpy(), "hr": v["hr"].astype(float).to_numpy(),
         "cuff_start_s": t, "display_s": t, "reading_time_s": t, "usable": True,
         "time_source": v["time_source"].to_numpy() if "time_source" in v else TIME_RECORDED})
-    bl = out[out["checkpoint"].isin(BASELINE_READINGS)].groupby("subject")["hr"]
+    bl = out[out["checkpoint"].isin(pair)].groupby("subject")["hr"]
     base = pd.concat([bl.mean().rename("hr_base"), bl.size().rename("hr_base_n")], axis=1)
     out = out.merge(base, on="subject", how="left")
     out["hr_base_n"] = out["hr_base_n"].fillna(0).astype(int)   # 1: a single-reading baseline
     out["has_baseline"] = out["hr_base"].notna()
     out["d_hr"] = out["hr"] - out["hr_base"]
     out.attrs.update(v.attrs)
+    out.attrs["hr_baseline"] = baseline
     return out
 
 
@@ -246,8 +276,8 @@ def read_exclusions(path: str = EXCLUSIONS_PATH) -> pd.DataFrame:
     return e
 
 
-def _usable_hr(v, session_start_s):
-    hr = heart_rate_readings(v, session_start_s)
+def _usable_hr(v, session_start_s, baseline=BASELINE_PRIMARY):
+    hr = heart_rate_readings(v, session_start_s, baseline)
     return hr[hr["usable"] & hr["has_baseline"]].reset_index(drop=True)
 
 
@@ -265,7 +295,7 @@ def _carried(windows, hr):
     return idx
 
 
-def _no_cross_phase(windows, hr, phases, fs):
+def _no_cross_phase(windows, hr, phases, fs, pair=BASELINE_READINGS):
     """Sensitivity variant: each window may use only readings taken inside its own phase
     (reading time in [phase start, phase end), compared in samples); the most recent one
     displayed by the window's end, at most max_staleness_s old. A window with none, or
@@ -277,7 +307,7 @@ def _no_cross_phase(windows, hr, phases, fs):
     for p in phases.itertuples():
         sel = ((out["subject"] == p.subject) & (out["phase_name"] == p.phase)).to_numpy()
         inside = ((hr["subject"] == p.subject).to_numpy() & (rs >= p.start_sample)
-                  & (rs < p.end_sample) & ~hr["checkpoint"].isin(BASELINE_READINGS).to_numpy())
+                  & (rs < p.end_sample) & ~hr["checkpoint"].isin(pair).to_numpy())
         r = hr[inside]
         if not sel.any() or r.empty:
             continue
@@ -297,7 +327,8 @@ def _no_cross_phase(windows, hr, phases, fs):
 def build_window_hr(windows: pd.DataFrame, v: pd.DataFrame, session_start_s: float,
                     variant: str = PRIMARY, phases: pd.DataFrame | None = None,
                     fs: int | None = None,
-                    exclusions: pd.DataFrame | None = None) -> pd.DataFrame:
+                    exclusions: pd.DataFrame | None = None,
+                    baseline: str = BASELINE_PRIMARY) -> pd.DataFrame:
     """Windows with d_hr (the only vitals feature), reading_age_s, hr_missing, hr_reading
     (the reading used, or carried) and hr_variant. hr_missing = 1 means no fresh
     heart-rate reading (renamed from bp_missing, 2026-10-17).
@@ -310,18 +341,25 @@ def build_window_hr(windows: pd.DataFrame, v: pd.DataFrame, session_start_s: flo
 
     exclusions (read_exclusions): applied to either variant. A window of the excluded
     phase whose chosen reading is the excluded one gets no d_hr; it does not fall back
-    to an older reading. Needs a phase_name column on the windows."""
-    hr = heart_rate_readings(v, session_start_s)
+    to an older reading. Needs a phase_name column on the windows.
+
+    baseline (2026-10-31): BASELINE_PRIMARY (B1-B2, the default) or BASELINE_B23 (B2-B3,
+    a pre-declared sensitivity check). It sets the d_hr reference and the bl_carried
+    set, and works with either variant."""
+    pair = baseline_readings(baseline)
+    cfg = replace(HR_CONFIG, baseline_checkpoints=pair)
+    hr = heart_rate_readings(v, session_start_s, baseline)
     if variant == PRIMARY:
-        out = build_window_covariates(windows, hr, HR_CONFIG)
-        hu = _usable_hr(v, session_start_s)
+        out = build_window_covariates(windows, hr, cfg)
+        hu = _usable_hr(v, session_start_s, baseline)
         idx = _carried(windows, hu)
-        out["hr_reading"] = np.where(idx >= 0, hu["checkpoint"].to_numpy()[np.clip(idx, 0, None)], "")
+        names = hu["checkpoint"].to_numpy() if len(hu) else np.array([""])   # no baseline: none
+        out["hr_reading"] = np.where(idx >= 0, names[np.clip(idx, 0, None)], "")
     elif variant == SENSITIVITY_NO_CROSS_PHASE:
         if phases is None or fs is None or "phase_name" not in windows:
             raise ValueError("the no-cross-phase variant needs phases (in samples), fs and "
                              "windows with phase_name")
-        out = _no_cross_phase(windows, _usable_hr(v, session_start_s), phases, fs)
+        out = _no_cross_phase(windows, _usable_hr(v, session_start_s, baseline), phases, fs, pair)
         out.attrs.update(hr.attrs)
         out.attrs["bp_feature_columns"] = (["d_hr"]
                                            + (["reading_age_s"] if HR_CONFIG.emit_reading_age else [])
@@ -331,6 +369,7 @@ def build_window_hr(windows: pd.DataFrame, v: pd.DataFrame, session_start_s: flo
         raise ValueError(f"unknown variant {variant!r}")
     out["hr_variant"] = variant
     out.attrs["hr_variant"] = variant
+    out.attrs["hr_baseline"] = baseline
     out["hr_excluded"] = ""
     if exclusions is not None and len(exclusions):
         if "phase_name" not in out:
@@ -345,25 +384,52 @@ def build_window_hr(windows: pd.DataFrame, v: pd.DataFrame, session_start_s: flo
     return out
 
 
-def bp_reactivity(v: pd.DataFrame) -> pd.DataFrame:
+def bp_reactivity(v: pd.DataFrame, baseline: str = BASELINE_PRIMARY) -> pd.DataFrame:
     """Per subject, the five cuff readings (B1, B2, B3, BP4, BP5) with systolic, diastolic,
     MAP and pulse pressure, and their deltas in absolute mmHg from the baseline (mean of
-    B1 and B2). B3 is an independent rest observation, never in the baseline."""
+    B1 and B2). B3 is an independent rest observation, never in the baseline. Under
+    BASELINE_B23 (sensitivity check, 2026-10-31) the baseline is the mean of B2 and B3,
+    and B1 is outside it."""
+    pair = baseline_readings(baseline)
     c = v[v["reading"].isin(CUFF_READINGS)].copy()
     c["map"] = (c["systolic"] + 2 * c["diastolic"]) / 3.0
     c["pp"] = c["systolic"] - c["diastolic"]
-    base = (c[c["reading"].isin(BASELINE_READINGS)].groupby("subject")
+    base = (c[c["reading"].isin(pair)].groupby("subject")
             [["systolic", "diastolic", "map", "pp"]].mean().add_suffix("_base"))
     c = c.merge(base, left_on="subject", right_index=True, how="left")
     for m in ("systolic", "diastolic", "map", "pp"):
         c[f"d_{m}"] = c[m] - c[f"{m}_base"]
-    c["in_baseline"] = c["reading"].isin(BASELINE_READINGS)
-    c["role"] = c["reading"].map(ROLE)
+    c["in_baseline"] = c["reading"].isin(pair)
+    role = dict(ROLE, **{r: "baseline" for r in pair})
+    if "B1" not in pair:
+        role["B1"] = "first reading (not in baseline)"
+    c["role"] = c["reading"].map(role)
+    c["baseline"] = baseline
     order = {r: i for i, r in enumerate(CUFF_READINGS)}
     c = c.sort_values(["subject", "reading"], key=lambda s: s.map(order) if s.name == "reading" else s)
-    cols = ["subject", "reading", "role", "in_baseline", "systolic", "diastolic", "map", "pp",
+    cols = ["subject", "reading", "baseline", "role", "in_baseline", "systolic", "diastolic", "map", "pp",
             "d_systolic", "d_diastolic", "d_map", "d_pp"]
     out = c[cols].reset_index(drop=True)
+    out.attrs.update(v.attrs)
+    return out
+
+
+def baseline_unsettled(v: pd.DataFrame, cfg: BPConfig = BPConfig()) -> pd.DataFrame:
+    """Reporting flag only (2026-10-31); it excludes nothing. The 31-minute protocol's
+    definition (covariates.compute_baselines) applied to B1 and B2: per subject, the
+    systolic spread (max - min) of the usable B1/B2 cuff readings (usable status and a
+    systolic value; the SpO2 screen never touches cuff values), flagged when strictly
+    greater than cfg.baseline_spread_warn_mmhg. One usable reading gives a spread of 0."""
+    status = (v["status"].fillna("").astype(str).str.strip().str.upper() if "status" in v
+              else pd.Series("OK", index=v.index))
+    b = v[v["reading"].isin(BASELINE_READINGS) & status.isin(STATUS_USABLE) & v["systolic"].notna()]
+    wide = b.pivot_table(index="subject", columns="reading", values="systolic", aggfunc="first")
+    wide = wide.reindex(columns=list(BASELINE_READINGS)).add_suffix("_systolic")
+    g = b.groupby("subject")["systolic"]
+    out = wide.join(g.size().rename("n_compared")).join(
+        g.agg(lambda s: s.max() - s.min()).rename("baseline_spread_sbp")).reset_index()
+    out["threshold_mmhg"] = cfg.baseline_spread_warn_mmhg
+    out["baseline_unsettled"] = out["baseline_spread_sbp"] > cfg.baseline_spread_warn_mmhg
     out.attrs.update(v.attrs)
     return out
 

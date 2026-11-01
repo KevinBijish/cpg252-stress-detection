@@ -1484,7 +1484,7 @@ per-window predictions (`reports/predictions/eegnet_calibration_<condition>.csv`
 | Epochs | **30, fixed.** The budget was set by CPU time (0.9 s per epoch, 456 trainings), not by any result. |
 | Loss | Cross-entropy with class weights from the training fold (the same formula as `class_weight="balanced"`) |
 | Stopping | None: the final-epoch model predicts the held-out subject. There is no validation split, and the test subject is never used for training decisions. |
-| Determinism | `torch.manual_seed(seed)` per fold, deterministic algorithms, CPU only |
+| Determinism | `torch.manual_seed(seed)` per fold, deterministic algorithms, CPU only (these public-dataset runs; own data's final run is on the GPU, see "Own-data runs") |
 
 ### Results: band power, REVE and EEGNet, one table
 
@@ -1991,6 +1991,45 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
 
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
+
+**Own-data runs: per-ingest checks and one final run (2026-11-01, before any metric was
+viewed).**
+- **EEGNet and REVE are trained once, after data collection ends and before unblinding.**
+  Every reported own-data EEGNet and REVE result comes from that single final run. The
+  end-of-collection rule and the unblinding date will be recorded separately.
+- **Per-ingest checks verify rows and folds only** (18 s on S01–S08): `python src/own_runs.py --ingest-check`,
+  used for every new participant from S09 on.
+  - Row counts and held-out subjects for every model and condition come from the windows
+    file and the subject filter, under both subject sets.
+  - Model A and B + C still run (B + C under both baselines), and their rows and folds
+    must match. Their predictions stay in memory; nothing is written.
+  - REVE and EEGNet are skipped, with a logged message saying so. Only their rows are
+    checked.
+  - `fold_coverage.csv` is regenerated.
+- **Final run:** `python src/own_runs.py --final --device auto`, once.
+  - It re-extracts the own REVE embeddings, and trains the REVE probe and EEGNet under
+    both subject sets on the primary baseline only (neither uses `d_hr`).
+  - It runs A and B + C under both subject sets, and B + C under `baseline_b23` as well.
+  - Same folds, seeds and settings as every earlier run.
+  - It writes predictions only (`reports/predictions/final_*.csv`) and a log
+    (`final_run.log`) recording the commit and the device. It refuses to run if any
+    `final_*` file already exists.
+  - No metric is computed. `evaluation.predict_only` gives `evaluate()`'s predictions
+    without any score. `loso_compare`'s metric columns are dropped before anything is
+    written; only its fold facts (`b_identified`, `alpha_eeg`, window counts) are kept.
+- **Devices.**
+  - **EEGNet runs on the GPU in the final run** (`--device auto` picks the GPU when torch
+    sees one; `cuda` without a GPU is refused).
+    - `torch.use_deterministic_algorithms(True)` is kept, and the code sets
+      `CUBLAS_WORKSPACE_CONFIG=:4096:8`.
+    - GPU results are deterministic but not bit-identical to the CPU's. Every reported
+      EEGNet result therefore comes from the single final run on one device, recorded in
+      the log.
+  - **REVE stays on the CPU at batch size 1,** so its features stay bit-for-bit
+    reproducible against `manifest.csv`. `extract_reve.py` refuses to run it anywhere
+    else.
+  - **PyTorch is the CUDA 13.0 build** (`torch==2.14.1+cu130`, `requirements.txt`).
+    EEGNet's final run at about 20 participants is too slow on the CPU.
 
 **S08, the eighth participant (real data, recorded 2026-10-31, ingested 2026-11-01).**
 This is a quality and pipeline record only; no model result is reported.

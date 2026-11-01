@@ -1,3 +1,4 @@
 subject,key,code,presses,keep,decided,source
 S02,g,0x8108,2,1,2026-10-28,"Inference from the marker times, not operator recollection: the operator pressed markers early all session (a -3.5, w -5.6, e -7.7, d -5.0, f -2.8, t -2.9 s against the sheet); the first g (-4.4 s) fits that pattern, the second (-1.4 s) does not"
 S02,p,0x8002,2,1,2026-10-28,"Inference from the marker times, not operator recollection: the operator pressed markers early all session (a -3.5, w -5.6, e -7.7, d -5.0, f -2.8, t -2.9 s against the sheet); the first p (-3.0 s) fits that pattern, the second (+0.8 s) does not"
+S08,w,0x8101,2,1,2026-11-01,"Operator-reported: the second w was an operator error. Corroborated by the file: the second w (652.47 s) is 186.5 s after the first (465.94 s), three minutes into task A, and s follows it 2.47 s later, so it cannot be a task A start"

@@ -252,6 +252,28 @@ def loso_custom(F, y, groups, seed, fit_predict):
     return pred, per_subject
 
 
+def predict_only(F, y, groups, tag, fit_predict=None, keys=None, write=True):
+    """The predictions evaluate() writes, and nothing else: the same LeaveOneGroupOut folds,
+    SEEDS and model (_model, or fit_predict as in loso_custom). No metric is computed,
+    returned or printed (blind runs, 2026-11-01). Returns the predictions frame and, with
+    write=True, writes it to PRED_DIR/<tag>.csv in evaluate()'s columns."""
+    preds = {}
+    for seed in SEEDS:
+        pred = np.empty_like(y)
+        for tr, te in LeaveOneGroupOut().split(F, y, groups):
+            if fit_predict is not None:
+                pred[te] = fit_predict(F[tr], y[tr], F[te], seed)
+            else:
+                pred[te] = _model(seed).fit(F[tr], y[tr]).predict(F[te])
+        preds[seed] = pred
+    out = pd.DataFrame({"row": np.arange(len(y)), "subject": groups, **(keys or {}), "y_true": y,
+                        **{f"pred_{s}": preds[s] for s in SEEDS}})
+    if write:
+        os.makedirs(PRED_DIR, exist_ok=True)
+        out.to_csv(os.path.join(PRED_DIR, f"{tag}.csv"), index=False)
+    return out
+
+
 def bootstrap_ci(y, pred, groups, seed=13, n=N_BOOT):
     rng = np.random.default_rng(seed)
     subs = np.unique(groups)

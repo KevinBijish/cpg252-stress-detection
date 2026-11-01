@@ -21,9 +21,13 @@ Hyperparameters were FIXED before the first run and are not tuned (README, EEGNe
   stopping   none: the final-epoch model predicts the held-out subject; no validation
              split, nothing from the test subject is used for training decisions
   determinism torch.manual_seed(seed) per fold; torch.use_deterministic_algorithms(True)
-CPU only.
+  device     selectable (2026-11-01): --device auto (default: the GPU if available, else
+             the CPU), cuda or cpu. On CUDA the code sets CUBLAS_WORKSPACE_CONFIG=:4096:8,
+             which deterministic cuBLAS needs. CPU arithmetic is unchanged. GPU results are
+             deterministic but not bit-identical to the CPU's, so every reported EEGNet
+             result comes from one run on one device, and the device is logged.
 
-Run from the repo root:  python src/eegnet_probe.py [--conditions ...]
+Run from the repo root:  python src/eegnet_probe.py [--conditions ...] [--device ...]
 """
 import argparse, os
 import numpy as np
@@ -36,31 +40,61 @@ from evaluation import CONDITIONS, condition_rows, evaluate, load_dataset, score
 from reve_features import calibration_stats, normalise
 
 EPOCHS, LR, BATCH = 30, 1e-3, 32
+DEVICES = ("auto", "cuda", "cpu")
+CUBLAS_WORKSPACE_CONFIG = ":4096:8"
 
 
-def fit_predict_factory(n_classes):
+def resolve_device(name="auto"):
+    """'auto': cuda if torch sees a GPU, else cpu. 'cuda' without a GPU is refused, never
+    silently run on the CPU. Selecting cuda sets CUBLAS_WORKSPACE_CONFIG (deterministic
+    cuBLAS) and enables deterministic algorithms; call it before any CUDA work."""
+    if name not in DEVICES:
+        raise ValueError(f"device must be one of {DEVICES}, got {name!r}")
+    if name == "auto":
+        name = "cuda" if torch.cuda.is_available() else "cpu"
+    if name == "cuda":
+        if not torch.cuda.is_available():
+            raise RuntimeError(f"--device cuda, but torch {torch.__version__} sees no GPU")
+        os.environ["CUBLAS_WORKSPACE_CONFIG"] = CUBLAS_WORKSPACE_CONFIG
+    torch.use_deterministic_algorithms(True)
+    return name
+
+
+def describe_device(device):
+    """One line for the run log."""
+    if device == "cuda":
+        return (f"cuda ({torch.cuda.get_device_name(0)}; torch {torch.__version__}, "
+                f"CUDA {torch.version.cuda}; CUBLAS_WORKSPACE_CONFIG="
+                f"{os.environ.get('CUBLAS_WORKSPACE_CONFIG')})")
+    return f"cpu ({torch.get_num_threads()} threads; torch {torch.__version__})"
+
+
+def fit_predict_factory(n_classes, device="cpu"):
+    """device: a resolved device ('cpu' or 'cuda', from resolve_device)."""
     from braindecode.models import EEGNet
+    dev = torch.device(device)
 
     def fit_predict(Xtr, ytr, Xte, seed):
         torch.manual_seed(seed)
-        g = torch.Generator().manual_seed(seed)
-        model = EEGNet(n_chans=1, n_outputs=n_classes, n_times=Xtr.shape[-1])
+        g = torch.Generator().manual_seed(seed)          # shuffling stays on the CPU
+        model = EEGNet(n_chans=1, n_outputs=n_classes, n_times=Xtr.shape[-1]).to(dev)
         counts = np.bincount(ytr, minlength=n_classes).astype(float)
         w = np.where(counts > 0, len(ytr) / (n_classes * np.maximum(counts, 1)), 0.0)
-        lossf = nn.CrossEntropyLoss(weight=torch.tensor(w, dtype=torch.float32))
+        lossf = nn.CrossEntropyLoss(weight=torch.tensor(w, dtype=torch.float32, device=dev))
         opt = torch.optim.Adam(model.parameters(), lr=LR, weight_decay=0.0)
-        X, y = torch.from_numpy(Xtr), torch.from_numpy(ytr.astype(np.int64))
+        X, y = torch.from_numpy(Xtr).to(dev), torch.from_numpy(ytr.astype(np.int64)).to(dev)
         model.train()
         for _ in range(EPOCHS):
             order = torch.randperm(len(X), generator=g)
             for i in range(0, len(X), BATCH):
-                b = order[i:i + BATCH]
+                b = order[i:i + BATCH].to(dev)
                 opt.zero_grad()
                 lossf(model(X[b]), y[b]).backward()
                 opt.step()
         model.eval()
         with torch.no_grad():
-            return model(torch.from_numpy(Xte)).argmax(1).numpy().astype(ytr.dtype)
+            out = model(torch.from_numpy(Xte).to(dev)).argmax(1)
+            return out.cpu().numpy().astype(ytr.dtype)
 
     return fit_predict
 
@@ -84,10 +118,11 @@ def load_scored(dataset, run="primary"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--conditions", nargs="+", default=list(CONDITIONS), choices=list(CONDITIONS))
+    ap.add_argument("--device", default="auto", choices=DEVICES)
     args = ap.parse_args()
-    torch.use_deterministic_algorithms(True)
+    device = resolve_device(args.device)
     print(f"EEGNet, fixed: {EPOCHS} epochs, Adam lr {LR}, batch {BATCH}, class-weighted CE, "
-          f"final-epoch model, CPU ({torch.get_num_threads()} threads)")
+          f"final-epoch model; device {describe_device(device)}")
     cache, summary = {}, []
     for cname in args.conditions:
         ds, ycol, filt, names = CONDITIONS[cname]
@@ -97,7 +132,7 @@ def main():
         r = condition_rows(d, filt)
         res = evaluate(Z[r], d[ycol][r], d["subject"][r], names,
                        f"EEGNet (from scratch) [calibration]  {cname}",
-                       f"eegnet_calibration_{cname}", fit_predict=fit_predict_factory(len(names)))
+                       f"eegnet_calibration_{cname}", fit_predict=fit_predict_factory(len(names), device))
         summary.append({"features": "eegnet", "normalisation": "calibration", "condition": cname,
                         **{k: v for k, v in res.items() if k not in ("tag", "deg")},
                         "degenerate_subjects": " ".join(map(str, res["deg"]))})

@@ -6,11 +6,14 @@ mne==1.13.2
 matplotlib==3.11.2
 xlrd==2.0.2
 
-# REVE frozen feature extraction (src/reve_features.py). CPU-only PyTorch: the +cpu
-# builds come from the PyTorch CPU index; never install a CUDA build here.
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.14.1+cpu
-torchaudio==2.11.0+cpu
+# PyTorch, CUDA 13.0 build (2026-11-01), from the PyTorch cu130 index. EEGNet's final run
+# at about 20 participants is too slow on the CPU, so it runs on the GPU
+# (src/eegnet_probe.py --device). REVE (src/reve_features.py) stays on the CPU at batch
+# size 1, so its features remain bit-for-bit reproducible; extract_reve.py refuses any
+# other device. The build runs on the CPU when no GPU is present.
+--extra-index-url https://download.pytorch.org/whl/cu130
+torch==2.14.1+cu130
+torchaudio==2.11.0+cu130
 braindecode==1.8.1
 safetensors==0.8.0
 huggingface_hub==2.1.1

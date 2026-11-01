@@ -104,6 +104,12 @@ def main():
     model = R.verify_load()          # raises on any mismatch; no fallback
     pos = R.check_position(model)[0].tolist()
     print(f"Verified {R.MODEL_ID}@{R.REVE_REVISION[:7]}; {R.CHANNEL} position {pos}")
+    # REVE stays on the CPU even when torch sees a GPU (2026-11-01): batch size 1 on the CPU
+    # keeps its features bit-for-bit reproducible against the hashes in manifest.csv.
+    dev = {p.device.type for p in model.parameters()}
+    if dev != {"cpu"}:
+        raise RuntimeError(f"REVE must run on the CPU; its parameters are on {sorted(dev)}")
+    print("REVE device: cpu (fixed; batch size 1)")
 
     os.makedirs(OUT_DIR, exist_ok=True)
     written, meta = [], {}

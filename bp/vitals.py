@@ -17,7 +17,11 @@ File: data/raw/own/vitals.csv, one row per reading, copied from the session shee
               sheet time - SHEET_CLOCK_ORIGIN_S (180 s), applied by read_vitals; this
               constant is tied to the printed session sheet and defined only here.
   cuff_start, shown   m:ss on the same sheet clock, cuff rows only. Required for BP4 and
-              BP5. B1-B3 may leave both blank (not recorded): their reading time is
+              BP5. A shown time written only in part, minute known and seconds missing
+              ("10:"), is resolved to the latest time the written part allows ("10:59", the
+              widest exclusion zone) and flagged shown_bounded (rule of 2026-11-02): it
+              is reported as bounded, not read. A fully blank shown time on BP4/BP5 is
+              still refused, and nothing beyond the written part is ever invented. B1-B3 may leave both blank (not recorded): their reading time is
               then `clock` (or `actual`), marked "schedule (clock), not recorded"; no
               shown time is ever invented, and they enter no cuff-exclusion interval.
   actual      OPTIONAL (added 2026-10-27, before S02; a format addition): m:ss on the
@@ -103,6 +107,9 @@ TIME_RECORDED = "recorded"                       # cuff row: the time the number
 TIME_ACTUAL = "recorded (actual)"                # the optional `actual` column was filled
 TIME_ON_SCHEDULE = "clock (on schedule)"         # P row, `actual` empty: taken at `clock`
 TIME_FROM_SCHEDULE = "schedule (clock), not recorded"   # B row without cuff times
+TIME_BOUNDED = "recorded, bounded (seconds missing)"   # shown written as 'm:', used as m:59
+# A shown time with the minute written and the seconds missing (rule of 2026-11-02)
+PARTIAL_CLOCK = re.compile(r"^\s*(\d{1,3}):\s*$")
 
 
 def parse_clock(value) -> float:
@@ -152,6 +159,14 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
         raise ValueError("vitals: more than one row for a subject and reading")
     if "actual" not in out:
         out["actual"] = np.nan                  # absent column: every reading on schedule
+    # a shown time written only in part ('10:') takes the latest time the written part
+    # allows ('10:59': the widest exclusion zone) and is flagged as bounded, not read
+    out["shown_written"] = out["shown"]
+    part = out["shown"].map(lambda s: PARTIAL_CLOCK.match(str(s)) if isinstance(s, str) else None)
+    out["shown_bounded"] = part.notna() & out["reading"].isin(CUFF_READINGS)
+    if (part.notna() & ~out["shown_bounded"]).any():
+        raise ValueError("vitals: a partly written shown time is accepted on cuff rows only")
+    out.loc[out["shown_bounded"], "shown"] = [f"{m.group(1)}:59" for m in part[out["shown_bounded"]]]
     for c in ("clock", "cuff_start", "shown", "actual"):
         out[f"{c}_sheet_s"] = out[c].map(parse_clock)
         out[f"{c}_s"] = out[f"{c}_sheet_s"] - clock_origin_s
@@ -177,7 +192,8 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
     out["reading_s"] = np.select([shown, actual], [out["shown_s"], out["actual_s"]], out["clock_s"])
     out["reading_sheet_s"] = out["reading_s"] + clock_origin_s
     out["time_source"] = np.select(
-        [shown, actual, cuff], [TIME_RECORDED, TIME_ACTUAL, TIME_FROM_SCHEDULE], TIME_ON_SCHEDULE)
+        [shown & out["shown_bounded"], shown, actual, cuff],
+        [TIME_BOUNDED, TIME_RECORDED, TIME_ACTUAL, TIME_FROM_SCHEDULE], TIME_ON_SCHEDULE)
     status = (out["status"].fillna("").astype(str).str.strip().str.upper() if "status" in out
               else pd.Series("OK", index=out.index))
     bad = sorted(set(status) - set(STATUS_USABLE) - set(STATUS_UNUSABLE))
@@ -254,7 +270,9 @@ def cuff_intervals(v: pd.DataFrame, session_start_s: float) -> pd.DataFrame:
                          "reading": c["reading"].to_numpy(),
                          "cuff_start_s": c["cuff_start_s"].to_numpy() + session_start_s,
                          "display_s": c["shown_s"].to_numpy() + session_start_s,
-                         "times_recorded": c[["cuff_start_s", "shown_s"]].notna().all(axis=1).to_numpy()})
+                         "times_recorded": c[["cuff_start_s", "shown_s"]].notna().all(axis=1).to_numpy(),
+                         "shown_bounded": (c["shown_bounded"].to_numpy(bool) if "shown_bounded" in c
+                                           else np.zeros(len(c), bool))})
 
 
 EXCLUSIONS_PATH = os.path.join(ROOT, "bp", "reading_exclusions.csv")
@@ -405,10 +423,12 @@ def bp_reactivity(v: pd.DataFrame, baseline: str = BASELINE_PRIMARY) -> pd.DataF
         role["B1"] = "first reading (not in baseline)"
     c["role"] = c["reading"].map(role)
     c["baseline"] = baseline
+    if "shown_bounded" not in c:
+        c["shown_bounded"] = False
     order = {r: i for i, r in enumerate(CUFF_READINGS)}
     c = c.sort_values(["subject", "reading"], key=lambda s: s.map(order) if s.name == "reading" else s)
     cols = ["subject", "reading", "baseline", "role", "in_baseline", "systolic", "diastolic", "map", "pp",
-            "d_systolic", "d_diastolic", "d_map", "d_pp"]
+            "d_systolic", "d_diastolic", "d_map", "d_pp", "shown_bounded"]
     out = c[cols].reset_index(drop=True)
     out.attrs.update(v.attrs)
     return out
@@ -557,7 +577,9 @@ def main():
         hit = sc[(sc["win_start_s"] < hi) & (sc["win_end_s"] > lo)]
         before = sc[sc["win_end_s"] <= lo]["win_end_s"].max()
         after = sc[sc["win_start_s"] >= hi]["win_start_s"].min()
-        print(f"  {r.reading:4s} GDF {lo:7.1f}-{hi:7.1f} s: {len(hit)} scored windows overlap"
+        print(f"  {r.reading:4s} GDF {lo:7.1f}-{hi:7.1f} s"
+              + (" (shown BOUNDED: seconds missing, latest time used)" if r.shown_bounded else "")
+              + f": {len(hit)} scored windows overlap"
               + "".join(f" [{x.phase_name} {x.win_start_s:.1f}-{x.win_end_s:.1f}]" for x in hit.itertuples())
               + f"; margin to last scored window before {lo - before:.1f} s"
               + (f", to first after {after - hi:.1f} s" if np.isfinite(after) else ", none after"))

@@ -1992,6 +1992,23 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Partly written shown time (rule fixed 2026-11-02, before any metric was viewed).**
+- **The rule.** A cuff reading whose shown time is written only in part (minute known,
+  seconds missing, e.g. "10:") uses the latest time the written part allows ("10:59").
+  That gives the widest exclusion zone, and nothing beyond the written part is invented.
+- **The flag.** The row is flagged `shown_bounded` and reported as bounded, not read.
+  - The flag reaches every report: `time_source` reads "recorded, bounded (seconds
+    missing)", `cuff_intervals` and the reactivity tables carry `shown_bounded`, and
+    `python -m bp.vitals` marks the cuff zone as BOUNDED.
+  - What was written is kept in `shown_written`.
+- **What is still refused.** A fully blank shown time on BP4 or BP5 still fails
+  validation, as before. The rule applies to `shown` on cuff rows only; a partly
+  written `cuff_start`, or a partial time on an oximeter row, is refused.
+- **If the real time turns up.** If the experimenter later supplies the real shown time,
+  it replaces the bound in `vitals.csv` and the flag is removed.
+- **Code:** `vitals.validate_vitals` (`PARTIAL_CLOCK`, `TIME_BOUNDED`). Synthetic tests
+  in `bp/test_bp.py`.
+
 **Own-data runs: per-ingest checks and one final run (2026-11-01, before any metric was
 viewed).**
 - **EEGNet and REVE are trained once, after data collection ends and before unblinding.**

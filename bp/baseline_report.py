@@ -42,7 +42,8 @@ def reactivity_table(v: pd.DataFrame) -> pd.DataFrame:
     t = pd.concat([vt.reactivity_report(vt.bp_reactivity(v, baseline=n)) for n in vt.BASELINES],
                   ignore_index=True)
     t["subject"] = t["subject"].map(lambda s: f"S{int(s):02d}")
-    return t[["subject", "baseline", "reading", "role", "in_baseline", "map", "pp", "d_map", "d_pp"]]
+    return t[["subject", "baseline", "reading", "role", "in_baseline", "map", "pp", "d_map", "d_pp",
+              "shown_bounded"]]
 
 
 def unsettled_table(v: pd.DataFrame) -> pd.DataFrame:

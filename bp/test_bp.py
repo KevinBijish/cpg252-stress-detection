@@ -1231,6 +1231,44 @@ def _sheet_vitals(rows=None):
                               clock_origin_s=vt.SHEET_CLOCK_ORIGIN_S, subjects={4})
 
 
+def test_partly_written_shown_time_takes_the_bound_and_is_flagged():
+    rows = _sheet_rows()
+    rows.loc[rows["reading"] == "BP4", "shown"] = "10:"                # minute written only
+    v = _sheet_vitals(rows).set_index("reading")
+    assert v.loc["BP4", "shown"] == "10:59" and v.loc["BP4", "shown_written"] == "10:"
+    assert v.loc["BP4", "shown_sheet_s"] == 659 and v.loc["BP4", "shown_s"] == 479
+    assert v.loc["BP4", "shown_bounded"] and v.loc["BP4", "time_source"] == vt.TIME_BOUNDED
+    assert not v.loc[["B1", "B2", "B3", "BP5", "P1"], "shown_bounded"].any()
+    assert v.loc["BP5", "time_source"] == vt.TIME_RECORDED
+    iv = vt.cuff_intervals(v.reset_index(), 100.0).set_index("reading")
+    assert iv.loc["BP4", "shown_bounded"] and iv.loc["BP4", "display_s"] == 579
+    assert not iv.loc["BP5", "shown_bounded"]
+    t = vt.bp_reactivity(v.reset_index()).set_index("reading")
+    assert t.loc["BP4", "shown_bounded"] and not t.loc["BP5", "shown_bounded"]
+    hr = vt.heart_rate_readings(v.reset_index(), 0.0).set_index("checkpoint")
+    assert hr.loc["BP4", "display_s"] == 479 and hr.loc["BP4", "time_source"] == vt.TIME_BOUNDED
+
+
+@pytest.mark.parametrize("reading, field, value, msg", [
+    ("BP4", "shown", np.nan, "only B1-B3 may leave both times blank"),   # shown fully blank
+    ("BP5", "shown", np.nan, "only B1-B3 may leave both times blank"),
+    ("BP4", "cuff_start", "10:", "not a"),                          # the rule covers shown only
+    ("P1", "shown", "3:", "cuff rows only"),
+])
+def test_blank_or_misplaced_partial_times_are_refused(reading, field, value, msg):
+    rows = _sheet_rows()
+    rows.loc[rows["reading"] == reading, field] = value
+    with pytest.raises(ValueError, match=msg):
+        _sheet_vitals(rows)
+
+
+def test_bp4_with_both_times_blank_is_still_refused():
+    rows = _sheet_rows()
+    rows.loc[rows["reading"] == "BP4", ["cuff_start", "shown"]] = np.nan
+    with pytest.raises(ValueError, match="only B1-B3 may leave both times blank"):
+        _sheet_vitals(rows)
+
+
 def test_baseline_b23_is_the_mean_of_b2_and_b3():
     v = _sheet_vitals()
     hr = vt.heart_rate_readings(v, 0.0, baseline=vt.BASELINE_B23)

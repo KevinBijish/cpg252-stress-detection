@@ -2009,6 +2009,90 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
 - **Code:** `vitals.validate_vitals` (`PARTIAL_CLOCK`, `TIME_BOUNDED`). Synthetic tests
   in `bp/test_bp.py`.
 
+**S09, the ninth participant (real data, recorded 2026-10-31, ingested 2026-11-02).**
+This is a quality and pipeline record only; no model result is reported.
+- **Provenance.**
+  - **File.** `S09.gdf` is 4,241,960 bytes (530,144 samples). Its hash and first 60 s
+    match no other recording, and every key was pressed once. All 12 markers fit this
+    sheet within −0.9 to +8.4 s.
+  - **Task A counts and the Stroop tally (0)** come from the answer key photo.
+    - One restart box: 22, written at 7:5? (the last digit is unclear, 2 or 7). The step
+      at 6:15 (final run) was 20.
+    - **The total box was blank,** so `total_subtractions` = 22 + 20 = 42, recomputed
+      under the Task A total rule.
+  - **`caffeine_2h` N and `exercise_2h` N,** from the experimenter's report on
+    2026-11-02. The sheet's screening block was empty, and the other screening fields
+    were not collected. With `exercise_2h` = N, **S09 is in the primary run.**
+  - **The rest rating's time was written incompletely ("0:0")** and was entered as
+    written. `time_asked` is provenance only.
+  - **BP4's shown time was written as "10:", bounded to 10:59 and flagged
+    `shown_bounded`** (the rule of 2026-11-02 above).
+    - Under any shown time from 10:00 to 10:59, the zone lies inside recovery A, and
+      BP4's pulse reaches no scored window: the first task B window ends after P5.
+    - If the experimenter supplies the real time, it replaces the bound and the flag is
+      removed.
+  - **BP5's start reads 15:31, with the last digit unclear.** Any digit puts the zone's
+    start between 929 and 938 s on the GDF clock, inside recovery B and after every scored
+    window.
+  - **The header's start time is written over** (23:54 as read). It is not used.
+  - B2's SpO₂ reads 94; it passes the 90 % screen either way.
+- **EEG.** Every gate passed:
+  - 530,144 samples at 512 Hz (1035.4 s); o at 189.0 s, p at 1033.6 s.
+  - Scaling OK; signal std 172.3 counts, 2,158 distinct values.
+  - Held 2.2%, with the worst 10 s at 3.1%; rail 0.01%; no holds.
+  - 48 events, all 12 codes, no drift codes; the readers agree.
+- **Windows.** All 51 grid slots kept:
+
+  | Phase | Duration | Grid slots | Kept |
+  |---|---:|---:|---:|
+  | rest | 178.2 s | 12 | 12 |
+  | task A | 182.2 s | 13 | 13 |
+  | recovery A | 111.0 s | 7 | 7 |
+  | task B | 185.4 s | 12 | 12 |
+  | recovery B | 114.2 s | 7 | 7 |
+
+  - In calibration mode S09 contributes 35 binary rows (10 rest, 13 task A, 12 task B).
+  - Task A was rated 4 (moderate, 13 windows) and task B 5 (moderate, 12 windows).
+- **Sheet times against the markers** (sheet − 180 s + o). Every reading falls in its own
+  phase:
+  - P1 is 24.1 s after q, and P2 59.1 s before a.
+  - P3 is 25.1 s after w, and P4 32.1 s before s.
+  - P5 is 25.5 s after r, and P6 34.9 s before f.
+- **Heart rate (`d_hr`).** The SpO₂ screen excluded nothing; the lowest reading was 93
+  (BP4).
+  - Under B1–B2 the baseline is 74.0 bpm; under B2–B3 it is 80.5 bpm (B3's pulse was 86).
+  - `d_hr` covers 38 of 38 windows under both the primary and the sensitivity variant, and
+    no reading is older than 180 s.
+  - Rest uses P1 ×8 and P2 ×5. Task A uses P3 ×10 and P4 ×3. Task B uses P5 ×10 and P6 ×2.
+- **Cuffs.** No scored window overlaps a cuff zone. B1–B3 have no recorded times.
+  - BP4's zone (bounded; 599.0–678.0 s) starts 32.9 s after the s marker (36.5 s after
+    the last scored task A window). It ends 20.4 s before the d marker and 47.0 s before
+    the first scored task B window.
+  - BP5's zone (930.0–981.0 s) starts 31.1 s after the f marker (42.5 s after the last
+    scored task B window).
+- **Blood-pressure reactivity** (mmHg). **The unsettled-baseline flag is not raised:** B1
+  and B2 systolic are 122 and 117, a spread of 5.
+
+  | Reading | SBP | DBP | MAP | PP | Δ MAP (B1–B2) | Δ PP (B1–B2) | Δ MAP (B2–B3) | Δ PP (B2–B3) |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | B1 | 122 | 71 | 88.0 | 51 | +1.5 | +1.5 | +1.3 | +2.5 |
+  | B2 | 117 | 69 | 85.0 | 48 | −1.5 | −1.5 | −1.7 | −0.5 |
+  | B3 | 121 | 72 | 88.3 | 49 | +1.8 | −0.5 | +1.7 | +0.5 |
+  | BP4 (bounded) | 113 | 72 | 85.7 | 41 | −0.8 | −8.5 | −1.0 | −7.5 |
+  | BP5 | 122 | 73 | 89.3 | 49 | +2.8 | −0.5 | +2.7 | +0.5 |
+
+- **Colour flag:** `missing`.
+- **Runs (`src/own_runs.py --ingest-check`).** The exercise rule still removes only S04
+  and S07.
+  - Primary: 232 binary / 166 three-class rows (S01–S03, S05, S06, S08, S09; +35 / +25
+    from S09).
+  - Sensitivity: 302 / 216 rows (S01–S09).
+  - A and B + C (under both baselines) matched the windows file; REVE and EEGNet were
+    skipped and their rows checked. B was identified in every fold, and nothing was
+    written to `reports/predictions/`.
+  - In `fold_coverage.csv`, S09's held-out folds are covered. Held-out S03 (three-class,
+    primary run) is still the only uncovered fold.
+
 **Own-data runs: per-ingest checks and one final run (2026-11-01, before any metric was
 viewed).**
 - **EEGNet and REVE are trained once, after data collection ends and before unblinding.**

@@ -1992,6 +1992,89 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S10, the tenth participant (real data, recorded 2026-11-01, ingested 2026-11-02).**
+This is a quality and pipeline record only; no model result is reported.
+- **Provenance.**
+  - **File.** `S10.gdf` is 4,220,200 bytes (527,424 samples). Its hash, length and first
+    60 s match no other recording, and every key was pressed once. All 12 markers fit this
+    sheet within −3.3 to +4.7 s. The sheet's file field carries a name and a session
+    number (10), not `S10.gdf`; the file is S10's by that number and by its markers.
+  - **Task A counts and the Stroop tally (9)** come from the answer key photo. The tally
+    is handwritten beside the restart boxes.
+    - **No restart boxes were filled (no errors).** The step at 6:15 (final run) was 37.
+    - **The total box was blank,** so `total_subtractions` = 37, recomputed under the
+      Task A total rule. `restarts` is 0 and `restart_steps` is empty, which the reader
+      accepts as no restarts.
+  - **`caffeine_2h` N and `exercise_2h` N,** from the experimenter's report on
+    2026-11-02. The sheet's screening block was empty, and the other screening fields
+    were not collected. With `exercise_2h` = N, **S10 is in the primary run.**
+  - **The rest rating's time was written as 1:26** (expected near 6:00) and was entered as
+    written. `time_asked` is provenance only.
+  - **BP5's start reads 15:30, with the last digit unclear.** Any digit puts the zone's
+    start between 923.7 and 932.7 s on the GDF clock, inside recovery B and after every
+    scored window.
+  - **P5's pulse reads 66; the second digit could be 8.** 66 is entered. It sets `d_hr`
+    for 10 task B windows (+2 bpm if it is 68) and affects nothing else.
+  - **A time written at the top of the sheet** (00:37 as read) is not used.
+  - No BEFORE 0:00 boxes are ticked.
+- **EEG.** Every gate passed:
+  - 527,424 samples at 512 Hz (1030.1 s); o at 183.7 s, p at 1028.2 s.
+  - Scaling OK; signal std 118.2 counts, 1,911 distinct values.
+  - Held 2.7%, with the worst full 10 s at 3.7%; rail 0.003%; no holds. The loader's
+    worst-segment line names the final 0.12 s stub (6.3%); the gate is on the whole file.
+  - 48 events, all 12 codes, no drift codes; the readers agree.
+- **Windows.** All 53 grid slots kept:
+
+  | Phase | Duration | Grid slots | Kept |
+  |---|---:|---:|---:|
+  | rest | 178.4 s | 13 | 13 |
+  | task A | 186.0 s | 12 | 12 |
+  | recovery A | 121.9 s | 8 | 8 |
+  | task B | 185.8 s | 13 | 13 |
+  | recovery B | 116.6 s | 7 | 7 |
+
+  - In calibration mode S10 contributes 36 binary rows (11 rest, 12 task A, 13 task B).
+  - Task A was rated 4 (moderate, 12 windows) and task B 4 (moderate, 13 windows).
+- **Sheet times against the markers** (sheet − 180 s + o). Every reading falls in its own
+  phase:
+  - P1 is 23.2 s after q, and P2 60.2 s before a.
+  - P3 is 28.3 s after w, and P4 32.7 s before s.
+  - P5 is 26.1 s after r, and P6 34.7 s before f.
+- **Heart rate (`d_hr`).** The SpO₂ screen excluded nothing; the lowest reading was 95
+  (B3, BP5).
+  - Under B1–B2 the baseline is 59.5 bpm; under B2–B3 it is 61.0 bpm (B3's pulse was 62).
+  - `d_hr` covers 39 of 39 windows under both the primary and the sensitivity variant, and
+    no reading is older than 180 s.
+  - Rest uses P1 ×9 and P2 ×5. Task A uses P3 ×10 and P4 ×2. Task B uses P5 ×10 and P6 ×3.
+- **Cuffs.** No scored window overlaps a cuff zone. B1–B3 have no recorded times.
+  - BP4's zone (597.7–653.7 s; start 10:04, shown 10:40) starts 36.3 s after the s marker
+    (47.7 s after the last scored task A window). It ends 40.1 s before the d marker and
+    58.8 s before the first scored task B window.
+  - BP5's zone (923.7–975.7 s) starts 30.3 s after the f marker (36.2 s after the last
+    scored task B window).
+- **Blood-pressure reactivity** (mmHg). **The unsettled-baseline flag is not raised:** B1
+  and B2 systolic are 107 and 113, a spread of 6.
+
+  | Reading | SBP | DBP | MAP | PP | Δ MAP (B1–B2) | Δ PP (B1–B2) | Δ MAP (B2–B3) | Δ PP (B2–B3) |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | B1 | 107 | 59 | 75.0 | 48 | −1.3 | −2.5 | −2.5 | −3.0 |
+  | B2 | 113 | 60 | 77.7 | 53 | +1.3 | +2.5 | +0.2 | +2.0 |
+  | B3 | 110 | 61 | 77.3 | 49 | +1.0 | −1.5 | −0.2 | −2.0 |
+  | BP4 | 111 | 61 | 77.7 | 50 | +1.3 | −0.5 | +0.2 | −1.0 |
+  | BP5 | 111 | 60 | 77.0 | 51 | +0.7 | +0.5 | −0.5 | 0.0 |
+
+- **Colour flag:** `missing`.
+- **Runs (`src/own_runs.py --ingest-check`).** The exercise rule still removes only S04
+  and S07.
+  - Primary: 268 binary / 191 three-class rows (S01–S03, S05, S06, S08–S10; +36 / +25
+    from S10).
+  - Sensitivity: 338 / 241 rows (S01–S10).
+  - A and B + C (under both baselines) matched the windows file; REVE and EEGNet were
+    skipped and their rows checked. B was identified in every fold, and nothing was
+    written to `reports/predictions/`.
+  - In `fold_coverage.csv`, S10's held-out folds are covered. Held-out S03 (three-class,
+    primary run) is still the only uncovered fold.
+
 **Partly written shown time (rule fixed 2026-11-02, before any metric was viewed).**
 - **The rule.** A cuff reading whose shown time is written only in part (minute known,
   seconds missing, e.g. "10:") uses the latest time the written part allows ("10:59").

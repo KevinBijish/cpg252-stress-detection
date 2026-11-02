@@ -6,6 +6,7 @@ own,binary,primary,5,rest;task,rest;task,False
 own,binary,primary,6,rest;task,rest;task,False
 own,binary,primary,8,rest;task,rest;task,False
 own,binary,primary,9,rest;task,rest;task,False
+own,binary,primary,10,rest;task,rest;task,False
 own,binary,sensitivity,1,rest;task,rest;task,False
 own,binary,sensitivity,2,rest;task,rest;task,False
 own,binary,sensitivity,3,rest;task,rest;task,False
@@ -15,6 +16,7 @@ own,binary,sensitivity,6,rest;task,rest;task,False
 own,binary,sensitivity,7,rest;task,rest;task,False
 own,binary,sensitivity,8,rest;task,rest;task,False
 own,binary,sensitivity,9,rest;task,rest;task,False
+own,binary,sensitivity,10,rest;task,rest;task,False
 own,three,primary,1,low;moderate;high,moderate;high,False
 own,three,primary,2,low;moderate;high,moderate,False
 own,three,primary,3,moderate;high,low,True
@@ -22,6 +24,7 @@ own,three,primary,5,low;moderate;high,high,False
 own,three,primary,6,low;moderate;high,moderate;high,False
 own,three,primary,8,low;moderate;high,moderate;high,False
 own,three,primary,9,low;moderate;high,moderate,False
+own,three,primary,10,low;moderate;high,moderate,False
 own,three,sensitivity,1,low;moderate;high,moderate;high,False
 own,three,sensitivity,2,low;moderate;high,moderate,False
 own,three,sensitivity,3,low;moderate;high,low,False
@@ -31,3 +34,4 @@ own,three,sensitivity,6,low;moderate;high,moderate;high,False
 own,three,sensitivity,7,low;moderate;high,low;moderate,False
 own,three,sensitivity,8,low;moderate;high,moderate;high,False
 own,three,sensitivity,9,low;moderate;high,moderate,False
+own,three,sensitivity,10,low;moderate;high,moderate,False

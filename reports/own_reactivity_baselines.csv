@@ -44,6 +44,11 @@ S09,primary,B2,baseline,True,85.0,48.0,-1.5,-1.5,False
 S09,primary,B3,independent rest,False,88.33,49.0,1.83,-0.5,False
 S09,primary,BP4,post-task-A (recovery),False,85.67,41.0,-0.83,-8.5,True
 S09,primary,BP5,post-task-B (recovery),False,89.33,49.0,2.83,-0.5,False
+S10,primary,B1,baseline,True,75.0,48.0,-1.33,-2.5,False
+S10,primary,B2,baseline,True,77.67,53.0,1.33,2.5,False
+S10,primary,B3,independent rest,False,77.33,49.0,1.0,-1.5,False
+S10,primary,BP4,post-task-A (recovery),False,77.67,50.0,1.33,-0.5,False
+S10,primary,BP5,post-task-B (recovery),False,77.0,51.0,0.67,0.5,False
 S01,baseline_b23,B1,first reading (not in baseline),False,105.33,49.0,6.0,-3.0,False
 S01,baseline_b23,B2,baseline,True,101.67,53.0,2.33,1.0,False
 S01,baseline_b23,B3,baseline,True,97.0,51.0,-2.33,-1.0,False
@@ -89,3 +94,8 @@ S09,baseline_b23,B2,baseline,True,85.0,48.0,-1.67,-0.5,False
 S09,baseline_b23,B3,baseline,True,88.33,49.0,1.67,0.5,False
 S09,baseline_b23,BP4,post-task-A (recovery),False,85.67,41.0,-1.0,-7.5,True
 S09,baseline_b23,BP5,post-task-B (recovery),False,89.33,49.0,2.67,0.5,False
+S10,baseline_b23,B1,first reading (not in baseline),False,75.0,48.0,-2.5,-3.0,False
+S10,baseline_b23,B2,baseline,True,77.67,53.0,0.17,2.0,False
+S10,baseline_b23,B3,baseline,True,77.33,49.0,-0.17,-2.0,False
+S10,baseline_b23,BP4,post-task-A (recovery),False,77.67,50.0,0.17,-1.0,False
+S10,baseline_b23,BP5,post-task-B (recovery),False,77.0,51.0,-0.5,0.0,False

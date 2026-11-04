@@ -2000,17 +2000,15 @@ This is a quality and pipeline record only; no model result is reported.
     sheet within −0.04 to +5.5 s. The sheet's file field carries a name and "(11)", not
     `S11.gdf`; the file is S11's by that number and by its markers.
   - **Task A counts and the Stroop tally (3)** come from the answer key photo, with the
-    experimenter's confirmation on 2026-11-04 of the two values below. The tally is
+    experimenter's confirmation on 2026-11-04 of the three values below. The tally is
     handwritten beside the restart boxes.
     - **The first restart box is scribbled out.** The experimenter confirmed it was a real
       restart, crossed out by mistake. Its value is not legible; it is recorded as 0, the
-      only value consistent with the written total given a final step of 6:
-      0 + 2 + 17 + 25 + 6 = 50.
-    - **The final step is recorded as 6, as the experimenter confirmed.** The box is
-      written over: a blotted character followed by a clear 7. With 7 the boxes would sum
-      to 51, not the written 50. The difference between the legible digit and the
-      confirmed value was reported for a decision at ingest.
-    - So `restarts` is 4, `restart_steps` 0;2;17;25, `final_step` 6 and
+      only value consistent with the written total: 0 + 1 + 17 + 25 + 7 = 50.
+    - **The second restart box is 1,** as the experimenter confirmed.
+    - **The final step is 7,** as the experimenter confirmed. The box is written over: a
+      blotted character followed by a clear 7.
+    - So `restarts` is 4, `restart_steps` 0;1;17;25, `final_step` 7 and
       `total_subtractions` 50. The counts enter no label, window or fold.
   - **`caffeine_2h` N, `exercise_2h` N and `smoker` Y,** from the experimenter's report on
     2026-11-04. The sheet's screening block was empty; `last_smoked` and the other screening

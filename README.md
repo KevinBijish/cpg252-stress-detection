@@ -1992,6 +1992,99 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S11, the eleventh participant (real data, recorded 2026-11-01, ingested 2026-11-04).**
+This is a quality and pipeline record only; no model result is reported.
+- **Provenance.**
+  - **File.** `S11.gdf` is 4,518,696 bytes (564,736 samples). Its hash, length and first
+    60 s match no other recording, and every key was pressed once. All 12 markers fit this
+    sheet within −0.04 to +5.5 s. The sheet's file field carries a name and "(11)", not
+    `S11.gdf`; the file is S11's by that number and by its markers.
+  - **Task A counts and the Stroop tally (3)** come from the answer key photo, with the
+    experimenter's confirmation on 2026-11-04 of the two values below. The tally is
+    handwritten beside the restart boxes.
+    - **The first restart box is scribbled out.** The experimenter confirmed it was a real
+      restart, crossed out by mistake. Its value is not legible; it is recorded as 0, the
+      only value consistent with the written total given a final step of 6:
+      0 + 2 + 17 + 25 + 6 = 50.
+    - **The final step is recorded as 6, as the experimenter confirmed.** The box is
+      written over: a blotted character followed by a clear 7. With 7 the boxes would sum
+      to 51, not the written 50. The difference between the legible digit and the
+      confirmed value was reported for a decision at ingest.
+    - So `restarts` is 4, `restart_steps` 0;2;17;25, `final_step` 6 and
+      `total_subtractions` 50. The counts enter no label, window or fold.
+  - **`caffeine_2h` N, `exercise_2h` N and `smoker` Y,** from the experimenter's report on
+    2026-11-04. The sheet's screening block was empty; `last_smoked` and the other screening
+    fields were not collected. Smoking is recorded only and excludes no one. With
+    `exercise_2h` = N, **S11 is in the primary run.**
+  - **The rest rating's time was written as 1:40** (expected near 6:00) and was entered as
+    written. `time_asked` is provenance only.
+  - **BP4's diastolic is entered as 68.** A mark is written over the place of its first
+    digit, before a clear 68. It enters the reactivity table only.
+  - **A time written at the top of the sheet** (23:10 as read) is not used. Pen scribbles
+    across the middle of the sheet sit over printed text, not over any written value.
+  - No BEFORE 0:00 boxes are ticked.
+- **EEG.** Every gate passed:
+  - 564,736 samples at 512 Hz (1103.0 s); o at 253.4 s, p at 1098.6 s. The recording began
+    earlier before B1 than usual: B1's scheduled time is 73.4 s into the file.
+  - Scaling OK; signal std 315.7 counts, 3,572 distinct values.
+  - **Held 5.6% against the 6% gate,** with the worst 10 s at 35.6% (50–60 s). Rail is 1.11%.
+    - The worst stretch is in the first 70 s, before B1's scheduled time (held 19.0%,
+      rail 15.9%). From o to p, held is 4.7% and rail 0.03%.
+    - Holds: nine, of which five are in that first stretch. The others fall at 346.3 s
+      (rest), 438.5 s (between phases), 504.5 s (task A) and 676.0 s (recovery A).
+  - 48 events, all 12 codes, no drift codes; the readers agree.
+- **Windows.** 47 of 53 grid slots kept:
+
+  | Phase | Duration | Grid slots | Dropped for holds | Kept |
+  |---|---:|---:|---:|---:|
+  | rest | 179.8 s | 12 | 2 | 10 |
+  | task A | 182.4 s | 13 | 2 | 11 |
+  | recovery A | 118.2 s | 8 | 2 | 6 |
+  | task B | 182.9 s | 13 | 0 | 13 |
+  | recovery B | 114.5 s | 7 | 0 | 7 |
+
+  - In calibration mode S11 contributes 32 binary rows (8 rest, 11 task A, 13 task B).
+  - Task A was rated 3 (low, 11 windows) and task B 2 (low, 13 windows).
+- **Sheet times against the markers** (sheet − 180 s + o). Every reading falls in its own
+  phase:
+  - P1 is 24.3 s after q, and P2 60.6 s before a.
+  - P3 is 23.7 s after w, and P4 33.6 s before s.
+  - P5 is 23.6 s after r, and P6 34.3 s before f.
+- **Heart rate (`d_hr`).** The SpO₂ screen excluded nothing; every reading was 99.
+  - Under B1–B2 the baseline is 84.0 bpm; under B2–B3 it is 85.5 bpm (B3's pulse was 84).
+  - `d_hr` covers 35 of 35 windows under both the primary and the sensitivity variant, and
+    no reading is older than 180 s.
+  - Rest uses P1 ×6 and P2 ×5. Task A uses P3 ×8 and P4 ×3. Task B uses P5 ×10 and P6 ×3.
+- **Cuffs.** No scored window overlaps a cuff zone. B1–B3 have no recorded times.
+  - BP4's zone (663.4–713.4 s; start 10:00, shown 10:30) starts 31.4 s after the s marker
+    (38.4 s after the last scored task A window). It ends 50.0 s before the d marker and
+    74.1 s before the first scored task B window.
+  - BP5's zone (994.4–1053.4 s; start 15:31, shown 16:10) starts 31.7 s after the f marker
+    (31.9 s after the last scored task B window).
+- **Blood-pressure reactivity** (mmHg). **The unsettled-baseline flag is not raised:** B1
+  and B2 systolic are 107 and 112, a spread of 5.
+
+  | Reading | SBP | DBP | MAP | PP | Δ MAP (B1–B2) | Δ PP (B1–B2) | Δ MAP (B2–B3) | Δ PP (B2–B3) |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | B1 | 107 | 66 | 79.7 | 41 | −1.5 | −1.5 | −3.5 | 0.0 |
+  | B2 | 112 | 68 | 82.7 | 44 | +1.5 | +1.5 | −0.5 | +3.0 |
+  | B3 | 109 | 71 | 83.7 | 38 | +2.5 | −4.5 | +0.5 | −3.0 |
+  | BP4 | 111 | 68 | 82.3 | 43 | +1.2 | +0.5 | −0.8 | +2.0 |
+  | BP5 | 113 | 69 | 83.7 | 44 | +2.5 | +1.5 | +0.5 | +3.0 |
+
+- **Colour flag:** `missing`.
+- **Runs (`src/own_runs.py --ingest-check`).** The exercise rule still removes only S04
+  and S07.
+  - Primary: 300 binary / 215 three-class rows (S01–S03, S05, S06, S08–S11; +32 / +24
+    from S11).
+  - Sensitivity: 370 / 265 rows (S01–S11).
+  - A and B + C (under both baselines) matched the windows file; REVE and EEGNet were
+    skipped and their rows checked. B was identified in every fold, and nothing was
+    written to `reports/predictions/`.
+  - In `fold_coverage.csv`, every fold is now covered: held-out S03 (three-class, primary
+    run) was uncovered until S11, and is covered by S11 alone. S03 and S11 are the only
+    primary-run subjects reporting low.
+
 **S10, the tenth participant (real data, recorded 2026-11-01, ingested 2026-11-02).**
 This is a quality and pipeline record only; no model result is reported.
 - **Provenance.**

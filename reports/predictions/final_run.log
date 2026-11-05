@@ -1,0 +1,105 @@
+own_runs --final | 2026-11-05 17:45:03 UTC | commit 5737a00
+No metric is computed, printed or written.
+EEGNet device: cuda (NVIDIA GeForce RTX 3050 4GB Laptop GPU; torch 2.14.1+cu130, CUDA 13.0; CUBLAS_WORKSPACE_CONFIG=:4096:8) (one device for the whole run)
+REVE device: cpu (fixed; batch size 1)
+Re-extracting own REVE embeddings (src/extract_reve.py --datasets own)
+  REVE device: cpu (fixed; batch size 1)
+  subject rule [sensitivity] own: kept subjects [4, 7] (sensitivity run)
+  REVE: 1 channel x 27 patches x 512 dims per window | pooled=True -> 512 features | pooled=False -> 13824 features
+  own     window      pooled -> (1038, 512) data\embeddings\own_pooled_window.npz
+  own     calibration pooled -> (1038, 512) data\embeddings\own_pooled_calibration.npz
+  own     recording   pooled -> (1038, 512) data\embeddings\own_pooled_recording.npz
+
+=== primary subject set
+  rows own_binary: 435 from subjects [1, 2, 3, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15] (windows file + subject filter)
+  rows own_three: 262 from subjects [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] (windows file + subject filter)
+  rated tasks own_three: 22 from 11 subjects
+  rows own_rated_binary: 262 from subjects [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] (windows file + subject filter)
+  rated tasks own_rated_binary: 22 from 11 subjects
+  A              primary         own_binary rows 435 | held out [1, 2, 3, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15] ok
+  A              primary         own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+  A              primary         own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+  B+C primary    primary         own_binary rows 435 | held out [1, 2, 3, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15] ok | d_hr on 407/435 | B identified 13/13
+  B primary      primary         own_binary rows 435 | held out [1, 2, 3, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15] ok | scored on 407/435
+  B+C primary    primary         own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | d_hr on 259/262 | B identified 11/11 | tasks 22
+  B primary      primary         own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | scored on 259/262 | tasks 22
+  B+C primary    primary         own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | d_hr on 259/262 | B identified 11/11 | tasks 22
+  B primary      primary         own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | scored on 259/262 | tasks 22
+  B+C baseline_b23 primary         own_binary rows 435 | held out [1, 2, 3, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15] ok | d_hr on 407/435 | B identified 13/13
+  B baseline_b23 primary         own_binary rows 435 | held out [1, 2, 3, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15] ok | scored on 407/435
+  B+C baseline_b23 primary         own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | d_hr on 259/262 | B identified 11/11 | tasks 22
+  B baseline_b23 primary         own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | scored on 259/262 | tasks 22
+  B+C baseline_b23 primary         own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | d_hr on 259/262 | B identified 11/11 | tasks 22
+  B baseline_b23 primary         own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | scored on 259/262 | tasks 22
+  REVE           primary         own_binary rows 435 | held out [1, 2, 3, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15] ok
+  REVE           primary         own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+  REVE           primary         own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+  EEGNet         primary         own_binary rows 435 | held out [1, 2, 3, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15] ok
+  EEGNet         primary         own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+  EEGNet         primary         own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+
+=== sensitivity subject set
+  rows own_binary: 505 from subjects [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] (windows file + subject filter)
+  rows own_three: 312 from subjects [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] (windows file + subject filter)
+  rated tasks own_three: 26 from 13 subjects
+  rows own_rated_binary: 312 from subjects [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] (windows file + subject filter)
+  rated tasks own_rated_binary: 26 from 13 subjects
+  A              sensitivity     own_binary rows 505 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] ok
+  A              sensitivity     own_three  rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | tasks 26
+  A              sensitivity     own_rated_binary rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | tasks 26
+  B+C primary    sensitivity     own_binary rows 505 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] ok | d_hr on 477/505 | B identified 15/15
+  B primary      sensitivity     own_binary rows 505 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] ok | scored on 477/505
+  B+C primary    sensitivity     own_three  rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | d_hr on 309/312 | B identified 13/13 | tasks 26
+  B primary      sensitivity     own_three  rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | scored on 309/312 | tasks 26
+  B+C primary    sensitivity     own_rated_binary rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | d_hr on 309/312 | B identified 13/13 | tasks 26
+  B primary      sensitivity     own_rated_binary rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | scored on 309/312 | tasks 26
+  B+C baseline_b23 sensitivity     own_binary rows 505 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] ok | d_hr on 477/505 | B identified 15/15
+  B baseline_b23 sensitivity     own_binary rows 505 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] ok | scored on 477/505
+  B+C baseline_b23 sensitivity     own_three  rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | d_hr on 309/312 | B identified 13/13 | tasks 26
+  B baseline_b23 sensitivity     own_three  rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | scored on 309/312 | tasks 26
+  B+C baseline_b23 sensitivity     own_rated_binary rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | d_hr on 309/312 | B identified 13/13 | tasks 26
+  B baseline_b23 sensitivity     own_rated_binary rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | scored on 309/312 | tasks 26
+  REVE           sensitivity     own_binary rows 505 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] ok
+  REVE           sensitivity     own_three  rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | tasks 26
+  REVE           sensitivity     own_rated_binary rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | tasks 26
+  EEGNet         sensitivity     own_binary rows 505 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] ok
+  EEGNet         sensitivity     own_three  rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | tasks 26
+  EEGNet         sensitivity     own_rated_binary rows 312 | held out [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15] ok | tasks 26
+
+=== integrity_check subject set
+  rows own_binary: 366 from subjects [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] (windows file + subject filter)
+  rows own_three: 262 from subjects [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] (windows file + subject filter)
+  rated tasks own_three: 22 from 11 subjects
+  rows own_rated_binary: 262 from subjects [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] (windows file + subject filter)
+  rated tasks own_rated_binary: 22 from 11 subjects
+  A              integrity_check own_binary rows 366 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok
+  A              integrity_check own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+  A              integrity_check own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+  B+C primary    integrity_check own_binary rows 366 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | d_hr on 363/366 | B identified 11/11
+  B primary      integrity_check own_binary rows 366 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | scored on 363/366
+  B+C primary    integrity_check own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | d_hr on 259/262 | B identified 11/11 | tasks 22
+  B primary      integrity_check own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | scored on 259/262 | tasks 22
+  B+C primary    integrity_check own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | d_hr on 259/262 | B identified 11/11 | tasks 22
+  B primary      integrity_check own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | scored on 259/262 | tasks 22
+  B+C baseline_b23 integrity_check own_binary rows 366 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | d_hr on 363/366 | B identified 11/11
+  B baseline_b23 integrity_check own_binary rows 366 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | scored on 363/366
+  B+C baseline_b23 integrity_check own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | d_hr on 259/262 | B identified 11/11 | tasks 22
+  B baseline_b23 integrity_check own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | scored on 259/262 | tasks 22
+  B+C baseline_b23 integrity_check own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | d_hr on 259/262 | B identified 11/11 | tasks 22
+  B baseline_b23 integrity_check own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | scored on 259/262 | tasks 22
+  REVE           integrity_check own_binary rows 366 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok
+  REVE           integrity_check own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+  REVE           integrity_check own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+  EEGNet         integrity_check own_binary rows 366 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok
+  EEGNet         integrity_check own_three  rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+  EEGNet         integrity_check own_rated_binary rows 262 | held out [1, 2, 3, 5, 6, 8, 9, 11, 13, 14, 15] ok | tasks 22
+
+fold coverage -> reports\fold_coverage.csv
+measurement table -> reports\own_baselines.csv
+measurement table -> reports\own_reactivity_baselines.csv
+measurement table -> reports\own_baseline_unsettled.csv
+measurement table -> reports\own_bp_vs_ratings.csv
+measurement table -> reports\own_spo2_rest_task.csv
+stage timings (s): REVE extraction 529.5; load vitals 0.8; rows and band-power features 2.0; task tables 0.5; A (band power) 5.7; B + C (primary) 60.8; B alone (primary) 0.9; B + C (baseline_b23) 60.6; B alone (baseline_b23) 0.9; REVE probe 24.1; EEGNet 1309.2; fold coverage and tables 0.5
+total 2005.6 s (wall clock)
+ALL CHECKS OK

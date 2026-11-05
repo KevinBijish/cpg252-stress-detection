@@ -1,0 +1,12 @@
+subject,n_windows,n_bp_observed,n_distinct_bp_vectors,b_identified,alpha_eeg
+1,32,29,4,True,0.2
+2,35,35,6,True,0.4
+3,36,36,6,True,0.3
+5,34,34,5,True,0.6
+6,33,33,4,True,0.2
+8,27,27,5,True,0.8
+9,35,35,5,True,0.2
+11,32,32,5,True,0.9
+13,37,37,6,True,0.2
+14,31,31,4,True,0.5
+15,34,34,5,True,0.2

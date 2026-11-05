@@ -2790,6 +2790,11 @@ viewed).**
   with its output in a temporary folder, deleted at the end, and leaves `data/embeddings` and
   `manifest.csv` untouched. It compares no held-out prediction with a label. The full run took
   42.0 min: REVE extraction 7.9 min (CPU), EEGNet 32.9 min (RTX 3050), everything else 1.2 min.
+- **Final run and frozen models (2026-11-05, S01–S15; both at commit 5737a00; no metric computed).**
+  - `--final` took 33.4 min: REVE extraction 8.8 min (CPU), EEGNet 21.8 min (RTX 3050), everything
+    else 2.8 min. Predictions: `reports/predictions/final_*`; log: `final_run.log`.
+  - `--freeze` took 1.2 min and saved 63 models to `data/models/frozen/` (untracked), each hashed in
+    `manifest.csv` (dataset `frozen_models`). The scorer for the confirmation set is not yet built.
 - **Per-ingest checks verify rows and folds only** (18 s on S01–S08): `python src/own_runs.py --ingest-check`,
   used for every new participant from S09 on.
   - Row counts and held-out subjects for every model and condition come from the windows

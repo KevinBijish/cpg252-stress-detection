@@ -1831,9 +1831,11 @@ The headline rule depends on ratings only, never on model output.
     band) is the headline if each class has at least 3 subjects;
   - (c) otherwise `own_binary` (task vs rest) is the headline.
 
-  All conditions are always reported. At the time of writing (S01–S15, with S10's and S12's
-  task ratings missing), the label counts meet (a) in the primary set: low 3 subjects (S03,
-  S11, S15), moderate 8, high 4. The rule is re-checked on the final labels.
+  All conditions are always reported.
+
+  **Applied on the final labels (2026-11-05): rule (a) is met, so `own_three` is the headline.**
+  In the primary set, with S10's and S12's task ratings missing: low 3 subjects (S03, S11, S15),
+  moderate 8 (S01, S02, S06, S08, S09, S13, S14, S15), high 4 (S01, S05, S06, S08).
 - **Metric.** The one the repo already defines: **balanced accuracy and macro-F1**
   (CLAUDE.md rule 4, `src/evaluation.py`).
   - Window level: pooled out-of-fold, mean ± std across seeds 13, 29, 47, with a subject-level
@@ -1863,8 +1865,23 @@ The headline rule depends on ratings only, never on model output.
     (`reports/own_spo2_rest_task.csv`). It is never a model feature.
 - **Subject sets.** Every result is reported for the primary, exercise-sensitivity and
   `integrity_check` subject sets, and under both baselines where `d_hr` is used.
-- **End of collection:** 20 participants ingested or 16 Nov 2026, whichever comes first. The
-  final run (`src/own_runs.py --final`) happens after that. **Unblinding: 18 Nov 2026.**
+- **End of collection: closed on 2026-11-05 with 15 participants (S01–S15),** because no further
+  session can take place before the planned end date of 16 Nov 2026. The decision depends on
+  scheduling only, not on any model output. (The plan until then was 20 participants or 16 Nov
+  2026, whichever came first, with unblinding on 18 Nov 2026.) The final run
+  (`src/own_runs.py --final`) happens after that. **Unblinding: 7 Nov 2026.**
+- **Confirmation set (pre-declared 2026-11-05).** Participants recorded after collection closed
+  (S16 onwards) are never used for training.
+  - **Frozen models.** Before unblinding, `src/own_runs.py --freeze` trains each model (A; B
+    alone and C under both baselines; the REVE probe; EEGNet, with seed 13 fixed and recorded)
+    once on all subjects of each subject set, for each condition. It saves the fitted models
+    and records a hash of each saved file in `manifest.csv`. It computes no metric. The only
+    comparison with a label is what fitting requires, including C's weight α, chosen on the
+    inner folds of those training subjects as in every other fold.
+  - **Later participants** are ingested as usual, then scored once by the frozen models, and
+    reported separately as a confirmation result, never pooled with S01–S15.
+  - **In code:** `evaluation.CONFIRMATION_FROM` removes S16 onwards from every subject set before
+    any fold or fit, in every script that loads the data.
 - **What the code does before unblinding.** `--ingest-check` checks rows, folds and rated tasks
   for all three own conditions, in all three sets, with no metric. `--final` also writes the
   task tables (`final_task_*.csv`) and B's predictions (`final_b_*.csv`), and compares nothing

@@ -69,31 +69,39 @@ def describe_device(device):
     return f"cpu ({torch.get_num_threads()} threads; torch {torch.__version__})"
 
 
+def train_eegnet(Xtr, ytr, n_classes, seed, device="cpu"):
+    """The fitted model (eval mode), under the fixed settings; every EEGNet here trains
+    through this. device: a resolved device ('cpu' or 'cuda', from resolve_device)."""
+    from braindecode.models import EEGNet
+    dev = torch.device(device)
+    torch.manual_seed(seed)
+    g = torch.Generator().manual_seed(seed)          # shuffling stays on the CPU
+    model = EEGNet(n_chans=1, n_outputs=n_classes, n_times=Xtr.shape[-1]).to(dev)
+    counts = np.bincount(ytr, minlength=n_classes).astype(float)
+    w = np.where(counts > 0, len(ytr) / (n_classes * np.maximum(counts, 1)), 0.0)
+    lossf = nn.CrossEntropyLoss(weight=torch.tensor(w, dtype=torch.float32, device=dev))
+    opt = torch.optim.Adam(model.parameters(), lr=LR, weight_decay=0.0)
+    X, y = torch.from_numpy(Xtr).to(dev), torch.from_numpy(ytr.astype(np.int64)).to(dev)
+    model.train()
+    for _ in range(EPOCHS):
+        order = torch.randperm(len(X), generator=g)
+        for i in range(0, len(X), BATCH):
+            b = order[i:i + BATCH].to(dev)
+            opt.zero_grad()
+            lossf(model(X[b]), y[b]).backward()
+            opt.step()
+    model.eval()
+    return model
+
+
 def fit_predict_factory(n_classes, device="cpu", proba=False):
     """device: a resolved device ('cpu' or 'cuda', from resolve_device). proba: return the
     softmax matrix (one column per class index) in place of the predicted classes; training
     is identical."""
-    from braindecode.models import EEGNet
     dev = torch.device(device)
 
     def fit_predict(Xtr, ytr, Xte, seed):
-        torch.manual_seed(seed)
-        g = torch.Generator().manual_seed(seed)          # shuffling stays on the CPU
-        model = EEGNet(n_chans=1, n_outputs=n_classes, n_times=Xtr.shape[-1]).to(dev)
-        counts = np.bincount(ytr, minlength=n_classes).astype(float)
-        w = np.where(counts > 0, len(ytr) / (n_classes * np.maximum(counts, 1)), 0.0)
-        lossf = nn.CrossEntropyLoss(weight=torch.tensor(w, dtype=torch.float32, device=dev))
-        opt = torch.optim.Adam(model.parameters(), lr=LR, weight_decay=0.0)
-        X, y = torch.from_numpy(Xtr).to(dev), torch.from_numpy(ytr.astype(np.int64)).to(dev)
-        model.train()
-        for _ in range(EPOCHS):
-            order = torch.randperm(len(X), generator=g)
-            for i in range(0, len(X), BATCH):
-                b = order[i:i + BATCH].to(dev)
-                opt.zero_grad()
-                lossf(model(X[b]), y[b]).backward()
-                opt.step()
-        model.eval()
+        model = train_eegnet(Xtr, ytr, n_classes, seed, device)
         with torch.no_grad():
             out = model(torch.from_numpy(Xte).to(dev))
             if proba:

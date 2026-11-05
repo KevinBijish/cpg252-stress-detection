@@ -461,6 +461,61 @@ def test_exercise_rule_is_a_subject_filter_before_folds():
     print("PASS exercise rule: Y removed from the primary run before folds, kept in sensitivity")
 
 
+def test_confirmation_set_never_enters_any_subject_set():
+    import pandas as pd
+    import evaluation as E
+    assert E.CONFIRMATION_FROM["own"] == 16
+    d = {"subject": np.repeat([1, 15, 16, 17], 2), "y_binary": np.tile([0, 1], 4), "fs": 200}
+    ta = pd.DataFrame({"subject": [1, 15, 16, 17], "exercise_2h": ["N", "N", "N", "N"]})
+    for run in E.RUNS:
+        out = E.apply_subject_rule(d, "own", run, task_a=ta)
+        assert sorted(set(out["subject"].tolist())) == [1, 15] and out["fs"] == 200
+    assert len(set(E.apply_subject_rule(d, "eegmat", "primary", task_a=ta)["subject"].tolist())) == 4
+    print("PASS confirmation set: S16 onwards left out of every subject set")
+
+
+def test_frozen_models_round_trip_and_are_hashed():
+    import tempfile
+    import pandas as pd
+    import torch
+    import evaluation as E
+    import eegnet_probe as EP
+    import manifest
+    import own_runs as O
+    rng = np.random.default_rng(0)
+    y = np.tile([0, 1], 12)
+    F = rng.normal(size=(24, 2)) + y[:, None] * 3
+    Z = rng.normal(size=(12, 1, 5000)).astype(np.float32)
+    ez = np.tile([0, 1], 6)
+    keep = (EP.EPOCHS, manifest.MANIFEST)
+    with tempfile.TemporaryDirectory(dir=ROOT) as d:
+        try:
+            EP.EPOCHS = 1
+            manifest.MANIFEST = os.path.join(d, "manifest.csv")
+            a = O.save_frozen({"model": E._model(13).fit(F, y)}, os.path.join(d, "frozen_a.joblib"))
+            back = O.load_frozen(a)
+            assert (back["model"].predict(F) == E._model(13).fit(F, y).predict(F)).all()
+            model = EP.train_eegnet(Z, ez, 2, 13, "cpu")
+            e = O.save_frozen_eegnet(model, {"seed": 13, "n_classes": 2, "n_times": 5000},
+                                     os.path.join(d, "frozen_eegnet.pt"))
+            again = O.load_frozen_eegnet(e)
+            with torch.no_grad():
+                x = torch.from_numpy(Z)
+                assert torch.allclose(model(x), again(x))
+            meta = {a: {"model": "a"}, e: {"model": "eegnet", "seed": 13}}
+            manifest.update("frozen_models", [a, e], meta=meta)
+            m = pd.read_csv(manifest.MANIFEST).set_index("dataset").loc["frozen_models"]
+            assert len(m) == 2 and set(m["sha256"]) == {manifest.sha256(a), manifest.sha256(e)}
+            same = EP.fit_predict_factory(2, "cpu")(Z[:8], ez[:8], Z[8:], 13)
+            trained = EP.train_eegnet(Z[:8], ez[:8], 2, 13, "cpu")
+            with torch.no_grad():
+                direct = trained(torch.from_numpy(Z[8:])).argmax(1).numpy()
+            assert (same == direct).all()
+        finally:
+            EP.EPOCHS, manifest.MANIFEST = keep
+    print("PASS frozen models: saved, reloaded with the same outputs, hashed; EEGNet settings unchanged")
+
+
 def test_own_rated_binary_uses_the_existing_cut_points_and_own_three_rows():
     import evaluation as E
     bands = {n: L.rating_class_from_number(n) for n in range(11)}
@@ -729,6 +784,8 @@ if __name__ == "__main__":
     test_short_rest_refused_in_samples()
     test_exercise_rule_is_a_subject_filter_before_folds()
     test_integrity_check_run_removes_declared_subjects_too()
+    test_confirmation_set_never_enters_any_subject_set()
+    test_frozen_models_round_trip_and_are_hashed()
     test_own_rated_binary_uses_the_existing_cut_points_and_own_three_rows()
     test_task_level_table_averages_probabilities_and_scores_counts()
     test_predict_only_probabilities_match_its_predictions()

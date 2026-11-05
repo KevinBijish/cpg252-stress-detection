@@ -35,10 +35,18 @@ printed or written (2026-11-01).
         (predictions, embeddings, tables, fold coverage, log, and a copy of manifest.csv so
         the real one stays untouched), deleted when it finishes, even after a failure.
         Stage timings, the device and any error go to the console only.
+
+    python src/own_runs.py --freeze [--device auto|cuda|cpu]
+        After --final and before unblinding, once. For each subject set and condition, fits
+        each model once on all of the set's subjects and saves it to data/models/frozen/:
+        A; B alone and C under both baselines; the REVE probe; EEGNet (seed 13). Each file's
+        hash and provenance go into manifest.csv. No metric is computed; the only comparison
+        with a label is what fitting requires. It refuses to run if frozen files exist.
 """
 import argparse, os, shutil, subprocess, sys, tempfile, time, warnings
 from datetime import datetime, timezone
 
+import joblib
 import numpy as np
 import pandas as pd
 
@@ -56,6 +64,8 @@ BASELINES = (vt.BASELINE_PRIMARY, vt.BASELINE_B23)
 FOLD_INFO = ["subject", "n_windows", "n_bp_observed", "n_distinct_bp_vectors", "b_identified",
              "alpha_eeg"]                     # loso_compare's non-metric columns only
 EMB = os.path.join(ROOT, "data", "embeddings", "own_pooled_calibration.npz")
+FROZEN_DIR = os.path.join(ROOT, "data", "models", "frozen")
+FROZEN_SEED = 13                                 # every frozen model, EEGNet included
 
 
 class Log:
@@ -104,15 +114,133 @@ def hr_windows(dd, r, ycol, v_all, baseline):
     return wc, feats
 
 
+def save_frozen(obj, path):
+    """A fitted sklearn model or bundle, as one joblib file. Returns the path."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    joblib.dump(obj, path)
+    return path
+
+
+def load_frozen(path):
+    return joblib.load(path)
+
+
+def save_frozen_eegnet(model, info, path):
+    """A fitted EEGNet: its weights on the CPU, and what it takes to rebuild it."""
+    import torch
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    state = {k: v.detach().cpu() for k, v in model.state_dict().items()}
+    torch.save({"state_dict": state, **info}, path)
+    return path
+
+
+def load_frozen_eegnet(path):
+    import torch
+    from braindecode.models import EEGNet
+    saved = torch.load(path, map_location="cpu", weights_only=True)
+    model = EEGNet(n_chans=1, n_outputs=saved["n_classes"], n_times=saved["n_times"])
+    model.load_state_dict(saved["state_dict"])
+    return model.eval()
+
+
+def freeze(args):
+    """Fit and save the frozen models (results plan: confirmation set). Fits only."""
+    import eegnet_probe as EP
+    import reve_probe as RP
+    if os.path.isdir(FROZEN_DIR) and any(f.startswith("frozen_") for f in os.listdir(FROZEN_DIR)):
+        raise SystemExit(f"freeze refused: frozen models already in {FROZEN_DIR}; it is run once")
+    if not [f for f in os.listdir(E.PRED_DIR) if f.startswith("final_")]:
+        raise SystemExit("freeze refused: run --final first")
+    started = time.perf_counter()
+    times, meta = {}, {}
+    device = EP.resolve_device(args.device)
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+                            capture_output=True, text=True).stdout.strip()
+    print(f"own_runs --freeze | {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC | commit {commit}")
+    print("No metric is computed, printed or written.")
+    print(f"EEGNet device: {EP.describe_device(device)}; seed {FROZEN_SEED}")
+
+    def timed(name, t0):
+        times[name] = times.get(name, 0.0) + time.perf_counter() - t0
+
+    def record(path, model, run, cname, y, groups, names, **more):
+        meta[path] = {"model": model, "subject_set": run, "condition": cname, "seed": FROZEN_SEED,
+                      "subjects": sorted(int(s) for s in np.unique(groups)), "n_rows": int(len(y)),
+                      "classes": list(names), "code_commit": commit, **more}
+        print(f"  {os.path.basename(path)}: {len(y)} rows, {meta[path]['subjects']}", flush=True)
+
+    v_all = vt.read_vitals()
+    emb_all, _ = RP.load_checked(EMB)
+    for run in E.RUNS:
+        print(f"\n=== {run} subject set", flush=True)
+        dd, Fk = rows_for(run)
+        emb = E.apply_subject_rule(dict(emb_all), "own", run, verbose=False)
+        Z, de = EP.load_scored("own", run=run)
+        for cname in CONDS:
+            _, ycol, filt, names = E.CONDITIONS[cname]
+            r = E.condition_rows(dd, filt)
+            y, g = dd[ycol][r], dd["subject"][r]
+            stem = f"{run}_{cname}"
+            t0 = time.perf_counter()
+            path = save_frozen({"model": E._model(FROZEN_SEED).fit(Fk[r], y), "classes": np.unique(y),
+                                "class_names": names, "features": "band power, calibration subtraction"},
+                               os.path.join(FROZEN_DIR, f"frozen_a_{stem}.joblib"))
+            record(path, "A", run, cname, y, g, names)
+            timed("A", t0)
+            for baseline in BASELINES:
+                t0 = time.perf_counter()
+                wc, feats = hr_windows(dd, r, ycol, v_all, baseline)
+                path = save_frozen({**fu.fit_frozen_b(wc, feats, "label"), "baseline": baseline,
+                                    "class_names": names},
+                                   os.path.join(FROZEN_DIR, f"frozen_b_{baseline}_{stem}.joblib"))
+                record(path, "B", run, cname, y, g, names, baseline=baseline,
+                       n_observed=int((wc["hr_missing"] == 0).sum()))
+                timed(f"B alone ({baseline})", t0)
+                t0 = time.perf_counter()
+                c = fu.fit_frozen_c(wc, feats, "label", E.bandpower_fit_predict(Fk[r], y, FROZEN_SEED))
+                path = save_frozen({**c, "model_a": E._model(FROZEN_SEED).fit(Fk[r], y), "baseline": baseline,
+                                    "class_names": names},
+                                   os.path.join(FROZEN_DIR, f"frozen_c_{baseline}_{stem}.joblib"))
+                record(path, "C", run, cname, y, g, names, baseline=baseline)
+                timed(f"C ({baseline})", t0)
+            t0 = time.perf_counter()
+            er = E.condition_rows(emb, filt)
+            ey = emb[ycol][er]
+            if len(ey) != len(y) or not np.array_equal(emb["subject"][er], g):
+                raise RuntimeError(f"REVE rows differ from the windows file: {stem}")
+            path = save_frozen({"model": E._model(FROZEN_SEED).fit(emb["features"][er], ey),
+                                "classes": np.unique(ey), "class_names": names,
+                                "features": "REVE pooled, calibration normalisation"},
+                               os.path.join(FROZEN_DIR, f"frozen_reve_{stem}.joblib"))
+            record(path, "REVE probe", run, cname, ey, g, names)
+            timed("REVE probe", t0)
+            t0 = time.perf_counter()
+            zr = E.condition_rows(de, filt)
+            model = EP.train_eegnet(Z[zr], de[ycol][zr], len(names), FROZEN_SEED, device)
+            path = save_frozen_eegnet(model, {"seed": FROZEN_SEED, "n_classes": len(names),
+                                              "n_times": int(Z.shape[-1]), "class_names": list(names)},
+                                      os.path.join(FROZEN_DIR, f"frozen_eegnet_{stem}.pt"))
+            record(path, "EEGNet", run, cname, de[ycol][zr], de["subject"][zr], names, device=device)
+            timed("EEGNet", t0)
+    t0 = time.perf_counter()
+    manifest.update("frozen_models", list(meta), meta=meta)
+    timed("hash into manifest", t0)
+    print("\nstage timings (s): " + "; ".join(f"{k} {v:.1f}" for k, v in times.items()))
+    print(f"total {time.perf_counter() - started:.1f} s (wall clock); {len(meta)} frozen models")
+
+
 def main():
     ap = argparse.ArgumentParser()
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--ingest-check", action="store_true")
     mode.add_argument("--final", action="store_true")
     mode.add_argument("--rehearse", action="store_true")
+    mode.add_argument("--freeze", action="store_true")
     ap.add_argument("--device", default="auto", help="EEGNet device for --final: auto, cuda, cpu")
     args = ap.parse_args()
     warnings.filterwarnings("ignore")
+    if args.freeze:
+        return freeze(args)
     if not args.rehearse:
         return run(args)
     tmp = tempfile.mkdtemp(prefix="cpg252_rehearse_")

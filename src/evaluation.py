@@ -93,6 +93,9 @@ RUNS = ("primary", "sensitivity", "integrity_check")
 # Subjects whose sheets share identical values in several independent fields are reported
 # with and without (pre-declared 2026-11-05, before any metric was viewed; README).
 INTEGRITY_SUBJECTS = {"own": (10, 12)}
+# Collection closed 2026-11-05 with S01-S15. Later participants are the confirmation set:
+# they are scored once by the frozen models and never enter any subject set (README).
+CONFIRMATION_FROM = {"own": 16}
 
 
 def exercise_excluded(dataset, task_a=None):
@@ -117,9 +120,17 @@ def apply_subject_rule(d, dataset, run="primary", task_a=None, verbose=True):
     """Subject-level filter applied BEFORE any fold is built: in the primary run, drop the
     exercise-excluded subjects from every array; the sensitivity run keeps everyone; the
     integrity_check run drops INTEGRITY_SUBJECTS in addition to the exercise-excluded
-    subjects. Logs which subjects were removed."""
+    subjects. Every run drops the confirmation set (CONFIRMATION_FROM). Logs which subjects
+    were removed."""
     if run not in RUNS:
         raise ValueError(f"run must be one of {RUNS}")
+    cut = CONFIRMATION_FROM.get(dataset)
+    if cut is not None and (np.asarray(d["subject"]) >= cut).any():
+        m = np.asarray(d["subject"]) < cut
+        if verbose:
+            print(f"  confirmation set [{run}] {dataset}: left out subjects "
+                  f"{sorted(set(np.asarray(d['subject'])[~m].tolist()))}")
+        d = {k: (v[m] if np.ndim(v) and len(v) == len(m) else v) for k, v in d.items()}
     out = exercise_excluded(dataset, task_a)
     have = set(np.unique(d["subject"]).tolist())
     present = sorted(set(out) & have)

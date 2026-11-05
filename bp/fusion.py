@@ -402,6 +402,60 @@ def loso_b(windows: pd.DataFrame, feature_cols: list[str], label_col: str,
     return out
 
 
+def fit_frozen_b(windows: pd.DataFrame, feature_cols: list[str], label_col: str,
+                 C: float = 1.0) -> dict:
+    """Model B fitted once on the observed windows of every subject given (the confirmation
+    set's frozen model, 2026-11-05). Never fitted on a single class: model_b is then None."""
+    y = windows[label_col].to_numpy()
+    observed = (~windows["hr_missing"].to_numpy(dtype=bool) if "hr_missing" in windows.columns
+                else np.ones(len(windows), dtype=bool))
+    identified = len(np.unique(y[observed])) >= 2
+    model = (bp_model(C).fit(windows[feature_cols].to_numpy(dtype=float)[observed], y[observed])
+             if identified else None)
+    return {"model_b": model, "b_identified": identified, "classes": np.unique(y),
+            "feature_cols": list(feature_cols)}
+
+
+def fit_frozen_c(windows: pd.DataFrame, feature_cols: list[str], label_col: str,
+                 eeg_fit_predict: EEGFitPredict, group_col: str = "subject", C: float = 1.0,
+                 grid: tuple = ALPHA_GRID) -> dict:
+    """Model C's B branch and weight alpha, fitted once on every subject given. alpha comes
+    from inner LOSO over those subjects, exactly as loso_compare chooses it in a training
+    fold; that is the only comparison with a label, and it is part of fitting."""
+    y = windows[label_col].to_numpy()
+    groups = windows[group_col].to_numpy()
+    X = windows[feature_cols].to_numpy(dtype=float)
+    classes = np.unique(y)
+    eeg = _checked_eeg(eeg_fit_predict, groups, classes)
+    observed = (~windows["hr_missing"].to_numpy(dtype=bool) if "hr_missing" in windows.columns
+                else np.ones(len(windows), dtype=bool))
+    tr = np.arange(len(y))
+    pa_inner = _inner_oof(eeg, y, groups, tr, classes)
+    pb_inner = np.zeros_like(pa_inner)
+    gate_inner = np.ones(len(tr), dtype=bool)
+    for h in np.unique(groups):
+        sel = groups == h
+        pb_inner[sel], gate_inner[sel], _ = _bp_branch(X, y, observed, tr[~sel], tr[sel], classes, C)
+    alpha = select_alpha(pa_inner, pb_inner, y, groups, grid, hr_missing=gate_inner, classes=classes)
+    return {**fit_frozen_b(windows, feature_cols, label_col, C), "alpha_eeg": alpha}
+
+
+def frozen_b_proba(bundle: dict, X: np.ndarray, observed: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(posteriors, gate) of a frozen B: uniform and gated wherever it does not act."""
+    classes = bundle["classes"]
+    gate = ~np.asarray(observed, dtype=bool) | (bundle["model_b"] is None)
+    p = np.full((len(X), len(classes)), 1.0 / len(classes))
+    if (~gate).any():
+        p[~gate] = _expand(bundle["model_b"].predict_proba(X[~gate]), bundle["model_b"].classes_, classes)
+    return p, gate
+
+
+def frozen_c_proba(bundle: dict, p_eeg: np.ndarray, X: np.ndarray, observed: np.ndarray) -> np.ndarray:
+    """A frozen C's posteriors from model A's: equal to A wherever B does not act."""
+    p_b, gate = frozen_b_proba(bundle, X, observed)
+    return log_pool(p_eeg, p_b, bundle["alpha_eeg"], hr_missing=gate)
+
+
 def _b_scores(oof: pd.DataFrame, group_col: str = "subject") -> pd.DataFrame:
     rows = []
     for g, part in oof.groupby(group_col):

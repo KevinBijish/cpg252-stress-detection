@@ -1383,6 +1383,31 @@ def test_model_b_alone_is_unidentified_on_one_observed_class():
     assert (fu._b_scores(oof)["n_scored"] == 0).all()
 
 
+def test_frozen_c_weight_comes_from_inner_folds_and_gates_unobserved_windows():
+    w = _b_table()
+    def eeg(tr, te):
+        return np.tile([0.6, 0.4], (len(te), 1)), np.array([0, 1])
+    c = fu.fit_frozen_c(w, ["d_hr"], "label", eeg)
+    assert c["alpha_eeg"] in fu.ALPHA_GRID and c["b_identified"]
+    X = np.array([[-10.0], [15.0], [15.0]])
+    p_eeg = np.tile([0.6, 0.4], (3, 1))
+    p = fu.frozen_c_proba(c, p_eeg, X, np.array([True, True, False]))
+    assert np.allclose(p[2], [0.6, 0.4])                   # unobserved: C equals A
+    assert np.allclose(p.sum(axis=1), 1)
+    pb, gate = fu.frozen_b_proba(fu.fit_frozen_b(w, ["d_hr"], "label"), X, np.array([True, True, False]))
+    assert gate.tolist() == [False, False, True] and pb[0, 0] > 0.5 and pb[1, 1] > 0.5
+    assert np.allclose(pb[2], [0.5, 0.5])
+
+
+def test_frozen_b_is_never_fitted_on_one_class():
+    w = _b_table()
+    w.loc[w["label"] == 1, "hr_missing"] = 1
+    b = fu.fit_frozen_b(w, ["d_hr"], "label")
+    assert b["model_b"] is None and not b["b_identified"]
+    p, gate = fu.frozen_b_proba(b, np.array([[1.0]]), np.array([True]))
+    assert gate.all() and np.allclose(p, 0.5)
+
+
 def test_loso_compare_blind_compares_nothing_and_predicts_the_same():
     w = _b_table()
     def eeg(tr, te):

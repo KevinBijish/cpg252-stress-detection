@@ -6,10 +6,11 @@ printed or written (2026-11-01).
         - Row counts and held-out subjects for every model and condition come from the
           windows file and the subject filter (evaluation.load_dataset(run=), scored_split,
           condition_rows), under every subject set (evaluation.RUNS: primary, sensitivity,
-          integrity_check).
-        - Model A (band power) and B + C (fusion, d_hr) run under the primary baseline;
-          B + C also under baseline_b23. Their rows and folds must match. Predictions are
-          kept in memory only; nothing is written to reports/predictions/.
+          integrity_check), for own_binary, own_three and own_rated_binary.
+        - Model A (band power), B + C (fusion, d_hr) and B alone run under the primary
+          baseline; B + C and B also under baseline_b23. Their rows and folds must match. On
+          the rating conditions, each model's task table must hold every rated task.
+          Predictions are kept in memory only; nothing is written to reports/predictions/.
         - REVE and EEGNet are skipped (logged): they are trained once, in the final run.
         - reports/fold_coverage.csv is regenerated.
 
@@ -22,8 +23,10 @@ printed or written (2026-11-01).
         - Runs A and B + C under every subject set, and B + C under baseline_b23 as well.
         - Same folds, seeds and settings as every earlier run. One EEGNet device for the
           whole run (--device auto: the GPU if available), recorded in the log.
-        - Writes predictions only (reports/predictions/final_*.csv) and the run log
-          (reports/predictions/final_run.log). It refuses to run if final_* files exist.
+        - Writes predictions only (reports/predictions/final_*.csv, with window probabilities;
+          final_task_*.csv, one row per rated task and seed; final_b_*.csv, B alone) and the
+          run log (reports/predictions/final_run.log). Nothing compares a prediction with a
+          label. It refuses to run if final_* files exist.
 """
 import argparse, os, subprocess, sys, time, warnings
 from datetime import datetime, timezone
@@ -38,7 +41,8 @@ from baseline_bandpower import ROOT
 sys.path.insert(0, ROOT)
 from bp import covariates as cv, fusion as fu, markers as mk, vitals as vt  # noqa: E402
 
-CONDS = ("own_binary", "own_three")
+CONDS = ("own_binary", "own_three", "own_rated_binary")
+RATED = ("own_three", "own_rated_binary")     # scored at task level (results plan, 2026-11-05)
 BASELINES = (vt.BASELINE_PRIMARY, vt.BASELINE_B23)
 FOLD_INFO = ["subject", "n_windows", "n_bp_observed", "n_distinct_bp_vectors", "b_identified",
              "alpha_eeg"]                     # loso_compare's non-metric columns only
@@ -112,6 +116,22 @@ def main():
     log("No metric is computed, printed or written.")
     times, fails, coverage = {}, [], []
 
+    def tasks_check(model, run, cname, tag, frames, want):
+        """Task tables (prefix, seed) -> rows checked against the rated tasks; written only
+        in the final run. The tables hold probabilities and pred; nothing is compared."""
+        tables = []
+        for prefix, seed, frame in frames:
+            t = E.task_level_from_frame(frame, prefix, seed)
+            tables.append(t.assign(seed=seed if seed is not None else ""))
+            have = sorted(zip(t["subject"], t["task"]))
+            ok = have == want if prefix != "proba_B" else set(have) <= set(want)
+            fails.extend([] if ok else [f"{model} {run} {cname} tasks"])
+            if not ok:
+                log(f"  {model} {run} {cname}: task rows do not match the rated tasks")
+        if final:
+            pd.concat(tables).to_csv(os.path.join(E.PRED_DIR, f"final_task_{tag}.csv"), index=False)
+        return f" | tasks {len(tables[0])}"
+
     def stage(name, t0):
         times[name] = times.get(name, 0.0) + time.perf_counter() - t0
 
@@ -148,15 +168,18 @@ def main():
         log(f"\n=== {run} subject set")
         t0 = time.perf_counter()
         dd, Fk = rows_for(run)
-        expected = {}
+        expected, rated = {}, {}
         for cname in CONDS:
             _, ycol, filt, names = E.CONDITIONS[cname]
             r = E.condition_rows(dd, filt)
             g = dd["subject"][r]
             expected[cname] = (int(r.sum()), sorted(np.unique(g).tolist()))
-            coverage.append(E.fold_coverage(dd[ycol][r], g, names, "own", cname.split("_")[1], run))
+            coverage.append(E.fold_coverage(dd[ycol][r], g, names, "own", cname[len("own_"):], run))
             log(f"  rows {cname}: {expected[cname][0]} from subjects {expected[cname][1]} "
                 f"(windows file + subject filter)")
+            if cname in RATED:
+                rated[cname] = sorted({(int(a), str(b)) for a, b in zip(g, dd["phase_name"][r])})
+                log(f"  rated tasks {cname}: {len(rated[cname])} from {len(set(a for a, _ in rated[cname]))} subjects")
         stage("rows and band-power features", t0)
 
         t0 = time.perf_counter()
@@ -164,8 +187,12 @@ def main():
             _, ycol, filt, names = E.CONDITIONS[cname]
             r = E.condition_rows(dd, filt)
             p = E.predict_only(Fk[r], dd[ycol][r], dd["subject"][r], f"final_a_{run}_{cname}",
-                               write=final)
-            check("A", run, cname, len(p), p["subject"].unique().tolist(), expected[cname])
+                               write=final, proba=True,
+                               keys={"t_start": dd["t_start"][r], "phase_name": dd["phase_name"][r]})
+            extra = (tasks_check("A", run, cname, f"a_{run}_{cname}",
+                                 [("proba", s, p) for s in E.SEEDS], rated[cname])
+                     if cname in RATED else "")
+            check("A", run, cname, len(p), p["subject"].unique().tolist(), expected[cname], extra)
         stage("A (band power)", t0)
 
         for baseline in BASELINES:
@@ -179,14 +206,27 @@ def main():
                                            return_predictions=True)
                 info = res[FOLD_INFO].copy()          # metric columns are dropped here
                 del res
+                oof = oof.sort_values("position").reset_index(drop=True)
+                oof["phase_name"] = wc["phase_name"].to_numpy()
+                b = fu.loso_b(wc, feats, "label")     # B alone: no metric here (fusion.score_b)
+                b["phase_name"] = wc["phase_name"].to_numpy()
                 if final:
                     tag = f"final_bc_{baseline}_{run}_{cname}"
                     oof.to_csv(os.path.join(E.PRED_DIR, tag + ".csv"), index=False)
                     info.to_csv(os.path.join(E.PRED_DIR, tag + "_folds.csv"), index=False)
+                    b.to_csv(os.path.join(E.PRED_DIR, f"final_b_{baseline}_{run}_{cname}.csv"), index=False)
+                extra = (tasks_check(f"C {baseline}", run, cname, f"c_{baseline}_{run}_{cname}",
+                                     [("proba_C", None, oof)], rated[cname])
+                         if cname in RATED else "")
                 check(f"B+C {baseline}", run, cname, len(oof), info["subject"].tolist(),
                       expected[cname],
                       f" | d_hr on {int((wc['hr_missing'] == 0).sum())}/{len(wc)} | B identified "
-                      f"{int(info['b_identified'].sum())}/{len(info)}")
+                      f"{int(info['b_identified'].sum())}/{len(info)}{extra}")
+                extra = (tasks_check(f"B {baseline}", run, cname, f"b_{baseline}_{run}_{cname}",
+                                     [("proba_B", None, b[b["b_scored"]])], rated[cname])
+                         if cname in RATED else "")
+                check(f"B {baseline}", run, cname, len(b), b["subject"].unique().tolist(), expected[cname],
+                      f" | scored on {int(b['b_scored'].sum())}/{len(b)}{extra}")
             stage(f"B + C ({baseline})", t0)
 
         t0 = time.perf_counter()
@@ -198,8 +238,12 @@ def main():
                 _, ycol, filt, names = E.CONDITIONS[cname]
                 r = E.condition_rows(emb, filt)
                 p = E.predict_only(emb["features"][r], emb[ycol][r], emb["subject"][r],
-                                   f"final_reve_{run}_{cname}")
-                check("REVE", run, cname, len(p), p["subject"].unique().tolist(), expected[cname])
+                                   f"final_reve_{run}_{cname}", proba=True,
+                                   keys={"t_start": emb["t_start"][r], "phase_name": emb["phase_name"][r]})
+                extra = (tasks_check("REVE", run, cname, f"reve_{run}_{cname}",
+                                     [("proba", s, p) for s in E.SEEDS], rated[cname])
+                         if cname in RATED else "")
+                check("REVE", run, cname, len(p), p["subject"].unique().tolist(), expected[cname], extra)
             stage("REVE probe", t0)
         t0 = time.perf_counter()
         import eegnet_probe as EP
@@ -209,11 +253,17 @@ def main():
             r = E.condition_rows(de, filt)
             if final:
                 p = E.predict_only(Z[r], de[ycol][r], de["subject"][r], f"final_eegnet_{run}_{cname}",
-                                   fit_predict=EP.fit_predict_factory(len(names), device))
-                check("EEGNet", run, cname, len(p), p["subject"].unique().tolist(), expected[cname])
+                                   fit_predict=EP.fit_predict_factory(len(names), device, proba=True),
+                                   proba=True,
+                                   keys={"t_start": de["t_start"][r], "phase_name": de["phase_name"][r]})
+                extra = (tasks_check("EEGNet", run, cname, f"eegnet_{run}_{cname}",
+                                     [("proba", s, p) for s in E.SEEDS], rated[cname])
+                         if cname in RATED else "")
+                check("EEGNet", run, cname, len(p), p["subject"].unique().tolist(), expected[cname], extra)
             else:
+                extra = f" | tasks {len(rated[cname])}" if cname in RATED else ""
                 check("REVE/EEGNet", run, cname, int(r.sum()),
-                      np.unique(de["subject"][r]).tolist(), expected[cname], " | skipped, rows only")
+                      np.unique(de["subject"][r]).tolist(), expected[cname], f" | skipped, rows only{extra}")
         stage("EEGNet" if final else "REVE/EEGNet rows (skipped models)", t0)
 
     E.write_fold_coverage(coverage)

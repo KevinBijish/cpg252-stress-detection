@@ -360,6 +360,13 @@ def read_ratings(path=RATINGS_PATH, subjects=None):
     return r
 
 
+def rated_binary_from_three(y_three):
+    """own_rated_binary's label from y_three (the SAM 40 cut points, RATING_CLASS): the low
+    band is 0 (not stressed), moderate and high are 1 (stressed); -1 stays -1."""
+    y = np.asarray(y_three)
+    return np.where(y < 0, -1, (y >= RATING_CLASS["moderate"]).astype(int))
+
+
 def session_labels(names, subject, ratings):
     """(y_binary, y_three, labelled) for windows tagged with phase names. Binary from the
     phase; three-class from the subject's rating, task windows only; labelled = a rating
@@ -803,6 +810,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
             "subject": np.full(n, subject),
             "phase": phase_int, "phase_name": names, "scored": scored,
             "y_binary": y_binary, "y_three": y_three, "labelled": labelled,
+            "y_rated_binary": rated_binary_from_three(y_three),
             "phase_source": np.full(n, source),
             "rest_start_sample": np.full(n, rest_start, dtype=np.int64),
             "rest_end_sample": np.full(n, rest_end, dtype=np.int64),

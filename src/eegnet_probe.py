@@ -69,8 +69,10 @@ def describe_device(device):
     return f"cpu ({torch.get_num_threads()} threads; torch {torch.__version__})"
 
 
-def fit_predict_factory(n_classes, device="cpu"):
-    """device: a resolved device ('cpu' or 'cuda', from resolve_device)."""
+def fit_predict_factory(n_classes, device="cpu", proba=False):
+    """device: a resolved device ('cpu' or 'cuda', from resolve_device). proba: return the
+    softmax matrix (one column per class index) in place of the predicted classes; training
+    is identical."""
     from braindecode.models import EEGNet
     dev = torch.device(device)
 
@@ -93,8 +95,10 @@ def fit_predict_factory(n_classes, device="cpu"):
                 opt.step()
         model.eval()
         with torch.no_grad():
-            out = model(torch.from_numpy(Xte).to(dev)).argmax(1)
-            return out.cpu().numpy().astype(ytr.dtype)
+            out = model(torch.from_numpy(Xte).to(dev))
+            if proba:
+                return torch.softmax(out, dim=1).cpu().numpy()
+            return out.argmax(1).cpu().numpy().astype(ytr.dtype)
 
     return fit_predict
 

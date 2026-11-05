@@ -597,7 +597,7 @@ def test_window_level_b_states_its_replication(fused):
     # baseline readings never count: at most A1, A2, B1, B2 under this synthetic label
     assert res["n_distinct_bp_vectors"].max() <= 4
     note = fu.replication_note(res)
-    assert "replicated" in note and "not reported alone" in note and "subject level" in note
+    assert "replicated" in note and "as used in model C" in note and "subject level" in note
 
 
 def test_c_gates_to_a_on_unobserved_windows(fused):
@@ -1302,6 +1302,49 @@ def test_blank_cuff_row_with_a_usable_status_is_still_refused():
     rows.loc[rows["reading"] == "BP4", "status"] = "ok"
     with pytest.raises(ValueError, match="cuff rows need"):
         _sheet_vitals(rows)
+
+
+def _b_table():
+    """Synthetic d_hr windows: task windows sit high, rest low, one subject's task unobserved."""
+    rows = []
+    for s in (1, 2, 3, 4):
+        for k, (label, dhr) in enumerate([(0, -5.0 + s), (0, -4.0), (1, 9.0 + s), (1, 10.0)]):
+            rows.append({"subject": s, "label": label, "d_hr": dhr,
+                         "hr_missing": int(s == 4 and label == 1)})
+    return cv.set_provenance(pd.DataFrame(rows), cv.SYNTHETIC)
+
+
+def test_model_b_alone_scores_observed_windows_only_and_refuses_synthetic_reports():
+    w = _b_table()
+    oof = fu.loso_b(w, ["d_hr"], "label")
+    assert oof["position"].tolist() == list(range(len(w)))
+    assert (oof["b_scored"] == (w["hr_missing"] == 0).to_numpy()).all()
+    assert (oof.loc[~oof["b_scored"], "pred_B"] == -1).all()
+    assert (oof.loc[oof["b_scored"], "pred_B"] == oof.loc[oof["b_scored"], "y_true"]).all()
+    per = fu._b_scores(oof).set_index("subject")
+    assert per.loc[4, "n_windows"] == 4 and per.loc[4, "n_scored"] == 2
+    assert per.loc[1, "bal_acc_B"] == 1.0
+    with pytest.raises(cv.ProvenanceError):
+        fu.score_b(oof)                                    # synthetic: never a reported result
+
+
+def test_model_b_alone_is_unidentified_on_one_observed_class():
+    w = _b_table()
+    w.loc[w["label"] == 1, "hr_missing"] = 1               # observed windows hold one class
+    oof = fu.loso_b(w, ["d_hr"], "label")
+    assert not oof["b_scored"].any() and not oof["b_identified"].any()
+    assert (fu._b_scores(oof)["n_scored"] == 0).all()
+
+
+def test_loso_compare_predictions_carry_probabilities_matching_the_labels():
+    w = _b_table()
+    y = w["label"].to_numpy()
+    def eeg(tr, te):
+        return np.tile([0.6, 0.4], (len(te), 1)), np.array([0, 1])
+    _, oof = fu.loso_compare(w, ["d_hr"], "label", eeg, return_predictions=True)
+    assert (oof["pred_A"] == oof[["proba_A_0", "proba_A_1"]].to_numpy().argmax(1)).all()
+    assert (oof["pred_C"] == oof[["proba_C_0", "proba_C_1"]].to_numpy().argmax(1)).all()
+    assert len(oof) == len(y)
 
 
 def test_baseline_b23_is_the_mean_of_b2_and_b3():

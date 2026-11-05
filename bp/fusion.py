@@ -268,7 +268,9 @@ def loso_compare(
         rows.append(row)
         oof.append(pd.DataFrame({"position": te, group_col: g, "y_true": y[te],
                                  "bp_observed": observed[te], "alpha_eeg": alpha,
-                                 **{f"pred_{k}": v for k, v in pred.items()}}))
+                                 **{f"pred_{k}": v for k, v in pred.items()},
+                                 **{f"proba_{k}_{c}": p[:, j] for k, p in (("A", pa_te), ("C", pc_te))
+                                    for j, c in enumerate(classes)}}))
 
     out = pd.DataFrame(rows)
     out["delta_CA"] = out["bal_acc_C"] - out["bal_acc_A"]
@@ -287,7 +289,7 @@ def replication_note(per_subject: pd.DataFrame) -> str:
     n_obs = int(per_subject["n_bp_observed"].sum())
     n_all = int(per_subject["n_windows"].sum())
     ident = int(per_subject["b_identified"].sum())
-    return (f"The vitals branch B (a component of model C, not reported alone) acts on "
+    return (f"The vitals branch B, as used in model C, acts on "
             f"{n_obs} of {n_all} scored windows; C equals A on the others. "
             f"Those {n_obs} windows carry {int(k.sum())} distinct feature vectors across "
             f"{len(per_subject)} subjects (median {k.median():g} per subject, range "
@@ -365,6 +367,52 @@ def _assert_reportable(per_subject: pd.DataFrame) -> None:
     if per_subject.attrs.get("reportable") is False:
         raise ValueError("this result is marked not reportable (reading-level model B is "
                          "not estimable under the seven-inflation schedule)")
+
+
+def loso_b(windows: pd.DataFrame, feature_cols: list[str], label_col: str,
+           group_col: str = "subject", C: float = 1.0) -> pd.DataFrame:
+    """Model B alone (results plan, 2026-11-05), under the same folds and branch as
+    loso_compare: fitted on the observed windows of the training subjects and acting on
+    observed windows only, never fitted on a single class. One row per window: position,
+    subject, y_true, b_scored (observed, in a fold where B is identified), pred_B (-1 where
+    not scored) and proba_B_<class>. No metric: score_b compares with the labels."""
+    y = windows[label_col].to_numpy()
+    groups = windows[group_col].to_numpy()
+    X = windows[feature_cols].to_numpy(dtype=float)
+    classes = np.unique(y)
+    observed = (~windows["hr_missing"].to_numpy(dtype=bool) if "hr_missing" in windows.columns
+                else np.ones(len(windows), dtype=bool))
+    parts = []
+    for g in np.unique(groups):
+        tr, te = np.flatnonzero(groups != g), np.flatnonzero(groups == g)
+        p, gate, identified = _bp_branch(X, y, observed, tr, te, classes, C)
+        scored = ~gate & identified
+        parts.append(pd.DataFrame({"position": te, group_col: g, "y_true": y[te], "b_scored": scored,
+                                   "b_identified": identified,
+                                   "pred_B": np.where(scored, classes[p.argmax(1)], -1),
+                                   **{f"proba_B_{c}": p[:, j] for j, c in enumerate(classes)}}))
+    out = pd.concat(parts, ignore_index=True).sort_values("position").reset_index(drop=True)
+    out.attrs.update(windows.attrs)
+    return out
+
+
+def _b_scores(oof: pd.DataFrame, group_col: str = "subject") -> pd.DataFrame:
+    rows = []
+    for g, part in oof.groupby(group_col):
+        s = part[part["b_scored"]]
+        row = {group_col: g, "n_windows": len(part), "n_scored": len(s),
+               "b_identified": bool(part["b_identified"].iloc[0])}
+        if len(s):
+            row.update(_scores(s["y_true"].to_numpy(), s["pred_B"].to_numpy(), "B"))
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def score_b(oof: pd.DataFrame, group_col: str = "subject") -> pd.DataFrame:
+    """Per-subject balanced accuracy and macro-F1 of B on the windows it acts on, from
+    loso_b's frame. Reporting path: refuses synthetic or not-reportable input."""
+    _assert_reportable(oof)
+    return _b_scores(oof, group_col)
 
 
 def paired_bootstrap_ci(

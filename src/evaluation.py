@@ -27,6 +27,10 @@ compared like for like:
       proba_<seed>_<class index>, from the same fitted models (default and PCA paths;
       not available with fit_predict). Their argmax is checked against pred_<seed>.
     Both are off by default, so existing prediction files are unchanged.
+  - task-level scoring for the rating conditions (results plan, 2026-11-05):
+    task_level_table averages each task's window probabilities and takes the most probable
+    class; task_level_scores compares that with the task's rating. The blind runs write
+    the table only and never call task_level_scores.
   - bandpower_fit_predict(F, y): model A for the BP fusion (bp/fusion.py), the same
     StandardScaler + balanced logistic regression, refit on whatever rows fusion passes.
 
@@ -75,6 +79,8 @@ CONDITIONS = {
     # are scored (the npz `scored` array); three-class uses the rated task windows
     "own_binary":          ("own", "y_binary", "session_scored", ["rest", "task"]),
     "own_three":           ("own", "y_three", "session_task_rated", ["low", "moderate", "high"]),
+    # the same rows as own_three: low band 0, moderate or high band 1 (load_gdf.rated_binary_from_three)
+    "own_rated_binary":    ("own", "y_rated_binary", "session_task_rated", ["not stressed", "stressed"]),
 }
 DATASET_NPZ = {"eegmat": "eegmat_fp1_windows.npz", "sam40": "sam40_windows.npz",
                "nirabi": "nirabi2025_windows.npz",
@@ -260,26 +266,87 @@ def loso_custom(F, y, groups, seed, fit_predict):
     return pred, per_subject
 
 
-def predict_only(F, y, groups, tag, fit_predict=None, keys=None, write=True):
+def predict_only(F, y, groups, tag, fit_predict=None, keys=None, write=True, proba=False):
     """The predictions evaluate() writes, and nothing else: the same LeaveOneGroupOut folds,
     SEEDS and model (_model, or fit_predict as in loso_custom). No metric is computed,
     returned or printed (blind runs, 2026-11-01). Returns the predictions frame and, with
-    write=True, writes it to PRED_DIR/<tag>.csv in evaluate()'s columns."""
-    preds = {}
+    write=True, writes it to PRED_DIR/<tag>.csv in evaluate()'s columns.
+    proba: also out-of-fold probabilities, proba_<seed>_<class>. With fit_predict, it must
+    then return a matrix with one column per class index, and pred is its argmax."""
+    preds, probas = {}, {}
+    classes = np.unique(y)
     for seed in SEEDS:
         pred = np.empty_like(y)
+        P = np.zeros((len(y), len(classes)))
         for tr, te in LeaveOneGroupOut().split(F, y, groups):
             if fit_predict is not None:
-                pred[te] = fit_predict(F[tr], y[tr], F[te], seed)
+                out = fit_predict(F[tr], y[tr], F[te], seed)
+                if proba:
+                    P[te] = out[:, classes]
+                    pred[te] = classes[P[te].argmax(1)]
+                else:
+                    pred[te] = out
             else:
-                pred[te] = _model(seed).fit(F[tr], y[tr]).predict(F[te])
+                m = _model(seed).fit(F[tr], y[tr])
+                pred[te] = m.predict(F[te])
+                if proba:
+                    for j, c in enumerate(m.classes_):
+                        P[te, np.searchsorted(classes, c)] = m.predict_proba(F[te])[:, j]
         preds[seed] = pred
+        if proba:
+            assert np.array_equal(classes[P.argmax(1)], pred), "proba argmax != predictions"
+            probas.update({f"proba_{seed}_{c}": P[:, j] for j, c in enumerate(classes)})
     out = pd.DataFrame({"row": np.arange(len(y)), "subject": groups, **(keys or {}), "y_true": y,
-                        **{f"pred_{s}": preds[s] for s in SEEDS}})
+                        **{f"pred_{s}": preds[s] for s in SEEDS}, **probas})
     if write:
         os.makedirs(PRED_DIR, exist_ok=True)
         out.to_csv(os.path.join(PRED_DIR, f"{tag}.csv"), index=False)
     return out
+
+
+def task_level_table(P, classes, y, groups, tasks, tie_tol=1e-9):
+    """One row per task (subject, task name): the task's window probabilities averaged, and
+    pred, the most probable class. An exact tie goes to the lower class, and is flagged
+    `tied`. A task whose windows carry more than one rating is refused. No comparison with
+    the rating is made here (task_level_scores does that)."""
+    P, classes, y = np.asarray(P, dtype=float), np.asarray(classes), np.asarray(y)
+    groups, tasks = np.asarray(groups), np.asarray(tasks)
+    rows = []
+    for s, t in sorted({(int(a), str(b)) for a, b in zip(groups, tasks)}):
+        idx = (groups == s) & (tasks == t)
+        ratings = np.unique(y[idx])
+        if len(ratings) != 1:
+            raise ValueError(f"subject {s} task {t}: windows carry ratings {ratings.tolist()}")
+        mean = P[idx].mean(axis=0)
+        top = np.sort(mean)[-2:]
+        rows.append({"subject": s, "task": t, "rating": int(ratings[0]), "n_windows": int(idx.sum()),
+                     **{f"proba_{c}": v for c, v in zip(classes, mean)},
+                     "pred": int(classes[mean.argmax()]),
+                     "tied": bool(top[-1] - top[0] <= tie_tol) if len(top) > 1 else False})
+    return pd.DataFrame(rows)
+
+
+def task_level_from_frame(frame, prefix, seed=None, task_col="phase_name"):
+    """task_level_table from a predictions frame's columns <prefix>[_<seed>]_<class>."""
+    head = f"{prefix}_{seed}_" if seed is not None else f"{prefix}_"
+    cols = [c for c in frame.columns if c.startswith(head)]
+    classes = [int(c[len(head):]) for c in cols]
+    return task_level_table(frame[cols].to_numpy(), classes, frame["y_true"].to_numpy(),
+                            frame["subject"].to_numpy(), frame[task_col].to_numpy())
+
+
+def task_level_scores(table):
+    """(per_subject, total) from a task_level_table: per-subject matched tasks and tasks; total
+    matched tasks, rated tasks and subjects, with balanced accuracy and macro-F1 over the
+    tasks (the repo's metrics, CLAUDE.md rule 4). The only function here that compares a
+    task's prediction with its rating; the blind runs never call it."""
+    t = table.assign(matched=table["pred"] == table["rating"])
+    per = t.groupby("subject").agg(n_tasks=("task", "size"), matched=("matched", "sum")).reset_index()
+    total = {"matched": int(t["matched"].sum()), "n_tasks": len(t), "n_subjects": len(per),
+             "n_tied": int(t["tied"].sum()),
+             "balanced_accuracy": balanced_accuracy_score(t["rating"], t["pred"]),
+             "macro_f1": f1_score(t["rating"], t["pred"], average="macro")}
+    return per, total
 
 
 def bootstrap_ci(y, pred, groups, seed=13, n=N_BOOT):

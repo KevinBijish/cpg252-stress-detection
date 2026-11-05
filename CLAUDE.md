@@ -323,7 +323,9 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
     always with `fusion.replication_note`.
   - B = **pulse only (`d_hr`) under the current session**; BP + cuff pulse under the
     retained 31-minute protocol (StandardScaler + L2 multinomial logistic regression,
-    C = 1.0, balanced class weights). B is **a component of C, not a standalone reported model**. It
+    C = 1.0, balanced class weights). B is **a component of C**. Amended 2026-11-05 by the results
+    plan (README), before any metric was viewed: B is also scored alone (`fusion.loso_b`,
+    `fusion.score_b`), beside C − A and never in its place. It
     is fitted only on observed windows of the training subjects, acts only on observed
     windows, and is never fitted on a single class: if the observed training windows
     hold fewer than two classes, B is unidentified in that fold and C == A there.

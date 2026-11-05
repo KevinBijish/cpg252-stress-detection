@@ -461,6 +461,72 @@ def test_exercise_rule_is_a_subject_filter_before_folds():
     print("PASS exercise rule: Y removed from the primary run before folds, kept in sensitivity")
 
 
+def test_own_rated_binary_uses_the_existing_cut_points_and_own_three_rows():
+    import evaluation as E
+    bands = {n: L.rating_class_from_number(n) for n in range(11)}
+    y_three = np.array([L.RATING_CLASS[bands[n]] for n in range(11)] + [-1])
+    want = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, -1]      # low <=3; moderate 4-5 and high >=6 together
+    assert L.rated_binary_from_three(y_three).tolist() == want
+    ds, ycol, filt, names = E.CONDITIONS["own_rated_binary"]
+    assert (ds, ycol, names) == ("own", "y_rated_binary", ["not stressed", "stressed"])
+    assert filt == E.CONDITIONS["own_three"][2]        # the same rows as own_three
+    print("PASS own_rated_binary: low 0, moderate and high 1, -1 kept; own_three's rows")
+
+
+def test_task_level_table_averages_probabilities_and_scores_counts():
+    import pandas as pd
+    import evaluation as E
+    # subject 1 task_A: two weak windows for class 0, one strong for class 1. A majority of
+    # windows says 0; the average says 1, so this separates averaging from voting.
+    P = np.array([[0.55, 0.45], [0.55, 0.45], [0.05, 0.95],      # 1 task_A, rating 1
+                  [0.5001, 0.4999], [0.5001, 0.4999],            # 1 task_B, rating 1: a near tie
+                  [0.5, 0.5], [0.5, 0.5],                        # 2 task_A, rating 0: an exact tie
+                  [0.2, 0.8]])                                   # 2 task_B, rating 0
+    y = np.array([1, 1, 1, 1, 1, 0, 0, 0])
+    groups = np.array([1, 1, 1, 1, 1, 2, 2, 2])
+    tasks = np.array(["task_A"] * 3 + ["task_B"] * 2 + ["task_A"] * 2 + ["task_B"])
+    t = E.task_level_table(P, [0, 1], y, groups, tasks).set_index(["subject", "task"])
+    assert t.loc[(1, "task_A"), "pred"] == 1 and t.loc[(1, "task_A"), "n_windows"] == 3
+    assert abs(t.loc[(1, "task_A"), "proba_1"] - (0.45 + 0.45 + 0.95) / 3) < 1e-12
+    assert t.loc[(1, "task_B"), "pred"] == 0 and not t.loc[(1, "task_B"), "tied"]   # near tie decided
+    assert t.loc[(2, "task_A"), "pred"] == 0 and t.loc[(2, "task_A"), "tied"]       # lower class
+    assert "matched" not in t.columns                  # the table alone compares nothing
+    per, total = E.task_level_scores(t.reset_index())
+    per = per.set_index("subject")
+    assert per.loc[1, ["n_tasks", "matched"]].tolist() == [2, 1]
+    assert per.loc[2, ["n_tasks", "matched"]].tolist() == [2, 1]
+    assert (total["matched"], total["n_tasks"], total["n_subjects"], total["n_tied"]) == (2, 4, 2, 1)
+    assert total["balanced_accuracy"] == 0.5 and 0 <= total["macro_f1"] <= 1
+    try:
+        E.task_level_table(P, [0, 1], np.array([1, 0, 1, 1, 1, 0, 0, 0]), groups, tasks)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a task with two ratings accepted")
+    frame = pd.DataFrame({"subject": groups, "phase_name": tasks, "y_true": y,
+                          "proba_13_0": P[:, 0], "proba_13_1": P[:, 1]})
+    same = E.task_level_from_frame(frame, "proba", 13).set_index(["subject", "task"])
+    assert same["pred"].equals(t["pred"])
+    print("PASS task level: probabilities averaged, near tie decided, exact tie flagged, counts")
+
+
+def test_predict_only_probabilities_match_its_predictions():
+    import evaluation as E
+    rng = np.random.default_rng(0)
+    groups = np.repeat([1, 2, 3], 10)
+    y = np.tile(np.r_[np.zeros(5, int), np.ones(5, int)], 3)
+    F = rng.normal(size=(30, 2)) + y[:, None] * 3
+    plain = E.predict_only(F, y, groups, "unused", write=False)
+    with_p = E.predict_only(F, y, groups, "unused", write=False, proba=True,
+                            keys={"phase_name": np.full(30, "task_A")})
+    assert (plain["pred_13"] == with_p["pred_13"]).all()
+    assert abs(with_p[["proba_13_0", "proba_13_1"]].sum(axis=1) - 1).max() < 1e-9
+    fake = lambda Xtr, ytr, Xte, seed: np.tile([0.2, 0.8], (len(Xte), 1))
+    via = E.predict_only(F, y, groups, "unused", fit_predict=fake, write=False, proba=True)
+    assert (via["pred_47"] == 1).all() and (via["proba_47_1"] == 0.8).all()
+    print("PASS predict_only: probabilities added, predictions unchanged")
+
+
 def test_integrity_check_run_removes_declared_subjects_too():
     """integrity_check: the declared subjects out in addition to the exercise rule; the other
     runs keep them; datasets with no declared subjects are the primary run's rows."""
@@ -663,5 +729,8 @@ if __name__ == "__main__":
     test_short_rest_refused_in_samples()
     test_exercise_rule_is_a_subject_filter_before_folds()
     test_integrity_check_run_removes_declared_subjects_too()
+    test_own_rated_binary_uses_the_existing_cut_points_and_own_three_rows()
+    test_task_level_table_averages_probabilities_and_scores_counts()
+    test_predict_only_probabilities_match_its_predictions()
     test_colour_flag_fail_unscores_task_b()
     print("ALL PASS")

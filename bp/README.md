@@ -62,9 +62,9 @@ over inner-LOSO posteriors, ties toward 1.0. Reported per fold as `alpha_eeg`.
 
 Reported models are A and C only, compared on the full scored window set; C - A is the
 reported contribution (`paired_bootstrap_ci(res)`, subject-level, never a window-level
-interval), always with `replication_note(res)`. B is a component of C, not a reported
-model: it is fitted on, and acts on, observed windows only, and is never fitted on one
-class.
+interval), always with `replication_note(res)`. B is a component of C: it is fitted on,
+and acts on, observed windows only, and is never fitted on one class. The results plan of
+2026-11-05 also scores B alone (`loso_b`, `score_b`), beside C - A and never in its place.
 
 Windows whose most recent reading is BL1 or BL2 are unobserved (`bl_carried`): their
 deltas are near zero by construction. So every rest window is unobserved, the observed

@@ -1269,6 +1269,41 @@ def test_bp4_with_both_times_blank_is_still_refused():
         _sheet_vitals(rows)
 
 
+def _recorded_missing(reading="BP4"):
+    rows = _sheet_rows()
+    rows.loc[rows["reading"] == reading, ["cuff_start", "shown", "systolic", "diastolic", "hr", "spo2"]] = np.nan
+    rows.loc[rows["reading"] == reading, "status"] = "missing"
+    return rows
+
+
+def test_cuff_reading_recorded_as_missing_is_accepted_unusable_and_has_no_reactivity_row():
+    v = _sheet_vitals(_recorded_missing()).set_index("reading")
+    assert not v.loc["BP4", "usable"] and v.loc["BP5", "usable"]
+    iv = vt.cuff_intervals(v.reset_index(), 100.0).set_index("reading")
+    assert not iv.loc["BP4", "times_recorded"]
+    assert "BP4" not in set(vt.bp_reactivity(v.reset_index())["reading"])
+    assert "BP4" not in set(vt.heart_rate_readings(v.reset_index(), 0.0)["checkpoint"])
+
+
+@pytest.mark.parametrize("field, value, msg", [
+    ("systolic", 110, "cuff rows need"),                        # missing, yet partly filled
+    ("shown", "10:30", "cuff rows need"),
+])
+def test_recorded_missing_needs_every_cuff_field_blank(field, value, msg):
+    rows = _recorded_missing()
+    rows[field] = rows[field].astype(object)
+    rows.loc[rows["reading"] == "BP4", field] = value
+    with pytest.raises(ValueError, match=msg):
+        _sheet_vitals(rows)
+
+
+def test_blank_cuff_row_with_a_usable_status_is_still_refused():
+    rows = _recorded_missing()
+    rows.loc[rows["reading"] == "BP4", "status"] = "ok"
+    with pytest.raises(ValueError, match="cuff rows need"):
+        _sheet_vitals(rows)
+
+
 def test_baseline_b23_is_the_mean_of_b2_and_b3():
     v = _sheet_vitals()
     hr = vt.heart_rate_readings(v, 0.0, baseline=vt.BASELINE_B23)

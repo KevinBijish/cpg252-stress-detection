@@ -1992,6 +1992,29 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Shared values that fit the other recording's markers better: treated as unverified
+(rule fixed 2026-11-05, before any metric was viewed).**
+- **The rule.** When a subject's sheet shares identical values with another subject's in
+  several independent fields, and the shared clock times fit the other subject's recording
+  markers better than its own, those shared fields are treated as unverified for the
+  subject whose markers they fit worse, and are recorded as missing there. The
+  recording-derived data (EEG windows and their rest/task labels from markers) is unaffected.
+- **Evidence for its one application, S10 and S12.** The shared rating times (task A,
+  recovery A, task B, recovery B) are 4–10 s after S10's markers and 33–41 s after S12's.
+  So the fields are recorded as missing for S12, and S10's values are unchanged.
+- **S05 and S08 are not included.** Their shared values are Task A restart times, which feed
+  no model; the record of that match in the S12 entry below and the S08 entry is sufficient.
+- **How missing is recorded.**
+  - A rating: no row for that phase in `ratings.csv`, the existing form (y_three = -1,
+    `labelled` False).
+  - An oximeter reading: blank values with status `missing`, the existing form.
+  - A cuff reading: every value and time blank with status `missing`. The reader accepts
+    this one form and has no cuff interval and no reactivity row for it. A cuff row with
+    any other status, or only partly blank, is still refused
+    (`vitals.validate_vitals`; synthetic tests in `bp/test_bp.py`).
+- **`integrity_check` stays as declared:** it excludes S10 and S12 in addition to the
+  exercise rule.
+
 **S12, the twelfth participant (real data, session date missing, ingested 2026-11-05).**
 This is a quality and pipeline record only; no model result is reported.
 - **Provenance.**

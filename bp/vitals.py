@@ -40,8 +40,10 @@ File: data/raw/own/vitals.csv, one row per reading, copied from the session shee
               cuff values on the same row are kept (a different device). The d_hr
               baseline is the mean of the remaining B1/B2 pulses (hr_base_n says how
               many).
-  status      OK / LATE usable; ERR / MOVE / MISSING not usable (MISSING: not taken);
-              any other word is refused. A blank hr is never usable.
+  status      OK / LATE usable; ERR / MOVE / MISSING not usable (MISSING: not taken, or
+              recorded as missing); any other word is refused. A blank hr is never usable.
+              A cuff row with status MISSING may leave every value and time blank; it has
+              no cuff interval and no reactivity row.
 
 Heart rate (window level, model B): d_hr = hr - mean(hr at B1, B2), in bpm. B3 is an
 independent rest observation and never enters the baseline. A heart-rate reading's time
@@ -140,7 +142,8 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
     original kept in subject_id; with `subjects` given, an ID matching none is refused.
     Refuses unknown readings or status words, a cuff row without pressures, BP4/BP5
     without cuff_start and shown, a B row with only one of them, and two rows for one
-    subject and reading."""
+    subject and reading. The one exception is a cuff row with status MISSING and every
+    value and time blank: it is a reading recorded as missing, and is not usable."""
     missing = [c for c in COLUMNS if c not in v.columns]
     if missing:
         raise ValueError(f"vitals: missing columns {missing}; expected {COLUMNS}")
@@ -170,14 +173,18 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
     for c in ("clock", "cuff_start", "shown", "actual"):
         out[f"{c}_sheet_s"] = out[c].map(parse_clock)
         out[f"{c}_s"] = out[f"{c}_sheet_s"] - clock_origin_s
+    status = (out["status"].fillna("").astype(str).str.strip().str.upper() if "status" in out
+              else pd.Series("OK", index=out.index))
+    recorded_missing = (status == "MISSING") & out[["systolic", "diastolic", "hr", "spo2", "cuff_start_s",
+                                                    "shown_s"]].isna().all(axis=1)
     cuff = out["reading"].isin(CUFF_READINGS)
     rows = lambda m: out.loc[m, ["subject", "reading"]].values.tolist()
-    no_bp = cuff & out[["systolic", "diastolic"]].isna().any(axis=1)
+    no_bp = cuff & ~recorded_missing & out[["systolic", "diastolic"]].isna().any(axis=1)
     if no_bp.any():
         raise ValueError(f"vitals: cuff rows need cuff_start, shown, systolic and diastolic: "
                          f"{rows(no_bp)}")
     times = out[["cuff_start_s", "shown_s"]].isna()
-    need = cuff & ~out["reading"].isin(("B1", "B2", "B3")) & times.any(axis=1)
+    need = cuff & ~recorded_missing & ~out["reading"].isin(("B1", "B2", "B3")) & times.any(axis=1)
     if need.any():
         raise ValueError(f"vitals: cuff rows need cuff_start, shown, systolic and diastolic: "
                          f"{rows(need)} (only B1-B3 may leave both times blank)")
@@ -194,8 +201,6 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
     out["time_source"] = np.select(
         [shown & out["shown_bounded"], shown, actual, cuff],
         [TIME_BOUNDED, TIME_RECORDED, TIME_ACTUAL, TIME_FROM_SCHEDULE], TIME_ON_SCHEDULE)
-    status = (out["status"].fillna("").astype(str).str.strip().str.upper() if "status" in out
-              else pd.Series("OK", index=out.index))
     bad = sorted(set(status) - set(STATUS_USABLE) - set(STATUS_UNUSABLE))
     if bad:
         raise ValueError(f"vitals: unknown status {bad}; expected one of "
@@ -407,9 +412,9 @@ def bp_reactivity(v: pd.DataFrame, baseline: str = BASELINE_PRIMARY) -> pd.DataF
     MAP and pulse pressure, and their deltas in absolute mmHg from the baseline (mean of
     B1 and B2). B3 is an independent rest observation, never in the baseline. Under
     BASELINE_B23 (sensitivity check, 2026-10-31) the baseline is the mean of B2 and B3,
-    and B1 is outside it."""
+    and B1 is outside it. A reading recorded as missing has no row."""
     pair = baseline_readings(baseline)
-    c = v[v["reading"].isin(CUFF_READINGS)].copy()
+    c = v[v["reading"].isin(CUFF_READINGS) & v["systolic"].notna()].copy()
     c["map"] = (c["systolic"] + 2 * c["diastolic"]) / 3.0
     c["pp"] = c["systolic"] - c["diastolic"]
     base = (c[c["reading"].isin(pair)].groupby("subject")

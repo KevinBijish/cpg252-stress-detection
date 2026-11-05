@@ -1869,7 +1869,7 @@ The headline rule depends on ratings only, never on model output.
   session can take place before the planned end date of 16 Nov 2026. The decision depends on
   scheduling only, not on any model output. (The plan until then was 20 participants or 16 Nov
   2026, whichever came first, with unblinding on 18 Nov 2026.) The final run
-  (`src/own_runs.py --final`) happens after that. **Unblinding: 7 Nov 2026.**
+  (`src/own_runs.py --final`) happens after that. **Unblinding: 6 Nov 2026** (moved from 7 Nov because the final run and freeze completed early and nothing else was pending; the change depends on scheduling only, not on any model output).
 - **Confirmation set (pre-declared 2026-11-05).** Participants recorded after collection closed
   (S16 onwards) are never used for training.
   - **Frozen models.** Before unblinding, `src/own_runs.py --freeze` trains each model (A; B

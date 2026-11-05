@@ -2017,6 +2017,16 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
 
 **S12, the twelfth participant (real data, session date missing, ingested 2026-11-05).**
 This is a quality and pipeline record only; no model result is reported.
+- **Fields recorded as missing (2026-11-05, the unverified-fields rule above).** The task A,
+  recovery A, task B and recovery B ratings and times; BP4 and BP5, all fields; P5 and P6,
+  pulse and SpO₂. B1–B3, P1–P4 and the rest rating stay as written, and S10's values are
+  unchanged. The values below that describe the sheet are what it shows, not data in use.
+  - **S12 has no task ratings,** so it leaves `own_three` and the rating conditions. It stays
+    in `own_binary`, whose labels come from the markers.
+  - **Task B windows have no `d_hr`** under the existing rules (below).
+  - **S12 has no BP4 or BP5 reactivity row and no cuff zone.** So the recording has no
+    verified inflation times, and whether any scored window lies near an inflation cannot
+    be checked for S12.
 - **Provenance.**
   - **File.** `S12.gdf` is 4,241,192 bytes (530,048 samples). Its hash, length, first 60 s
     and first 1,024 samples match no other recording, and every key was pressed once.
@@ -2073,8 +2083,8 @@ This is a quality and pipeline record only; no model result is reported.
   | task B | 179.4 s | 12 | 12 |
   | recovery B | 119.6 s | 8 | 8 |
 
-  - In calibration mode S12 contributes 33 binary rows (8 rest, 13 task A, 12 task B).
-  - Task A was rated 4 (moderate, 13 windows) and task B 4 (moderate, 12 windows).
+  - In calibration mode S12 contributes 33 binary rows (8 rest, 13 task A, 12 task B) and
+    no three-class rows.
 - **Sheet times against the markers** (sheet − 180 s + o).
   - **Markers ran early against the sheet clock.** q is 1.1 s after its planned time. Every
     later key is 24.3–31.6 s before it, starting with a, so rest is 154.7 s against the
@@ -2086,38 +2096,30 @@ This is a quality and pipeline record only; no model result is reported.
   - **Written rating times against the markers.** Task A, recovery A, task B and recovery B
     are 40.8, 35.2, 39.8 and 33.2 s after s, d, f and g. On S10's sheet the same times are
     10.3, 4.9, 9.3 and 3.7 s after S10's markers. On S08's they are 24.5–34.6 s after.
-- **Heart rate (`d_hr`).** The SpO₂ screen excluded nothing; the lowest reading was 95
-  (BP5).
+- **Heart rate (`d_hr`).** The SpO₂ screen excluded nothing; the lowest remaining reading is
+  98 (B3).
   - Under B1–B2 the baseline is 69.5 bpm; under B2–B3 it is 72.0 bpm (B3's pulse was 74).
-  - **Primary variant:** `d_hr` covers 36 of 36 windows, and no reading is older than 180 s.
-    Rest uses P1 ×9 and P2 ×2. Task A uses P2 ×3 and P3 ×10. Task B uses BP4 ×2 and P5 ×10.
-  - **So 5 task windows carry a reading from another phase,** because P3 and P5 sit about
-    50 s into their tasks on the sheet clock: 3 task A windows carry P2, and 2 task B
-    windows carry BP4. P4 and P6 reach no scored window.
-  - **Sensitivity variant (no cross-phase carry):** `d_hr` covers 31 of 36; those 5 windows
-    have none. Coverage is the same under both baselines.
-- **Cuffs.** No scored window overlaps a cuff zone. B1–B3 have no recorded times.
-  - BP4's zone (632.1–688.1 s) starts 66.8 s after the s marker (69.6 s after the last
-    scored task A window). It ends 9.8 s before the d marker and 36.9 s before the first
-    scored task B window.
-  - BP5's zone (958.1–1010.1 s) starts 60.8 s after the f marker (70.6 s after the last
-    scored task B window).
-- **Blood-pressure reactivity** (mmHg). **The unsettled-baseline flag is not raised:** B1
-  and B2 systolic are both 121, a spread of 0.
-
-  | Reading | SBP | DBP | MAP | PP | Δ MAP (B1–B2) | Δ PP (B1–B2) | Δ MAP (B2–B3) | Δ PP (B2–B3) |
-  |---|---:|---:|---:|---:|---:|---:|---:|---:|
-  | B1 | 121 | 74 | 89.7 | 47 | +2.0 | −3.0 | +5.7 | −5.5 |
-  | B2 | 121 | 68 | 85.7 | 53 | −2.0 | +3.0 | +1.7 | +0.5 |
-  | B3 | 117 | 65 | 82.3 | 52 | −5.3 | +2.0 | −1.7 | −0.5 |
-  | BP4 | 111 | 61 | 77.7 | 50 | −10.0 | 0.0 | −6.3 | −2.5 |
-  | BP5 | 111 | 60 | 77.0 | 51 | −10.7 | +1.0 | −7.0 | −1.5 |
-
+    Coverage is the same under both.
+  - **Primary variant:** `d_hr` covers 24 of 36 windows.
+    - Rest uses P1 ×9 and P2 ×2, and task A P2 ×3 and P3 ×10. P4 reaches no window that
+      can use it.
+    - **All 12 task B windows are stale.** The most recent reading is P4, more than 180 s
+      old at the end of every one, so they have no `d_hr` and C equals A there.
+    - The 3 task A windows on P2 carry a reading from another phase, because P3 sits 52.9 s
+      into task A on the sheet clock.
+  - **Sensitivity variant (no cross-phase carry):** `d_hr` covers 21 of 36. The 3 task A
+    windows and all task B windows have none.
+  - In `own_binary` (calibration-mode rows), S12 has `d_hr` on 21 of 33.
+- **Cuffs.** BP4 and BP5 are recorded as missing and B1–B3 have no recorded times, so S12 has
+  no cuff zone (see above).
+- **Blood-pressure reactivity.** S12 has no BP4 or BP5 row. B1–B3 remain as baseline and
+  independent-rest readings (`reports/own_reactivity_baselines.csv`). **The unsettled-baseline
+  flag is not raised:** B1 and B2 systolic are both 121, a spread of 0.
 - **Colour flag:** `missing`.
 - **Runs (`src/own_runs.py --ingest-check`).**
-  - Primary: 333 binary / 240 three-class rows (S01–S03, S05, S06, S08–S12; +33 / +25 from
-    S12). The filter removes S04 and S07.
-  - Sensitivity: 403 / 290 rows (S01–S12). The filter removes no one.
+  - Primary: 333 binary / 215 three-class rows. The filter removes S04 and S07. Binary covers
+    S01–S03, S05, S06, S08–S12 (+33 from S12); three-class leaves out S12.
+  - Sensitivity: 403 / 265 rows. The filter removes no one. Three-class leaves out S12.
   - `integrity_check`: 264 / 190 rows (S01–S03, S05, S06, S08, S09, S11). The filter
     removes S04, S07, S10 and S12.
   - A and B + C (under both baselines) matched the windows file; REVE and EEGNet were

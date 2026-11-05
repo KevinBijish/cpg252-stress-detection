@@ -46,7 +46,6 @@ own,three,primary,8,low;moderate;high,moderate;high,False
 own,three,primary,9,low;moderate;high,moderate,False
 own,three,primary,10,low;moderate;high,moderate,False
 own,three,primary,11,low;moderate;high,low,False
-own,three,primary,12,low;moderate;high,moderate,False
 own,three,sensitivity,1,low;moderate;high,moderate;high,False
 own,three,sensitivity,2,low;moderate;high,moderate,False
 own,three,sensitivity,3,low;moderate;high,low,False
@@ -58,4 +57,3 @@ own,three,sensitivity,8,low;moderate;high,moderate;high,False
 own,three,sensitivity,9,low;moderate;high,moderate,False
 own,three,sensitivity,10,low;moderate;high,moderate,False
 own,three,sensitivity,11,low;moderate;high,low,False
-own,three,sensitivity,12,low;moderate;high,moderate,False

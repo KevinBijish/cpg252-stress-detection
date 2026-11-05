@@ -461,6 +461,23 @@ def test_exercise_rule_is_a_subject_filter_before_folds():
     print("PASS exercise rule: Y removed from the primary run before folds, kept in sensitivity")
 
 
+def test_integrity_check_run_removes_declared_subjects_too():
+    """integrity_check: the declared subjects out in addition to the exercise rule; the other
+    runs keep them; datasets with no declared subjects are the primary run's rows."""
+    import pandas as pd
+    import evaluation as E
+    d = {"subject": np.repeat([1, 2, 10, 12], 3), "y_binary": np.tile([0, 1, 1], 4), "fs": 200}
+    ta = pd.DataFrame({"subject": [1, 2, 10, 12], "exercise_2h": ["N", "Y", "N", "missing"]})
+    assert E.INTEGRITY_SUBJECTS["own"] == (10, 12)
+    chk = E.apply_subject_rule(d, "own", "integrity_check", task_a=ta)
+    assert sorted(set(chk["subject"])) == [1] and len(chk["y_binary"]) == 3 and chk["fs"] == 200
+    assert sorted(set(E.apply_subject_rule(d, "own", "primary", task_a=ta)["subject"])) == [1, 10, 12]
+    assert sorted(set(E.apply_subject_rule(d, "own", "sensitivity", task_a=ta)["subject"])) == [1, 2, 10, 12]
+    other = E.apply_subject_rule(d, "eegmat", "integrity_check", task_a=ta)
+    assert sorted(set(other["subject"])) == [1, 2, 10, 12]
+    print("PASS integrity_check: declared subjects removed with the exercise rule, kept in the other runs")
+
+
 def test_colour_flag_fail_unscores_task_b():
     """markertest05 (dry run, subject 99, one task_B window), with read_task_a replaced in
     memory by a row flagging colour difficulty Y: its task_B window is unscored."""
@@ -645,5 +662,6 @@ if __name__ == "__main__":
     test_calibration_window_touching_a_hold()
     test_short_rest_refused_in_samples()
     test_exercise_rule_is_a_subject_filter_before_folds()
+    test_integrity_check_run_removes_declared_subjects_too()
     test_colour_flag_fail_unscores_task_b()
     print("ALL PASS")

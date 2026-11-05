@@ -1992,6 +1992,19 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**Sheets sharing identical values: reported with and without (declared 2026-11-05, before
+any metric was viewed).**
+- **The rule.** Subjects whose sheets share identical values in several independent fields
+  are reported with and without.
+- **In the final run.** A third subject set, `integrity_check`, excludes S10 and S12 in
+  addition to the exercise rule. `src/own_runs.py --final` reports every result under it,
+  alongside the primary and exercise-sensitivity results. `--ingest-check` checks its rows
+  and folds.
+- **It changes neither other set.** The primary set stays primary, and this check is never
+  promoted over it.
+- **Code:** `evaluation.RUNS`, `evaluation.INTEGRITY_SUBJECTS`, `evaluation.apply_subject_rule`.
+  Synthetic test in `tests/test_load_gdf.py`.
+
 **S11, the eleventh participant (real data, recorded 2026-11-01, ingested 2026-11-04).**
 This is a quality and pipeline record only; no model result is reported.
 - **Provenance.**

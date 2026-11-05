@@ -83,7 +83,10 @@ DATASET_NPZ = {"eegmat": "eegmat_fp1_windows.npz", "sam40": "sam40_windows.npz",
 DATASET_SUBJECTS = {"nirabi": (2, 5, 8, 9, 10, 11, 13, 15)}
 
 
-RUNS = ("primary", "sensitivity")
+RUNS = ("primary", "sensitivity", "integrity_check")
+# Subjects whose sheets share identical values in several independent fields are reported
+# with and without (pre-declared 2026-11-05, before any metric was viewed; README).
+INTEGRITY_SUBJECTS = {"own": (10, 12)}
 
 
 def exercise_excluded(dataset, task_a=None):
@@ -106,16 +109,20 @@ def exercise_excluded(dataset, task_a=None):
 
 def apply_subject_rule(d, dataset, run="primary", task_a=None, verbose=True):
     """Subject-level filter applied BEFORE any fold is built: in the primary run, drop the
-    exercise-excluded subjects from every array; the sensitivity run keeps everyone. Logs
-    which subjects were removed."""
+    exercise-excluded subjects from every array; the sensitivity run keeps everyone; the
+    integrity_check run drops INTEGRITY_SUBJECTS in addition to the exercise-excluded
+    subjects. Logs which subjects were removed."""
     if run not in RUNS:
         raise ValueError(f"run must be one of {RUNS}")
     out = exercise_excluded(dataset, task_a)
-    present = sorted(set(out) & set(np.unique(d["subject"]).tolist()))
+    have = set(np.unique(d["subject"]).tolist())
+    present = sorted(set(out) & have)
+    if run == "integrity_check":
+        present = sorted(set(present) | (set(INTEGRITY_SUBJECTS.get(dataset, ())) & have))
     if verbose:
-        print(f"  exercise rule [{run}] {dataset}: "
-              + (f"removed subjects {present}" if run == "primary" and present else
-                 f"kept subjects {present} (sensitivity run)" if present else "no subject removed"))
+        print(f"  subject rule [{run}] {dataset}: "
+              + (f"kept subjects {present} (sensitivity run)" if run == "sensitivity" and present else
+                 f"removed subjects {present}" if present else "no subject removed"))
     if run == "sensitivity" or not present:
         return d
     m = ~np.isin(d["subject"], present)
@@ -125,7 +132,8 @@ def apply_subject_rule(d, dataset, run="primary", task_a=None, verbose=True):
 
 def load_dataset(dataset, run="primary"):
     """The dataset's npz as a dict, restricted to its declared subjects, then to the
-    subjects the run includes (apply_subject_rule; run="sensitivity" keeps all)."""
+    subjects the run includes (apply_subject_rule; run="sensitivity" keeps all; run=
+    "integrity_check" also drops INTEGRITY_SUBJECTS)."""
     path = os.path.join(ROOT, "data", "processed", DATASET_NPZ[dataset])
     d = dict(np.load(path))
     assert_npz_real(d, path)

@@ -5,7 +5,8 @@ printed or written (2026-11-01).
         Every new participant's ingest, after src/load_gdf.py has rebuilt own_windows.npz.
         - Row counts and held-out subjects for every model and condition come from the
           windows file and the subject filter (evaluation.load_dataset(run=), scored_split,
-          condition_rows), under both subject sets (evaluation.RUNS).
+          condition_rows), under every subject set (evaluation.RUNS: primary, sensitivity,
+          integrity_check).
         - Model A (band power) and B + C (fusion, d_hr) run under the primary baseline;
           B + C also under baseline_b23. Their rows and folds must match. Predictions are
           kept in memory only; nothing is written to reports/predictions/.
@@ -16,9 +17,9 @@ printed or written (2026-11-01).
         Once, after the last participant is ingested and before unblinding.
         - Re-extracts the own REVE embeddings (src/extract_reve.py --datasets own; the CPU,
           batch size 1).
-        - Trains REVE's probe and EEGNet under both subject sets, primary baseline only
+        - Trains REVE's probe and EEGNet under every subject set, primary baseline only
           (neither uses d_hr).
-        - Runs A and B + C under both subject sets, and B + C under baseline_b23 as well.
+        - Runs A and B + C under every subject set, and B + C under baseline_b23 as well.
         - Same folds, seeds and settings as every earlier run. One EEGNet device for the
           whole run (--device auto: the GPU if available), recorded in the log.
         - Writes predictions only (reports/predictions/final_*.csv) and the run log
@@ -67,7 +68,7 @@ def rows_for(run):
 
 
 def hr_windows(dd, r, ycol, v_all, baseline):
-    """Scored windows of condition rows r with d_hr under `baseline` (both subject sets)."""
+    """Scored windows of condition rows r with d_hr under `baseline` (any subject set)."""
     w = cv.set_provenance(pd.DataFrame({
         "pos": np.arange(int(r.sum())), "subject": dd["subject"][r], "session": 1,
         "win_start_s": dd["t_start"][r], "win_end_s": dd["t_start"][r] + 25.0,
@@ -117,7 +118,7 @@ def main():
     def check(model, run, cname, n, held, expected, extra=""):
         ok = (n, sorted(held)) == expected
         fails.extend([] if ok else [f"{model} {run} {cname}"])
-        log(f"  {model:14s} {run:11s} {cname:10s} rows {n:3d} | held out {sorted(held)} "
+        log(f"  {model:14s} {run:15s} {cname:10s} rows {n:3d} | held out {sorted(held)} "
             f"{'ok' if ok else 'MISMATCH, expected ' + str(expected)}{extra}")
 
     device = None
@@ -131,7 +132,7 @@ def main():
         p = subprocess.run([sys.executable, os.path.join(ROOT, "src", "extract_reve.py"),
                             "--datasets", "own"], cwd=ROOT, capture_output=True, text=True)
         for line in p.stdout.splitlines():
-            if "device" in line or "pooled" in line or "exercise rule" in line:
+            if "device" in line or "pooled" in line or "subject rule" in line:
                 log("  " + line.strip())
         if p.returncode:
             log(p.stderr[-2000:]); raise SystemExit("REVE extraction failed")

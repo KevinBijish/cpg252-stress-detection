@@ -35,10 +35,6 @@ S09,baseline_b23,task_A,BP4,4,moderate,-6.0,1.5,-1.0,-7.5,True,True,True
 S09,baseline_b23,task_B,BP5,5,moderate,3.0,2.5,2.67,0.5,False,True,True
 S09,primary,task_A,BP4,4,moderate,-6.5,2.0,-0.83,-8.5,True,True,True
 S09,primary,task_B,BP5,5,moderate,2.5,3.0,2.83,-0.5,False,True,True
-S10,baseline_b23,task_A,BP4,4,moderate,-0.5,0.5,0.17,-1.0,False,True,False
-S10,baseline_b23,task_B,BP5,4,moderate,-0.5,-0.5,-0.5,0.0,False,True,False
-S10,primary,task_A,BP4,4,moderate,1.0,1.5,1.33,-0.5,False,True,False
-S10,primary,task_B,BP5,4,moderate,1.0,0.5,0.67,0.5,False,True,False
 S11,baseline_b23,task_A,BP4,3,low,0.5,-1.5,-0.83,2.0,False,True,True
 S11,baseline_b23,task_B,BP5,2,low,2.5,-0.5,0.5,3.0,False,True,True
 S11,primary,task_A,BP4,3,low,1.5,1.0,1.17,0.5,False,True,True

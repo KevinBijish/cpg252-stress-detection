@@ -1831,9 +1831,9 @@ The headline rule depends on ratings only, never on model output.
     band) is the headline if each class has at least 3 subjects;
   - (c) otherwise `own_binary` (task vs rest) is the headline.
 
-  All conditions are always reported. At the time of writing (S01–S15), the label counts meet
-  (a) in the primary set: low 3 subjects (S03, S11, S15), moderate 9, high 4. The rule is
-  re-checked on the final labels.
+  All conditions are always reported. At the time of writing (S01–S15, with S10's and S12's
+  task ratings missing), the label counts meet (a) in the primary set: low 3 subjects (S03,
+  S11, S15), moderate 8, high 4. The rule is re-checked on the final labels.
 - **Metric.** The one the repo already defines: **balanced accuracy and macro-F1**
   (CLAUDE.md rule 4, `src/evaluation.py`).
   - Window level: pooled out-of-fold, mean ± std across seeds 13, 29, 47, with a subject-level
@@ -2329,21 +2329,25 @@ This is a quality and pipeline record only; no model result is reported.
     written to `reports/predictions/`.
   - In `fold_coverage.csv`, every fold in all three sets is covered.
 
-**Shared values that fit the other recording's markers better: treated as unverified
-(rule fixed 2026-11-05, before any metric was viewed).**
-- **The rule.** When a subject's sheet shares identical values with another subject's in
-  several independent fields, and the shared clock times fit the other subject's recording
-  markers better than its own, those shared fields are treated as unverified for the
-  subject whose markers they fit worse, and are recorded as missing there. The
-  recording-derived data (EEG windows and their rest/task labels from markers) is unaffected.
-- **Evidence for its one application, S10 and S12.** The shared rating times (task A,
-  recovery A, task B, recovery B) are 4–10 s after S10's markers and 33–41 s after S12's.
-  So the fields are recorded as missing for S12, and S10's values are unchanged.
-- **Correction (2026-11-05): timing alone does not show which session the shared values
-  belong to.** S12's late sheet times (33–41 s after its own markers) match a pattern also
-  seen in S08 and S15: a short rest, with the sheet clock running behind the markers. So the
-  basis for treating S12's shared fields as unverified is the 24 identical values, not the
-  marker fit. No data changes.
+**Shared values whose session cannot be shown: unverified for both subjects (rule fixed
+2026-11-05, made symmetric the same day, before any metric was viewed).**
+- **The rule.** When two subjects' sheets share identical values in several independent fields,
+  and the evidence cannot show which session the values belong to, the shared fields are
+  treated as unverified for BOTH subjects and recorded as missing for both. Recording-derived
+  data (EEG windows and their rest/task labels from markers) is unaffected.
+- **Its one application, S10 and S12.** The sheets share 24 fields from the task A rating
+  onwards, and the fields are recorded as missing for both subjects:
+  - the task A, recovery A, task B and recovery B ratings and times;
+  - BP4 and BP5, all fields;
+  - P5 and P6, pulse and SpO₂.
+- **Not covered: the SpO₂ at P3 and P4.** The sheets also match there (99 on both), but 99 is
+  the common value, the pulses on those rows differ, and neither lies in the 24-field block.
+  Both stay as written on both sheets.
+- **Note on timing (2026-11-05).** An earlier version of this rule also required the shared clock
+  times to fit one subject's markers better: they are 4–10 s after S10's markers and 33–41 s
+  after S12's. But S12's late sheet times match a pattern also seen in S08 and S15 (a short
+  rest, with the sheet clock running behind the markers), so timing alone does not show which
+  session the shared values belong to. Marker fit is no longer a condition.
 - **S05 and S08 are not included.** Their shared values are Task A restart times, which feed
   no model; the record of that match in the S12 entry below and the S08 entry is sufficient.
 - **How missing is recorded.**
@@ -2355,14 +2359,15 @@ This is a quality and pipeline record only; no model result is reported.
     any other status, or only partly blank, is still refused
     (`vitals.validate_vitals`; synthetic tests in `bp/test_bp.py`).
 - **`integrity_check` stays as declared:** it excludes S10 and S12 in addition to the
-  exercise rule.
+  exercise rule. Neither subject now has a task rating, so on `own_three` and `own_rated_binary`
+  it holds the same rows as the primary set; the two differ on `own_binary` only.
 
 **S12, the twelfth participant (real data, session date missing, ingested 2026-11-05).**
 This is a quality and pipeline record only; no model result is reported.
 - **Fields recorded as missing (2026-11-05, the unverified-fields rule above).** The task A,
   recovery A, task B and recovery B ratings and times; BP4 and BP5, all fields; P5 and P6,
-  pulse and SpO₂. B1–B3, P1–P4 and the rest rating stay as written, and S10's values are
-  unchanged. The values below that describe the sheet are what it shows, not data in use.
+  pulse and SpO₂. B1–B3, P1–P4 and the rest rating stay as written. S10's copies of the
+  same fields are recorded as missing too. The values below that describe the sheet are what it shows, not data in use.
   - **S12 has no task ratings,** so it leaves `own_three` and the rating conditions. It stays
     in `own_binary`, whose labels come from the markers.
   - **Task B windows have no `d_hr`** under the existing rules (below).
@@ -2575,6 +2580,16 @@ This is a quality and pipeline record only; no model result is reported.
 
 **S10, the tenth participant (real data, recorded 2026-11-01, ingested 2026-11-02).**
 This is a quality and pipeline record only; no model result is reported.
+- **Fields recorded as missing (2026-11-05, the unverified-fields rule above).** The task A,
+  recovery A, task B and recovery B ratings and times; BP4 and BP5, all fields; P5 and P6,
+  pulse and SpO₂. B1–B3, P1–P4 and the rest rating stay as written. The values below that
+  describe the sheet are what it shows, not data in use.
+  - **S10 has no task ratings,** so it leaves `own_three` and `own_rated_binary`. It stays in
+    `own_binary`, whose labels come from the markers.
+  - **Task B windows have no `d_hr`** under the existing rules (below).
+  - **S10 has no BP4 or BP5 reactivity row and no cuff zone.** So the recording has no
+    verified inflation times, and whether any scored window lies near an inflation cannot
+    be checked for S10.
 - **Provenance.**
   - **File.** `S10.gdf` is 4,220,200 bytes (527,424 samples). Its hash, length and first
     60 s match no other recording, and every key was pressed once. All 12 markers fit this
@@ -2614,39 +2629,31 @@ This is a quality and pipeline record only; no model result is reported.
   | task B | 185.8 s | 13 | 13 |
   | recovery B | 116.6 s | 7 | 7 |
 
-  - In calibration mode S10 contributes 36 binary rows (11 rest, 12 task A, 13 task B).
-  - Task A was rated 4 (moderate, 12 windows) and task B 4 (moderate, 13 windows).
+  - In calibration mode S10 contributes 36 binary rows (11 rest, 12 task A, 13 task B) and
+    no three-class rows.
 - **Sheet times against the markers** (sheet − 180 s + o). Every reading falls in its own
   phase:
   - P1 is 23.2 s after q, and P2 60.2 s before a.
   - P3 is 28.3 s after w, and P4 32.7 s before s.
   - P5 is 26.1 s after r, and P6 34.7 s before f.
-- **Heart rate (`d_hr`).** The SpO₂ screen excluded nothing; the lowest reading was 95
-  (B3, BP5).
+- **Heart rate (`d_hr`).** The SpO₂ screen excluded nothing; the lowest remaining reading is
+  95 (B3).
   - Under B1–B2 the baseline is 59.5 bpm; under B2–B3 it is 61.0 bpm (B3's pulse was 62).
-  - `d_hr` covers 39 of 39 windows under both the primary and the sensitivity variant, and
-    no reading is older than 180 s.
-  - Rest uses P1 ×9 and P2 ×5. Task A uses P3 ×10 and P4 ×2. Task B uses P5 ×10 and P6 ×3.
-- **Cuffs.** No scored window overlaps a cuff zone. B1–B3 have no recorded times.
-  - BP4's zone (597.7–653.7 s; start 10:04, shown 10:40) starts 36.3 s after the s marker
-    (47.7 s after the last scored task A window). It ends 40.1 s before the d marker and
-    58.8 s before the first scored task B window.
-  - BP5's zone (923.7–975.7 s) starts 30.3 s after the f marker (36.2 s after the last
-    scored task B window).
-- **Blood-pressure reactivity** (mmHg). **The unsettled-baseline flag is not raised:** B1
-  and B2 systolic are 107 and 113, a spread of 6.
-
-  | Reading | SBP | DBP | MAP | PP | Δ MAP (B1–B2) | Δ PP (B1–B2) | Δ MAP (B2–B3) | Δ PP (B2–B3) |
-  |---|---:|---:|---:|---:|---:|---:|---:|---:|
-  | B1 | 107 | 59 | 75.0 | 48 | −1.3 | −2.5 | −2.5 | −3.0 |
-  | B2 | 113 | 60 | 77.7 | 53 | +1.3 | +2.5 | +0.2 | +2.0 |
-  | B3 | 110 | 61 | 77.3 | 49 | +1.0 | −1.5 | −0.2 | −2.0 |
-  | BP4 | 111 | 61 | 77.7 | 50 | +1.3 | −0.5 | +0.2 | −1.0 |
-  | BP5 | 111 | 60 | 77.0 | 51 | +0.7 | +0.5 | −0.5 | 0.0 |
-
+    Coverage is the same under both.
+  - **`d_hr` covers 26 of 39 windows** under both the primary and the sensitivity variant. Rest
+    uses P1 ×9 and P2 ×5, and task A P3 ×10 and P4 ×2.
+  - **All 13 task B windows have none.** Under the primary variant the most recent reading is
+    P4, more than 180 s old at the end of every one; under the sensitivity variant they have no
+    in-phase reading. C equals A there.
+  - In `own_binary` (calibration-mode rows), S10 has `d_hr` on 23 of 36.
+- **Cuffs.** BP4 and BP5 are recorded as missing and B1–B3 have no recorded times, so S10 has
+  no cuff zone (see above).
+- **Blood-pressure reactivity.** S10 has no BP4 or BP5 row. B1–B3 remain as baseline and
+  independent-rest readings (`reports/own_reactivity_baselines.csv`). **The unsettled-baseline
+  flag is not raised:** B1 and B2 systolic are 107 and 113, a spread of 6.
 - **Colour flag:** `missing`.
-- **Runs (`src/own_runs.py --ingest-check`).** The exercise rule still removes only S04
-  and S07.
+- **Runs at ingest (`src/own_runs.py --ingest-check`), before S10's fields were set to
+  missing.** The exercise rule still removes only S04 and S07.
   - Primary: 268 binary / 191 three-class rows (S01–S03, S05, S06, S08–S10; +36 / +25
     from S10).
   - Sensitivity: 338 / 241 rows (S01–S10).

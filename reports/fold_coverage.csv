@@ -38,6 +38,43 @@ own,binary,sensitivity,12,rest;task,rest;task,False
 own,binary,sensitivity,13,rest;task,rest;task,False
 own,binary,sensitivity,14,rest;task,rest;task,False
 own,binary,sensitivity,15,rest;task,rest;task,False
+own,rated_binary,integrity_check,1,not stressed;stressed,stressed,False
+own,rated_binary,integrity_check,2,not stressed;stressed,stressed,False
+own,rated_binary,integrity_check,3,not stressed;stressed,not stressed,False
+own,rated_binary,integrity_check,5,not stressed;stressed,stressed,False
+own,rated_binary,integrity_check,6,not stressed;stressed,stressed,False
+own,rated_binary,integrity_check,8,not stressed;stressed,stressed,False
+own,rated_binary,integrity_check,9,not stressed;stressed,stressed,False
+own,rated_binary,integrity_check,11,not stressed;stressed,not stressed,False
+own,rated_binary,integrity_check,13,not stressed;stressed,stressed,False
+own,rated_binary,integrity_check,14,not stressed;stressed,stressed,False
+own,rated_binary,integrity_check,15,not stressed;stressed,not stressed;stressed,False
+own,rated_binary,primary,1,not stressed;stressed,stressed,False
+own,rated_binary,primary,2,not stressed;stressed,stressed,False
+own,rated_binary,primary,3,not stressed;stressed,not stressed,False
+own,rated_binary,primary,5,not stressed;stressed,stressed,False
+own,rated_binary,primary,6,not stressed;stressed,stressed,False
+own,rated_binary,primary,8,not stressed;stressed,stressed,False
+own,rated_binary,primary,9,not stressed;stressed,stressed,False
+own,rated_binary,primary,10,not stressed;stressed,stressed,False
+own,rated_binary,primary,11,not stressed;stressed,not stressed,False
+own,rated_binary,primary,13,not stressed;stressed,stressed,False
+own,rated_binary,primary,14,not stressed;stressed,stressed,False
+own,rated_binary,primary,15,not stressed;stressed,not stressed;stressed,False
+own,rated_binary,sensitivity,1,not stressed;stressed,stressed,False
+own,rated_binary,sensitivity,2,not stressed;stressed,stressed,False
+own,rated_binary,sensitivity,3,not stressed;stressed,not stressed,False
+own,rated_binary,sensitivity,4,not stressed;stressed,stressed,False
+own,rated_binary,sensitivity,5,not stressed;stressed,stressed,False
+own,rated_binary,sensitivity,6,not stressed;stressed,stressed,False
+own,rated_binary,sensitivity,7,not stressed;stressed,not stressed;stressed,False
+own,rated_binary,sensitivity,8,not stressed;stressed,stressed,False
+own,rated_binary,sensitivity,9,not stressed;stressed,stressed,False
+own,rated_binary,sensitivity,10,not stressed;stressed,stressed,False
+own,rated_binary,sensitivity,11,not stressed;stressed,not stressed,False
+own,rated_binary,sensitivity,13,not stressed;stressed,stressed,False
+own,rated_binary,sensitivity,14,not stressed;stressed,stressed,False
+own,rated_binary,sensitivity,15,not stressed;stressed,not stressed;stressed,False
 own,three,integrity_check,1,low;moderate;high,moderate;high,False
 own,three,integrity_check,2,low;moderate;high,moderate,False
 own,three,integrity_check,3,low;moderate;high,low,False

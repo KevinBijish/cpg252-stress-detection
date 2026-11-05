@@ -1304,6 +1304,53 @@ def test_blank_cuff_row_with_a_usable_status_is_still_refused():
         _sheet_vitals(rows)
 
 
+def _ratings_for_tables():
+    return pd.DataFrame({"subject": [4, 4], "phase": ["task_A", "task_B"], "rating_raw": [6, 2],
+                         "rating": ["high", "low"]})
+
+
+def test_bp_vs_ratings_pairs_each_task_with_the_reading_after_it():
+    from bp import baseline_report as br
+    v = _sheet_vitals(_sheet_rows().assign(spo2=98))
+    t = br.bp_vs_ratings(v, _ratings_for_tables())
+    assert len(t) == 4 and set(t["baseline"]) == set(vt.BASELINES)
+    p = t[t["baseline"] == vt.BASELINE_PRIMARY].set_index("task")
+    assert p.loc["task_A", "reading"] == "BP4" and p.loc["task_B", "reading"] == "BP5"
+    assert p.loc["task_A", "rating_raw"] == 6
+    assert p.loc["task_A", "d_systolic"] == 125 - 119 and p.loc["task_B", "d_systolic"] == 124 - 119
+
+
+def test_bp_vs_ratings_has_no_row_for_a_task_missing_either_side():
+    from bp import baseline_report as br
+    v = _sheet_vitals(_recorded_missing("BP4"))
+    t = br.bp_vs_ratings(v, _ratings_for_tables())
+    assert set(t["task"]) == {"task_B"}                      # BP4 recorded as missing
+    t = br.bp_vs_ratings(_sheet_vitals(), _ratings_for_tables().iloc[:1])
+    assert set(t["task"]) == {"task_A"}                      # task B has no rating
+
+
+def test_spo2_table_means_rest_and_task_and_leaves_out_screened_or_missing_readings():
+    from bp import baseline_report as br
+    rows = pd.DataFrame([
+        ("S04", "P1", "3:25", np.nan, np.nan, np.nan, np.nan, 73, 96, "ok"),
+        ("S04", "P2", "5:00", np.nan, np.nan, np.nan, np.nan, 73, 98, "ok"),
+        ("S04", "P3", "6:40", np.nan, np.nan, np.nan, np.nan, 80, 99, "ok"),
+        ("S04", "P4", "8:45", np.nan, np.nan, np.nan, np.nan, 80, 85, "ok"),          # screened out
+        ("S04", "P5", "12:10", np.nan, np.nan, np.nan, np.nan, np.nan, np.nan, "missing"),
+        ("S04", "BP4", "10:00", "10:00", "10:35", 125, 79, 80, 97, "ok"),              # not a P reading
+    ], columns=vt.COLUMNS + ["status"])
+    t = br.spo2_rest_task(_sheet_vitals(rows)).iloc[0]
+    assert (t["spo2_rest"], t["n_rest"]) == (97.0, 2) and (t["spo2_task"], t["n_task"]) == (99.0, 1)
+    assert t["task_minus_rest"] == 2.0
+
+
+def test_table_writer_refuses_synthetic_vitals(monkeypatch):
+    from bp import baseline_report as br
+    monkeypatch.setattr(vt, "read_vitals", lambda *a, **k: _sheet_vitals())
+    with pytest.raises(cv.ProvenanceError):
+        br.write_reports(verbose=False)
+
+
 def _b_table():
     """Synthetic d_hr windows: task windows sit high, rest low, one subject's task unobserved."""
     rows = []

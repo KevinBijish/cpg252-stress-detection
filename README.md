@@ -1816,6 +1816,60 @@ either reading or window level. The only rest-phase readings are BL1 and BL2.
 
 **Tests:** 70 pass.
 
+## Results plan (2026-11-05, before any metric was viewed)
+
+The headline rule depends on ratings only, never on model output.
+
+- **Project question.** Whether heart rate, blood pressure and SpO₂ add to single-channel EEG
+  stress detection, and whether the participant's self-rated stress during each task can be
+  predicted.
+- **Headline rule.** Applied once at the end of collection, using task ratings in the primary
+  set only:
+  - (a) `own_three` (self-rated low / moderate / high) is the headline if each class was
+    reported for at least one task by at least 3 subjects;
+  - (b) otherwise `own_rated_binary` (not stressed = low band; stressed = moderate or high
+    band) is the headline if each class has at least 3 subjects;
+  - (c) otherwise `own_binary` (task vs rest) is the headline.
+
+  All conditions are always reported. At the time of writing (S01–S15), the label counts meet
+  (a) in the primary set: low 3 subjects (S03, S11, S15), moderate 9, high 4. The rule is
+  re-checked on the final labels.
+- **Metric.** The one the repo already defines: **balanced accuracy and macro-F1**
+  (CLAUDE.md rule 4, `src/evaluation.py`).
+  - Window level: pooled out-of-fold, mean ± std across seeds 13, 29, 47, with a subject-level
+    bootstrap 95% CI (seed 13, 2000 resamples).
+  - C − A: balanced accuracy and macro-F1 per subject, the same subject bootstrap
+    (`fusion.paired_bootstrap_ci`), always with `fusion.replication_note`.
+  - Task level: the matched count below, and balanced accuracy and macro-F1 over the tasks
+    (`evaluation.task_level_scores`).
+- **Rating conditions** (`own_three`, `own_rated_binary`) are scored at task level: each task's
+  window probabilities are averaged, and the most probable class is compared with that task's
+  rating (matched tasks out of all tasks). An exact tie goes to the lower class and is
+  counted. Window-level scoring is secondary. The number of rated tasks is stated behind
+  every figure.
+- **Physiology.**
+  - **Heart rate:** its contribution is C − A on the headline condition (and the others as
+    secondary). Model B (`d_hr` alone) is also scored, on the windows it acts on
+    (`fusion.loso_b`, `fusion.score_b`), beside C − A and never in its place. This amends the
+    2026-10-07 specification, which reported A and C only.
+  - **Blood pressure:** per-subject reactivity tables under both baselines
+    (`reports/own_reactivity_baselines.csv`), plus a per-subject table of in-task BP rise
+    against task ratings (`reports/own_bp_vs_ratings.csv`). No correlation coefficient with
+    fewer than 10 subjects.
+  - **BP4 and BP5 are taken in early recovery, after each task, so they measure post-task BP,
+    not BP during the task.** That table therefore pairs BP4 with task A's rating and BP5
+    with task B's; no cuff reading is taken during a task.
+  - **SpO₂:** per-subject mean at rest (P1, P2) against during tasks (P3–P6), descriptive
+    (`reports/own_spo2_rest_task.csv`). It is never a model feature.
+- **Subject sets.** Every result is reported for the primary, exercise-sensitivity and
+  `integrity_check` subject sets, and under both baselines where `d_hr` is used.
+- **End of collection:** 20 participants ingested or 16 Nov 2026, whichever comes first. The
+  final run (`src/own_runs.py --final`) happens after that. **Unblinding: 18 Nov 2026.**
+- **What the code does before unblinding.** `--ingest-check` checks rows, folds and rated tasks
+  for all three own conditions, in all three sets, with no metric. `--final` also writes the
+  task tables (`final_task_*.csv`) and B's predictions (`final_b_*.csv`), and compares nothing
+  with a label. `task_level_scores` and `score_b` are called only at unblinding.
+
 ## Own data: pilot recordings
 
 ### Loader: `src/load_gdf.py` (held-sample gate)
@@ -2285,6 +2339,11 @@ This is a quality and pipeline record only; no model result is reported.
 - **Evidence for its one application, S10 and S12.** The shared rating times (task A,
   recovery A, task B, recovery B) are 4–10 s after S10's markers and 33–41 s after S12's.
   So the fields are recorded as missing for S12, and S10's values are unchanged.
+- **Correction (2026-11-05): timing alone does not show which session the shared values
+  belong to.** S12's late sheet times (33–41 s after its own markers) match a pattern also
+  seen in S08 and S15: a short rest, with the sheet clock running behind the markers. So the
+  basis for treating S12's shared fields as unverified is the 24 identical values, not the
+  marker fit. No data changes.
 - **S05 and S08 are not included.** Their shared values are Task A restart times, which feed
   no model; the record of that match in the S12 entry below and the S08 entry is sufficient.
 - **How missing is recorded.**
@@ -2702,7 +2761,7 @@ This is a quality and pipeline record only; no model result is reported.
 viewed).**
 - **EEGNet and REVE are trained once, after data collection ends and before unblinding.**
   Every reported own-data EEGNet and REVE result comes from that single final run. The
-  end-of-collection rule and the unblinding date will be recorded separately.
+  end-of-collection rule and the unblinding date are in the results plan.
 - **Per-ingest checks verify rows and folds only** (18 s on S01–S08): `python src/own_runs.py --ingest-check`,
   used for every new participant from S09 on.
   - Row counts and held-out subjects for every model and condition come from the windows

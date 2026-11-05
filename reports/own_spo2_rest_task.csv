@@ -1,0 +1,16 @@
+subject,spo2_rest,n_rest,spo2_task,n_task,task_minus_rest,in_primary,in_integrity_check
+S01,99.0,2,99.0,3,0.0,True,True
+S02,97.5,2,98.5,4,1.0,True,True
+S03,97.0,2,98.0,4,1.0,True,True
+S04,96.0,2,96.5,4,0.5,False,False
+S05,99.0,2,98.33,3,-0.67,True,True
+S06,97.0,2,97.25,4,0.25,True,True
+S07,99.0,2,97.5,4,-1.5,False,False
+S08,98.0,2,98.75,4,0.75,True,True
+S09,94.0,2,95.75,4,1.75,True,True
+S10,96.5,2,97.75,4,1.25,True,False
+S11,99.0,2,99.0,4,0.0,True,True
+S12,99.0,2,99.0,2,0.0,True,False
+S13,97.5,2,97.0,4,-0.5,True,True
+S14,96.0,2,98.0,4,2.0,True,True
+S15,99.0,2,99.0,4,0.0,True,True

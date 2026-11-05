@@ -8,6 +8,13 @@ Writes, from data/raw/own/vitals.csv (refused unless real, via assert_real):
   reports/own_reactivity_baselines.csv  every cuff reading's d_map and d_pp under both
                                      baselines (BP4 and BP5 are the reactivity readings)
   reports/own_baseline_unsettled.csv the unsettled-baseline flag on B1/B2 (reporting only)
+  reports/own_bp_vs_ratings.csv      per subject, baseline and task: the BP rise at the reading
+                                     after that task (BP4, BP5) beside that task's rating
+  reports/own_spo2_rest_task.csv     per subject: mean SpO2 at rest (P1, P2) against during the
+                                     tasks (P3-P6), descriptive
+
+BP4 and BP5 are taken in early recovery, after each task, so these rises are post-task BP,
+not BP during the task. No correlation is computed here.
 """
 from __future__ import annotations
 
@@ -17,6 +24,7 @@ import pandas as pd
 
 from . import vitals as vt
 from .covariates import assert_real
+from .vitals import _src_import
 from .geometry import ROOT
 
 REPORTS = os.path.join(ROOT, "reports")
@@ -53,17 +61,71 @@ def unsettled_table(v: pd.DataFrame) -> pd.DataFrame:
     return f
 
 
-def main():
+TASK_READING = {"task_A": "BP4", "task_B": "BP5"}     # the cuff reading after each task
+
+
+def bp_vs_ratings(v: pd.DataFrame, ratings: pd.DataFrame) -> pd.DataFrame:
+    """One row per subject, baseline and task with both a post-task reading and a rating. A
+    task missing either has no row. Measurements only; no correlation."""
+    rows = []
+    for name in vt.BASELINES:
+        t = vt.bp_reactivity(v, baseline=name)
+        for task, reading in TASK_READING.items():
+            r = ratings.loc[ratings["phase"] == task, ["subject", "rating_raw", "rating"]]
+            m = t[t["reading"] == reading].merge(r, on="subject")
+            rows.append(m.assign(task=task)[["subject", "baseline", "task", "reading", "rating_raw", "rating",
+                                             "d_systolic", "d_diastolic", "d_map", "d_pp", "shown_bounded"]])
+    return pd.concat(rows, ignore_index=True).sort_values(["subject", "baseline", "task"]).reset_index(drop=True)
+
+
+def spo2_rest_task(v: pd.DataFrame) -> pd.DataFrame:
+    """Per subject: mean SpO2 over the usable rest readings (P1, P2) and task readings (P3-P6),
+    how many readings each mean holds, and task minus rest. A reading the SpO2 < 90 % screen
+    excludes, or one recorded as missing, is left out. Descriptive; SpO2 is never a feature."""
+    p = v[v["usable"]]
+    def mean_n(names, label):
+        g = p[p["reading"].isin(names)].groupby("subject")["spo2"].agg(["mean", "size"])
+        return g.rename(columns={"mean": f"spo2_{label}", "size": f"n_{label}"})
+    out = mean_n(("P1", "P2"), "rest").join(mean_n(("P3", "P4", "P5", "P6"), "task"), how="outer")
+    out["task_minus_rest"] = out["spo2_task"] - out["spo2_rest"]
+    return out.reset_index()
+
+
+def _with_sets(table: pd.DataFrame) -> pd.DataFrame:
+    """S<nn> subject IDs, and which subject sets hold each subject (every table lists the
+    sensitivity set, which holds everyone)."""
+    E = _src_import("evaluation")
+    ex = set(E.exercise_excluded("own"))
+    out = table.copy()
+    out["in_primary"] = ~out["subject"].isin(ex)
+    out["in_integrity_check"] = ~out["subject"].isin(ex | set(E.INTEGRITY_SUBJECTS["own"]))
+    out["subject"] = out["subject"].map(lambda s: f"S{int(s):02d}")
+    return out
+
+
+def write_reports(verbose: bool = True) -> list[str]:
+    """Regenerate every table above, from measurements only. Returns the paths written."""
     v = vt.read_vitals()
     if v is None:
         raise SystemExit(f"no {vt.VITALS_PATH}")
     assert_real(v)
+    ratings = _src_import("load_gdf").read_ratings()
+    paths = []
     for name, table in (("own_baselines.csv", baselines_table(v)),
                         ("own_reactivity_baselines.csv", reactivity_table(v)),
-                        ("own_baseline_unsettled.csv", unsettled_table(v))):
+                        ("own_baseline_unsettled.csv", unsettled_table(v)),
+                        ("own_bp_vs_ratings.csv", _with_sets(bp_vs_ratings(v, ratings))),
+                        ("own_spo2_rest_task.csv", _with_sets(spo2_rest_task(v)))):
         path = os.path.join(REPORTS, name)
         table.round(2).to_csv(path, index=False)
-        print(f"\n{path}\n{table.round(2).to_string(index=False)}")
+        paths.append(path)
+        if verbose:
+            print(f"\n{path}\n{table.round(2).to_string(index=False)}")
+    return paths
+
+
+def main():
+    write_reports()
 
 
 if __name__ == "__main__":

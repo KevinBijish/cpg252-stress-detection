@@ -12,7 +12,8 @@ printed or written (2026-11-01).
           the rating conditions, each model's task table must hold every rated task.
           Predictions are kept in memory only; nothing is written to reports/predictions/.
         - REVE and EEGNet are skipped (logged): they are trained once, in the final run.
-        - reports/fold_coverage.csv is regenerated.
+        - reports/fold_coverage.csv and the BP and SpO2 tables (bp/baseline_report.py,
+          measurements only) are regenerated.
 
     python src/own_runs.py --final [--device auto|cuda|cpu]
         Once, after the last participant is ingested and before unblinding.
@@ -26,7 +27,7 @@ printed or written (2026-11-01).
         - Writes predictions only (reports/predictions/final_*.csv, with window probabilities;
           final_task_*.csv, one row per rated task and seed; final_b_*.csv, B alone) and the
           run log (reports/predictions/final_run.log). Nothing compares a prediction with a
-          label. It refuses to run if final_* files exist.
+          label. The BP and SpO2 tables are regenerated. It refuses to run if final_* files exist.
 """
 import argparse, os, subprocess, sys, time, warnings
 from datetime import datetime, timezone
@@ -39,7 +40,7 @@ import evaluation as E
 from baseline_bandpower import ROOT
 
 sys.path.insert(0, ROOT)
-from bp import covariates as cv, fusion as fu, markers as mk, vitals as vt  # noqa: E402
+from bp import baseline_report as br, covariates as cv, fusion as fu, markers as mk, vitals as vt  # noqa: E402
 
 CONDS = ("own_binary", "own_three", "own_rated_binary")
 RATED = ("own_three", "own_rated_binary")     # scored at task level (results plan, 2026-11-05)
@@ -268,6 +269,8 @@ def main():
 
     E.write_fold_coverage(coverage)
     log(f"\nfold coverage -> {os.path.relpath(E.FOLD_COVERAGE_CSV, ROOT)}")
+    for path in br.write_reports(verbose=False):
+        log(f"measurement table -> {os.path.relpath(path, ROOT)}")
     log("stage timings (s): " + "; ".join(f"{k} {v:.1f}" for k, v in times.items()))
     log(f"total {sum(times.values()):.1f} s")
     if fails:

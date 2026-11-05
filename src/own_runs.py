@@ -24,12 +24,19 @@ printed or written (2026-11-01).
         - Runs A and B + C under every subject set, and B + C under baseline_b23 as well.
         - Same folds, seeds and settings as every earlier run. One EEGNet device for the
           whole run (--device auto: the GPU if available), recorded in the log.
+        - Compares no held-out prediction with a label.
         - Writes predictions only (reports/predictions/final_*.csv, with window probabilities;
           final_task_*.csv, one row per rated task and seed; final_b_*.csv, B alone) and the
           run log (reports/predictions/final_run.log). Nothing compares a prediction with a
           label. The BP and SpO2 tables are regenerated. It refuses to run if final_* files exist.
+
+    python src/own_runs.py --rehearse [--device auto|cuda|cpu]
+        Every stage of --final, unchanged, with all of its output sent to a temporary folder
+        (predictions, embeddings, tables, fold coverage, log, and a copy of manifest.csv so
+        the real one stays untouched), deleted when it finishes, even after a failure.
+        Stage timings, the device and any error go to the console only.
 """
-import argparse, os, subprocess, sys, time, warnings
+import argparse, os, shutil, subprocess, sys, tempfile, time, warnings
 from datetime import datetime, timezone
 
 import numpy as np
@@ -37,6 +44,7 @@ import pandas as pd
 
 import baseline_bandpower as BB
 import evaluation as E
+import manifest
 from baseline_bandpower import ROOT
 
 sys.path.insert(0, ROOT)
@@ -48,7 +56,6 @@ BASELINES = (vt.BASELINE_PRIMARY, vt.BASELINE_B23)
 FOLD_INFO = ["subject", "n_windows", "n_bp_observed", "n_distinct_bp_vectors", "b_identified",
              "alpha_eeg"]                     # loso_compare's non-metric columns only
 EMB = os.path.join(ROOT, "data", "embeddings", "own_pooled_calibration.npz")
-LOG = os.path.join(E.PRED_DIR, "final_run.log")
 
 
 class Log:
@@ -59,6 +66,10 @@ class Log:
         print(msg, flush=True)
         if self.f:
             self.f.write(msg + "\n"); self.f.flush()
+
+    def close(self):
+        if self.f:
+            self.f.close()
 
 
 def rows_for(run):
@@ -98,28 +109,49 @@ def main():
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--ingest-check", action="store_true")
     mode.add_argument("--final", action="store_true")
+    mode.add_argument("--rehearse", action="store_true")
     ap.add_argument("--device", default="auto", help="EEGNet device for --final: auto, cuda, cpu")
     args = ap.parse_args()
     warnings.filterwarnings("ignore")
-    final = args.final
+    if not args.rehearse:
+        return run(args)
+    tmp = tempfile.mkdtemp(prefix="cpg252_rehearse_")
+    try:
+        os.makedirs(os.path.join(tmp, "predictions"))
+        shutil.copy2(manifest.MANIFEST, os.path.join(tmp, "manifest.csv"))
+        manifest.MANIFEST = os.path.join(tmp, "manifest.csv")
+        E.PRED_DIR = os.path.join(tmp, "predictions")   # every writer below reads it from E
+        run(args, tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+        print(f"temporary folder deleted: {not os.path.exists(tmp)}", flush=True)
 
+
+def run(args, tmp=None):
+    """--ingest-check, --final, or (tmp set) --rehearse: --final with its output under tmp."""
+    final = args.final or args.rehearse
+    started = time.perf_counter()
+    emb_path = EMB if tmp is None else os.path.join(tmp, "embeddings", os.path.basename(EMB))
     if final:
         os.makedirs(E.PRED_DIR, exist_ok=True)
         done = [f for f in os.listdir(E.PRED_DIR) if f.startswith("final_")]
         if done:
             raise SystemExit(f"final run refused: {len(done)} final_* files already in "
                              f"{E.PRED_DIR}; it is run once")
-    log = Log(LOG if final else None)
+    log = Log(os.path.join(E.PRED_DIR, "final_run.log") if final else None)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                             capture_output=True, text=True).stdout.strip()
-    log(f"own_runs {'--final' if final else '--ingest-check'} | "
-        f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC | commit {commit}")
+    name = "--rehearse" if args.rehearse else "--final" if final else "--ingest-check"
+    log(f"own_runs {name} | {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} UTC | commit {commit}")
     log("No metric is computed, printed or written.")
+    if tmp:
+        log("REHEARSAL: every output goes to a temporary folder and is deleted at the end.")
     times, fails, coverage = {}, [], []
 
     def tasks_check(model, run, cname, tag, frames, want):
         """Task tables (prefix, seed) -> rows checked against the rated tasks; written only
         in the final run. The tables hold probabilities and pred; nothing is compared."""
+        t0 = time.perf_counter()
         tables = []
         for prefix, seed, frame in frames:
             t = E.task_level_from_frame(frame, prefix, seed)
@@ -131,6 +163,7 @@ def main():
                 log(f"  {model} {run} {cname}: task rows do not match the rated tasks")
         if final:
             pd.concat(tables).to_csv(os.path.join(E.PRED_DIR, f"final_task_{tag}.csv"), index=False)
+        stage("task tables", t0)
         return f" | tasks {len(tables[0])}"
 
     def stage(name, t0):
@@ -150,8 +183,10 @@ def main():
         log("REVE device: cpu (fixed; batch size 1)")
         t0 = time.perf_counter()
         log("Re-extracting own REVE embeddings (src/extract_reve.py --datasets own)")
+        redirect = (["--out-dir", os.path.dirname(emb_path), "--manifest", manifest.MANIFEST]
+                    if tmp else [])
         p = subprocess.run([sys.executable, os.path.join(ROOT, "src", "extract_reve.py"),
-                            "--datasets", "own"], cwd=ROOT, capture_output=True, text=True)
+                            "--datasets", "own", *redirect], cwd=ROOT, capture_output=True, text=True)
         for line in p.stdout.splitlines():
             if "device" in line or "pooled" in line or "subject rule" in line:
                 log("  " + line.strip())
@@ -204,13 +239,16 @@ def main():
                 wc, feats = hr_windows(dd, r, ycol, v_all, baseline)
                 res, oof = fu.loso_compare(wc, feats, "label",
                                            E.bandpower_fit_predict(Fk[r], wc["label"].to_numpy()),
-                                           return_predictions=True)
-                info = res[FOLD_INFO].copy()          # metric columns are dropped here
-                del res
+                                           return_predictions=True, blind=True)
+                info = res[FOLD_INFO].copy()
                 oof = oof.sort_values("position").reset_index(drop=True)
                 oof["phase_name"] = wc["phase_name"].to_numpy()
+                stage(f"B + C ({baseline})", t0)
+                t0 = time.perf_counter()
                 b = fu.loso_b(wc, feats, "label")     # B alone: no metric here (fusion.score_b)
                 b["phase_name"] = wc["phase_name"].to_numpy()
+                stage(f"B alone ({baseline})", t0)
+                t0 = time.perf_counter()
                 if final:
                     tag = f"final_bc_{baseline}_{run}_{cname}"
                     oof.to_csv(os.path.join(E.PRED_DIR, tag + ".csv"), index=False)
@@ -233,7 +271,7 @@ def main():
         t0 = time.perf_counter()
         if final:
             import reve_probe as RP
-            emb_all, _ = RP.load_checked(EMB)
+            emb_all, _ = RP.load_checked(emb_path)
             emb = E.apply_subject_rule(dict(emb_all), "own", run, verbose=False)
             for cname in CONDS:
                 _, ycol, filt, names = E.CONDITIONS[cname]
@@ -267,15 +305,22 @@ def main():
                       np.unique(de["subject"][r]).tolist(), expected[cname], f" | skipped, rows only{extra}")
         stage("EEGNet" if final else "REVE/EEGNet rows (skipped models)", t0)
 
-    E.write_fold_coverage(coverage)
-    log(f"\nfold coverage -> {os.path.relpath(E.FOLD_COVERAGE_CSV, ROOT)}")
-    for path in br.write_reports(verbose=False):
+    t0 = time.perf_counter()
+    out_dir = tmp or os.path.dirname(E.FOLD_COVERAGE_CSV)
+    cov_path = E.write_fold_coverage(coverage, path=os.path.join(out_dir, os.path.basename(E.FOLD_COVERAGE_CSV)))
+    log(f"\nfold coverage -> {os.path.relpath(cov_path, ROOT)}")
+    for path in br.write_reports(verbose=False, out_dir=out_dir):
         log(f"measurement table -> {os.path.relpath(path, ROOT)}")
+    stage("fold coverage and tables", t0)
     log("stage timings (s): " + "; ".join(f"{k} {v:.1f}" for k, v in times.items()))
-    log(f"total {sum(times.values()):.1f} s")
+    log(f"total {time.perf_counter() - started:.1f} s (wall clock)")
+    if tmp:
+        written = sorted(f for f in os.listdir(E.PRED_DIR) if f.startswith("final_"))
+        log(f"rehearsal wrote {len(written)} final_* files to the temporary folder")
     if fails:
-        log("CHECK FAILED: " + ", ".join(fails)); raise SystemExit(1)
+        log("CHECK FAILED: " + ", ".join(fails)); log.close(); raise SystemExit(1)
     log("ALL CHECKS OK")
+    log.close()
 
 
 if __name__ == "__main__":

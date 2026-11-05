@@ -206,6 +206,7 @@ def loso_compare(
     C: float = 1.0,
     grid: tuple = ALPHA_GRID,
     return_predictions: bool = False,
+    blind: bool = False,
 ):
     """
     windows: the FULL scored window table (A and C are scored on every row), with
@@ -220,6 +221,9 @@ def loso_compare(
     alpha_eeg (the chosen weight on EEG), delta_CA, n_bp_observed,
     n_distinct_bp_vectors and b_identified. B is not scored on its own. With
     return_predictions=True also returns per-window out-of-fold predictions of A and C.
+    With blind=True no held-out prediction is compared with a label: the frame has no
+    score columns. (alpha is still chosen on the training subjects' inner folds, which is
+    part of fitting C and never sees the held-out subject.)
     """
     y = windows[label_col].to_numpy()
     groups = windows[group_col].to_numpy()
@@ -263,8 +267,9 @@ def loso_compare(
             "b_identified": identified,
             "alpha_eeg": alpha,
         }
-        for k, v in pred.items():
-            row.update(_scores(y[te], v, k))
+        if not blind:
+            for k, v in pred.items():
+                row.update(_scores(y[te], v, k))
         rows.append(row)
         oof.append(pd.DataFrame({"position": te, group_col: g, "y_true": y[te],
                                  "bp_observed": observed[te], "alpha_eeg": alpha,
@@ -273,8 +278,9 @@ def loso_compare(
                                     for j, c in enumerate(classes)}}))
 
     out = pd.DataFrame(rows)
-    out["delta_CA"] = out["bal_acc_C"] - out["bal_acc_A"]
-    out["delta_CA_macro_f1"] = out["macro_f1_C"] - out["macro_f1_A"]
+    if not blind:
+        out["delta_CA"] = out["bal_acc_C"] - out["bal_acc_A"]
+        out["delta_CA_macro_f1"] = out["macro_f1_C"] - out["macro_f1_A"]
     out.attrs.update(windows.attrs)
     if return_predictions:
         p = pd.concat(oof, ignore_index=True)

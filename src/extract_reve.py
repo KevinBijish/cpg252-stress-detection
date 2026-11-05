@@ -44,6 +44,8 @@ same rows and are directly comparable. Statistics are computed before the drop
 (calibration needs those windows; recording uses the full recording).
 
 Run from the repo root:  python src/extract_reve.py [--datasets eegmat sam40]
+--out-dir and --manifest send the outputs and every hash to another folder and manifest
+(own_runs.py --rehearse); data/embeddings and manifest.csv are then left untouched.
 """
 import argparse, os, runpy
 import numpy as np
@@ -99,7 +101,11 @@ def source_windows(name):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--datasets", nargs="+", default=list(SOURCES), choices=list(SOURCES))
+    ap.add_argument("--out-dir", default=OUT_DIR)
+    ap.add_argument("--manifest", default=None, help="a manifest other than manifest.csv")
     args = ap.parse_args()
+    if args.manifest:
+        manifest.MANIFEST = args.manifest
 
     model = R.verify_load()          # raises on any mismatch; no fallback
     pos = R.check_position(model)[0].tolist()
@@ -111,7 +117,7 @@ def main():
         raise RuntimeError(f"REVE must run on the CPU; its parameters are on {sorted(dev)}")
     print("REVE device: cpu (fixed; batch size 1)")
 
-    os.makedirs(OUT_DIR, exist_ok=True)
+    os.makedirs(args.out_dir, exist_ok=True)
     written, meta = [], {}
     for name in args.datasets:
         d = source_windows(name)
@@ -144,7 +150,7 @@ def main():
             for pooled in (True, False):
                 feats = R.extract(model, X[r], st, pooled=pooled)
                 tag = "pooled" if pooled else "flat"
-                out = os.path.join(OUT_DIR, f"{name}_{tag}_{mode}.npz")
+                out = os.path.join(args.out_dir, f"{name}_{tag}_{mode}.npz")
                 np.savez_compressed(out, features=feats, **keep)
                 written.append(out)
                 meta[out] = {

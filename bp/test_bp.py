@@ -1383,6 +1383,18 @@ def test_model_b_alone_is_unidentified_on_one_observed_class():
     assert (fu._b_scores(oof)["n_scored"] == 0).all()
 
 
+def test_loso_compare_blind_compares_nothing_and_predicts_the_same():
+    w = _b_table()
+    def eeg(tr, te):
+        return np.tile([0.6, 0.4], (len(te), 1)), np.array([0, 1])
+    res, oof = fu.loso_compare(w, ["d_hr"], "label", eeg, return_predictions=True)
+    blind, oof2 = fu.loso_compare(w, ["d_hr"], "label", eeg, return_predictions=True, blind=True)
+    assert not [c for c in blind.columns if c.startswith(("bal_acc", "macro_f1", "delta_CA"))]
+    assert "bal_acc_A" in res.columns and "delta_CA" in res.columns
+    pd.testing.assert_frame_equal(oof, oof2)
+    assert blind["b_identified"].tolist() == res["b_identified"].tolist()
+
+
 def test_loso_compare_predictions_carry_probabilities_matching_the_labels():
     w = _b_table()
     y = w["label"].to_numpy()

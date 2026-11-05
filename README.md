@@ -2769,6 +2769,10 @@ viewed).**
 - **EEGNet and REVE are trained once, after data collection ends and before unblinding.**
   Every reported own-data EEGNet and REVE result comes from that single final run. The
   end-of-collection rule and the unblinding date are in the results plan.
+- **Rehearsal (2026-11-05, S01–S15).** `python src/own_runs.py --rehearse` runs every stage of `--final`
+  with its output in a temporary folder, deleted at the end, and leaves `data/embeddings` and
+  `manifest.csv` untouched. It compares no held-out prediction with a label. The full run took
+  42.0 min: REVE extraction 7.9 min (CPU), EEGNet 32.9 min (RTX 3050), everything else 1.2 min.
 - **Per-ingest checks verify rows and folds only** (18 s on S01–S08): `python src/own_runs.py --ingest-check`,
   used for every new participant from S09 on.
   - Row counts and held-out subjects for every model and condition come from the windows

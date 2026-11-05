@@ -103,7 +103,7 @@ def _with_sets(table: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def write_reports(verbose: bool = True) -> list[str]:
+def write_reports(verbose: bool = True, out_dir: str = REPORTS) -> list[str]:
     """Regenerate every table above, from measurements only. Returns the paths written."""
     v = vt.read_vitals()
     if v is None:
@@ -116,7 +116,7 @@ def write_reports(verbose: bool = True) -> list[str]:
                         ("own_baseline_unsettled.csv", unsettled_table(v)),
                         ("own_bp_vs_ratings.csv", _with_sets(bp_vs_ratings(v, ratings))),
                         ("own_spo2_rest_task.csv", _with_sets(spo2_rest_task(v)))):
-        path = os.path.join(REPORTS, name)
+        path = os.path.join(out_dir, name)
         table.round(2).to_csv(path, index=False)
         paths.append(path)
         if verbose:

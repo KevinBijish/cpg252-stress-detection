@@ -1,4 +1,12 @@
 dataset,target,run,held_out_subject,train_classes,test_classes,uncovered
+own,binary,integrity_check,1,rest;task,rest;task,False
+own,binary,integrity_check,2,rest;task,rest;task,False
+own,binary,integrity_check,3,rest;task,rest;task,False
+own,binary,integrity_check,5,rest;task,rest;task,False
+own,binary,integrity_check,6,rest;task,rest;task,False
+own,binary,integrity_check,8,rest;task,rest;task,False
+own,binary,integrity_check,9,rest;task,rest;task,False
+own,binary,integrity_check,11,rest;task,rest;task,False
 own,binary,primary,1,rest;task,rest;task,False
 own,binary,primary,2,rest;task,rest;task,False
 own,binary,primary,3,rest;task,rest;task,False
@@ -8,6 +16,7 @@ own,binary,primary,8,rest;task,rest;task,False
 own,binary,primary,9,rest;task,rest;task,False
 own,binary,primary,10,rest;task,rest;task,False
 own,binary,primary,11,rest;task,rest;task,False
+own,binary,primary,12,rest;task,rest;task,False
 own,binary,sensitivity,1,rest;task,rest;task,False
 own,binary,sensitivity,2,rest;task,rest;task,False
 own,binary,sensitivity,3,rest;task,rest;task,False
@@ -19,6 +28,15 @@ own,binary,sensitivity,8,rest;task,rest;task,False
 own,binary,sensitivity,9,rest;task,rest;task,False
 own,binary,sensitivity,10,rest;task,rest;task,False
 own,binary,sensitivity,11,rest;task,rest;task,False
+own,binary,sensitivity,12,rest;task,rest;task,False
+own,three,integrity_check,1,low;moderate;high,moderate;high,False
+own,three,integrity_check,2,low;moderate;high,moderate,False
+own,three,integrity_check,3,low;moderate;high,low,False
+own,three,integrity_check,5,low;moderate;high,high,False
+own,three,integrity_check,6,low;moderate;high,moderate;high,False
+own,three,integrity_check,8,low;moderate;high,moderate;high,False
+own,three,integrity_check,9,low;moderate;high,moderate,False
+own,three,integrity_check,11,low;moderate;high,low,False
 own,three,primary,1,low;moderate;high,moderate;high,False
 own,three,primary,2,low;moderate;high,moderate,False
 own,three,primary,3,low;moderate;high,low,False
@@ -28,6 +46,7 @@ own,three,primary,8,low;moderate;high,moderate;high,False
 own,three,primary,9,low;moderate;high,moderate,False
 own,three,primary,10,low;moderate;high,moderate,False
 own,three,primary,11,low;moderate;high,low,False
+own,three,primary,12,low;moderate;high,moderate,False
 own,three,sensitivity,1,low;moderate;high,moderate;high,False
 own,three,sensitivity,2,low;moderate;high,moderate,False
 own,three,sensitivity,3,low;moderate;high,low,False
@@ -39,3 +58,4 @@ own,three,sensitivity,8,low;moderate;high,moderate;high,False
 own,three,sensitivity,9,low;moderate;high,moderate,False
 own,three,sensitivity,10,low;moderate;high,moderate,False
 own,three,sensitivity,11,low;moderate;high,low,False
+own,three,sensitivity,12,low;moderate;high,moderate,False

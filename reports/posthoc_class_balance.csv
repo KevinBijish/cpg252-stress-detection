@@ -1,0 +1,12 @@
+held_out,held_out_ratings,train_tasks_low,train_subjects_low,train_windows_low,train_observed_low_primary,train_observed_low_baseline_b23,train_tasks_moderate,train_subjects_moderate,train_windows_moderate,train_observed_moderate_primary,train_observed_moderate_baseline_b23,train_tasks_high,train_subjects_high,train_windows_high,train_observed_high_primary,train_observed_high_baseline_b23,pred_c_primary,pred_c_baseline_b23,pred_b_primary,pred_b_baseline_b23
+S01,"A high, B moderate",5,3,63,63,63,11,7,133,133,133,4,3,44,44,44,"A low, B low","A low, B moderate","A low, B low","A low, B low"
+S02,"A moderate, B moderate",5,3,63,63,63,10,7,117,117,117,5,4,57,54,54,"A high, B high","A high, B high","A moderate, B moderate","A high, B high"
+S03,"A low, B low",3,2,37,37,37,12,8,142,142,142,5,4,57,54,54,"A moderate, B moderate","A high, B high","A moderate, B moderate","A moderate, B moderate"
+S05,"A high, B high",5,3,63,63,63,12,8,142,142,142,3,3,33,30,30,"A low, B moderate","A low, B moderate","A high, B moderate","A high, B moderate"
+S06,"A high, B moderate",5,3,63,63,63,11,7,129,129,129,4,3,47,44,44,"A low, B moderate","A low, B moderate","A low, B moderate","A moderate, B moderate"
+S08,"A moderate, B high",5,3,63,63,63,11,7,131,131,131,4,3,47,44,44,"A low, B high","A low, B high","A moderate, B low","A high, B low"
+S09,"A moderate, B moderate",5,3,63,63,63,10,7,117,117,117,5,4,57,54,54,"A moderate, B high","A high, B high","A moderate, B high","A low, B low"
+S11,"A low, B low",3,2,39,39,39,12,8,142,142,142,5,4,57,54,54,"A moderate, B moderate","A moderate, B moderate","A high, B high","A high, B high"
+S13,"A moderate, B moderate",5,3,63,63,63,10,7,116,116,116,5,4,57,54,54,"A high, B low","A low, B high","A high, B low","A high, B low"
+S14,"A moderate, B moderate",5,3,63,63,63,10,7,121,121,121,5,4,57,54,54,"A low, B low","A low, B low","A low, B low","A low, B low"
+S15,"A moderate, B low",4,2,50,50,50,11,7,130,130,130,5,4,57,54,54,"A low, B high","A low, B moderate","A low, B high","A low, B moderate"

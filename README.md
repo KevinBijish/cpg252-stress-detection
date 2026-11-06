@@ -4,6 +4,20 @@ Predicting self-reported stress from single-channel EEG (NeuroSky MindWave, Fp1)
 intermittent cuff blood pressure. See [CLAUDE.md](CLAUDE.md) for hardware constraints
 and methodology rules.
 
+## Results
+
+Own data (S01–S15), unblinded 2026-11-06: [reports/results_2026-11-06.md](reports/results_2026-11-06.md)
+(pre-registered; figures from `src/score_results.py`). Separate and post hoc:
+[reports/posthoc_2026-11-06.md](reports/posthoc_2026-11-06.md).
+
+- **Can self-rated stress be predicted?** These data show no evidence that it can.
+- **Can task vs rest be detected?** Yes, at a moderate level, but the cause is not established.
+- **Does heart rate add to EEG?** There is no evidence that it does.
+- **What do blood pressure and SpO₂ show?** Neither shows a clear change; both are descriptive only.
+- **Post hoc, are the rating labels correct?** The audit found no mismatch from `ratings.csv` to scoring.
+- **Post hoc, are the below-chance scores of C and B real?** All four fall within what shuffled
+  labels produce.
+
 ## Reproducing
 
 ```powershell

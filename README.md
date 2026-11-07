@@ -18,6 +18,10 @@ Own data (S01–S15), unblinded 2026-11-06: [reports/results_2026-11-06.md](repo
 - **Post hoc, are the below-chance scores of C and B real?** All four fall within what shuffled
   labels produce.
 
+The Phase 1 Holm table is at the end of the results report. Its 27-test family was defined on
+2026-11-07, after unblinding: the mid-semester report states Holm for planned comparisons without
+listing them.
+
 ## Reproducing
 
 ```powershell
@@ -1922,9 +1926,15 @@ Decided before any participant from S16 on was recorded.
 - **Test-set questions, in order:** `own_three` (headline), `own_rated_binary`, `own_binary`, and
   C − A. The Phase 1 headline rule (three subjects per class) is applied to the test-set labels. If
   a condition can't be scored fairly, it is reported per subject.
-- **Multiple comparisons.** Holm correction is applied across the test-set family: each model
-  against chance per condition, plus C − A per condition. The family is fixed now, before the test
-  data exists.
+- **Multiple comparisons.** Holm correction is applied across the test-set family, fixed on
+  2026-11-07, before the test data exists. Primary set only; 27 tests:
+  - **Baseline:** B1–B2 for every test in the family. B2–B3 results are reported outside the family
+    as a sensitivity check.
+  - **Models against chance (21 tests):** A, B, C, REVE, EEGNet, quality-aware fusion (Q) and REVE
+    with LoRA (L), on `own_three`, `own_rated_binary` and `own_binary`.
+  - **Added-value comparisons (6 tests):** C − A and Q − A, on the same three conditions.
+  - **Outside the family:** classical baselines, input-removal tests and calibration.
+  - **p-values:** the subject bootstrap used for the Phase 1 Holm table (`src/holm_phase1.py`).
 - **Counterbalancing from S16.** Odd-numbered participants do arithmetic first, even-numbered do
   Stroop first. It is recorded per session in a new column, `task_order` (`arith_first` /
   `stroop_first`), in `data/raw/own/task_a.csv`. S01–S15 are `arith_first`.

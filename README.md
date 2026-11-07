@@ -1936,6 +1936,9 @@ Decided before any participant from S16 on was recorded.
   - **Added-value comparisons (6 tests):** C − A and Q − A, on the same three conditions.
   - **Outside the family:** classical baselines, input-removal tests and calibration.
   - **p-values:** the subject bootstrap used for the Phase 1 Holm table (`src/holm_phase1.py`).
+  - **What counts as support (decided 2026-11-07, before any S16 participant is recorded):** only a
+    result above chance, or an added-value difference above zero, counts as support. A below-chance
+    result that survives correction is reported as such but is not interpreted as a signal.
 - **Counterbalancing from S16.** Odd-numbered participants do arithmetic first, even-numbered do
   Stroop first. It is recorded per session in a new column, `task_order` (`arith_first` /
   `stroop_first`), in `data/raw/own/task_a.csv`. S01–S15 are `arith_first`.

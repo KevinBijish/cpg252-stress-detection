@@ -15,8 +15,9 @@ Own data (S01–S15), unblinded 2026-11-06: [reports/results_2026-11-06.md](repo
 - **Does heart rate add to EEG?** There is no evidence that it does.
 - **What do blood pressure and SpO₂ show?** Neither shows a clear change; both are descriptive only.
 - **Post hoc, are the rating labels correct?** The audit found no mismatch from `ratings.csv` to scoring.
-- **Post hoc, are the below-chance scores of C and B real?** All four fall within what shuffled
-  labels produce.
+- **Post hoc, are the below-chance scores of C and B real?** On `own_three`, all four fall within
+  what shuffled labels produce. On `own_rated_binary`, B alone does and C does not (end of the
+  results report).
 
 The Phase 1 Holm table is at the end of the results report. Its 27-test family was defined on
 2026-11-07, after unblinding: the mid-semester report states Holm for planned comparisons without

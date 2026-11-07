@@ -6,6 +6,8 @@ reports/posthoc_*.csv. Run from the repo root:
   python src/posthoc_checks.py balance      class balance in each held-out subject's training set
   python src/posthoc_checks.py permute      permutation check of C and B alone (own_three, primary)
   python src/posthoc_checks.py permute --check   the unshuffled labels and one permutation only
+  python src/posthoc_checks.py permute-rated     the same check for A, B, C and REVE on
+                                                 own_rated_binary, primary set (added 2026-11-07)
 
 Permutation check, fixed before it was run:
 - Unit: the 22 rated tasks of own_three in the primary set. Each permutation reassigns the 22
@@ -18,6 +20,9 @@ Permutation check, fixed before it was run:
 - p_low = (1 + #{null <= observed}) / 1001, p_high = (1 + #{null >= observed}) / 1001,
   p_two = min(1, 2 * min(p_low, p_high)). The observed score counts as within what shuffled
   labels produce if p_two >= 0.05. No correction across the four models.
+permute-rated is the same method, unit, seed and rule, on the 22 own_rated_binary labels, with A
+(seed 13, the A inside the fusion run) and the REVE probe (seed 13) added. EEGNet is not run: each
+shuffle would retrain it once per fold.
 """
 import argparse
 import csv
@@ -133,10 +138,10 @@ def audit():
         print(" ", b)
 
 
-def setup():
+def setup(cond="own_three"):
     import own_runs as OR
     dd, Fk = OR.rows_for("primary")
-    _, ycol, filt, _ = E.CONDITIONS["own_three"]
+    _, ycol, filt, _ = E.CONDITIONS[cond]
     r = E.condition_rows(dd, filt)
     v_all = vt.read_vitals()
     W = {b: OR.hr_windows(dd, r, ycol, v_all, b) for b in BASES}
@@ -192,6 +197,48 @@ def one(y, F, W):
     return out
 
 
+def one_rated(y, F, W, Z):
+    """one() plus A and the REVE probe, at task level."""
+    out = one(y, F, W)
+    wc = W[BASES[0]][0]
+    g, ph = wc["subject"].to_numpy(), wc["phase_name"].to_numpy()
+    for name, X in (("A", F), ("REVE", Z)):
+        P_, classes = E.loso_proba(X, y, g, 13)
+        _, tot = E.task_level_scores(E.task_level_table(P_, classes, y, g, ph))
+        out[name] = (float(tot["balanced_accuracy"]), tot["matched"], tot["n_tasks"])
+    return out
+
+
+def permute_rated(check, n_jobs):
+    from joblib import Parallel, delayed
+    import own_runs as OR
+    import reve_probe as RP
+    F, W = setup("own_rated_binary")
+    w0 = W[BASES[0]][0]
+    y, g, ph = w0["label"].to_numpy(), w0["subject"].to_numpy(), w0["phase_name"].to_numpy()
+    emb_all, _ = RP.load_checked(OR.EMB)
+    emb = E.apply_subject_rule(dict(emb_all), "own", "primary", verbose=False)
+    er = E.condition_rows(emb, E.CONDITIONS["own_rated_binary"][2])
+    Z = emb["features"][er]
+    assert np.array_equal(emb["subject"][er], g) and np.array_equal(emb["y_rated_binary"][er], y)
+    tasks = sorted({(int(a), str(b)) for a, b in zip(g, ph)})
+    ratings = np.array([y[(g == s) & (ph == t)][0] for s, t in tasks])
+    obs = one_rated(y, F, W, Z)
+    print("unshuffled, through this path:", obs, flush=True)
+    rng = np.random.default_rng(PERM_SEED)
+    perms = [rng.permutation(ratings) for _ in range(N_PERM)]
+    if check:
+        t0 = time.perf_counter()
+        one_rated(labels_from(perms[0], tasks, g, ph), F, W, Z)
+        print(f"one permutation: {time.perf_counter() - t0:.1f} s; tasks low band {int((ratings == 0).sum())} of {len(ratings)}", flush=True)
+        return
+    res = Parallel(n_jobs=n_jobs, verbose=5)(delayed(one_rated)(labels_from(p, tasks, g, ph), F, W, Z) for p in perms)
+    df = pd.DataFrame([{"perm": i, "model": m, "balanced_accuracy": ba, "matched": mt, "n_tasks": nt}
+                       for i, x in enumerate(res) for m, (ba, mt, nt) in x.items()])
+    df.to_csv(os.path.join(R, "posthoc_permutation_null_rated_binary.csv"), index=False)
+    print(summary(df, obs).to_string(index=False))
+
+
 def labels_from(p, tasks, g, ph):
     y = np.empty(len(g), dtype=int)
     for (s, t), v in zip(tasks, p):
@@ -239,7 +286,7 @@ def permute(check, n_jobs):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["audit", "balance", "permute"])
+    ap.add_argument("what", choices=["audit", "balance", "permute", "permute-rated"])
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--jobs", type=int, default=6)
     a = ap.parse_args()
@@ -247,5 +294,7 @@ if __name__ == "__main__":
         audit()
     elif a.what == "balance":
         balance()
+    elif a.what == "permute-rated":
+        permute_rated(a.check, a.jobs)
     else:
         permute(a.check, a.jobs)

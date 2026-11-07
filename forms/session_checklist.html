@@ -6,9 +6,9 @@
 <style>
   /* One A4 portrait page, black on white. Print with Ctrl+P. Taken from session_sheet.html
      and PROTOCOL.md. */
-  @page { size: A4 portrait; margin: 9mm 12mm; }
+  @page { size: A4 portrait; margin: 7mm 11mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  html { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 8.8pt; color: #000; background: #fff; line-height: 1.28; }
+  html { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 8.2pt; color: #000; background: #fff; line-height: 1.22; }
   body { margin: 0; background: #fff; }
   .page { width: 186mm; margin: 0 auto; }
   h1 { font-size: 12.5pt; margin: 0 0 0.8mm; }
@@ -19,13 +19,13 @@
   li::before { content: ""; position: absolute; left: 0; top: 0.3mm; width: 3.3mm; height: 3.3mm; border: 0.8pt solid #000; }
   .cols { display: flex; gap: 5mm; }
   .cols > div { flex: 1; }
-  table { width: 100%; border-collapse: collapse; font-size: 8.1pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.7pt; }
   td { border-bottom: 0.4pt solid #999; padding: 0.35mm 1mm; vertical-align: top; }
   td.t { width: 10mm; font-weight: 700; font-variant-numeric: tabular-nums; }
   td.k { width: 9mm; font-family: "Courier New", monospace; font-weight: 700; }
   tr.ph td { background: #ececec; }
   code { font-family: "Courier New", monospace; font-size: 7.8pt; }
-  .warn { border: 0.8pt solid #000; padding: 1mm 2mm; margin: 1.6mm 0 0; font-size: 8.1pt; }
+  .warn { border: 0.8pt solid #000; padding: 0.8mm 2mm; margin: 1.2mm 0 0; font-size: 7.7pt; }
   .screen-note { font-size: 10pt; border: 1px solid #000; background: #fffbe6; padding: 8px 12px; margin: 12px auto; width: 186mm; }
   @media print { .screen-note { display: none; } .page { width: auto; } }
 </style>
@@ -33,12 +33,13 @@
 <body>
 <div class="screen-note"><b>To print:</b> Ctrl+P, A4, Portrait, Scale 100%, Headers and footers off, Background graphics on. This note does not print.</div>
 <div class="page">
-  <h1>CPG 252 — Operator checklist, one session (S02 onward)</h1>
-  <p class="sub">Participant S____ · Date ________ · Operator ________ · Times are on the session-sheet clock: <b>stopwatch starts at B1 = 0:00</b>, <b>o and q at 3:00</b>. Full details: PROTOCOL.md.</p>
+  <h1>CPG 252 — Operator checklist, one session, both task orders</h1>
+  <p class="sub">Participant S____ · Date ________ · Operator ________ · Times are on the session-sheet clock: <b>stopwatch starts at B1 = 0:00</b>, <b>o and q at 3:00</b>. Rows where the orders differ read <b>AF</b> arithmetic first, <b>SF</b> Stroop first; the sheet for that order has only its own. Full details: PROTOCOL.md.</p>
 
   <h2>Before the participant arrives</h2>
   <div class="cols"><div><ul>
-    <li>Print a fresh <b>session sheet</b> and <b>Task A answer key</b>.</li>
+    <li>Print a fresh <b>session sheet for this number's order</b> (<code>forms/session_sheet_arith_first.pdf</code> or <code>forms/session_sheet_stroop_first.pdf</code>) and <b>Task A answer key</b>.</li>
+    <li><b>Write the order at the top of the sheet before the session starts: even numbers Stroop first, odd numbers arithmetic first.</b></li>
     <li>Headset charged; cuff, oximeter, alcohol wipes, stopwatch, pen.</li>
     <li><b>Fixation screen</b> ready with the target.</li>
     <li><b>Stroop page</b> (<code>forms/CPG252_Stroop_TaskB_screen.html</code>) open in a browser on the session laptop.</li>
@@ -70,24 +71,26 @@
     <tr class="ph"><td class="t">3:00</td><td class="k">o q</td><td>session start, <b>rest</b> (eyes on target)</td></tr>
     <tr><td class="t">3:25</td><td class="k"></td><td>P1 (actual time, Pulse, SpO₂)</td></tr>
     <tr><td class="t">5:00</td><td class="k"></td><td>P2</td></tr>
-    <tr><td class="t">6:00</td><td class="k">a</td><td>rating → “Task A now. From 1022, aloud.”</td></tr>
-    <tr class="ph"><td class="t">6:15</td><td class="k">w</td><td><b>Task A</b> (answer key)</td></tr>
+    <tr><td class="t">6:00</td><td class="k">a</td><td>rest rating → <b>AF</b> “Task A now. From 1022, aloud.” <b>SF</b> “Task B now — say the ink colour.”</td></tr>
+    <tr class="ph"><td class="t">6:15</td><td class="k">w</td><td><b>AF: arithmetic</b> (answer key). <b>SF: Stroop: F9 on the Stroop window, then immediately w</b>; each wrong answer: “No” once + tally</td></tr>
     <tr><td class="t">6:40</td><td class="k"></td><td>P3</td></tr>
-    <tr><td class="t">7:15</td><td class="k"></td><td>“Please go faster.”</td></tr>
-    <tr><td class="t">8:15</td><td class="k"></td><td>“Please go faster.”</td></tr>
+    <tr><td class="t">7:15</td><td class="k"></td><td><b>AF only:</b> “Please go faster.”</td></tr>
+    <tr><td class="t">8:15</td><td class="k"></td><td><b>AF only:</b> “Please go faster.”</td></tr>
     <tr><td class="t">8:45</td><td class="k"></td><td>P4</td></tr>
   </table></div><div><table>
-    <tr><td class="t">9:15</td><td class="k">s</td><td>rating → “Done. Rest, eyes on target.”</td></tr>
-    <tr class="ph"><td class="t">9:30</td><td class="k">e</td><td><b>recovery A</b></td></tr>
+    <tr><td class="t">9:15</td><td class="k">s</td><td><b>AF</b> arithmetic rating, <b>SF</b> Stroop rating → “Done. Rest, eyes on target.”</td></tr>
+    <tr class="ph"><td class="t">9:30</td><td class="k">e</td><td><b>recovery</b> after that task</td></tr>
     <tr><td class="t">10:00</td><td class="k"></td><td>BP4 cuff (six values)</td></tr>
-    <tr><td class="t">11:30</td><td class="k">d</td><td>rating → “Task B now — say the ink colour.”</td></tr>
-    <tr class="ph"><td class="t">11:45</td><td class="k">r</td><td><b>Task B</b>: <b>F9 on the Stroop window, then immediately r</b>; each wrong answer: “No” once + tally</td></tr>
+    <tr><td class="t">11:30</td><td class="k">d</td><td>recovery rating → <b>AF</b> “Task B now — say the ink colour.” <b>SF</b> “Task A now. From 1022, aloud.”</td></tr>
+    <tr class="ph"><td class="t">11:45</td><td class="k">r</td><td><b>AF: Stroop: F9 on the Stroop window, then immediately r</b>; each wrong answer: “No” once + tally. <b>SF: arithmetic</b> (answer key)</td></tr>
     <tr><td class="t">12:10</td><td class="k"></td><td>P5</td></tr>
+    <tr><td class="t">12:45</td><td class="k"></td><td><b>SF only:</b> “Please go faster.”</td></tr>
+    <tr><td class="t">13:45</td><td class="k"></td><td><b>SF only:</b> “Please go faster.”</td></tr>
     <tr><td class="t">14:15</td><td class="k"></td><td>P6</td></tr>
-    <tr><td class="t">14:45</td><td class="k">f</td><td>rating → “Done. Rest again.”</td></tr>
-    <tr class="ph"><td class="t">15:00</td><td class="k">t</td><td><b>recovery B</b></td></tr>
+    <tr><td class="t">14:45</td><td class="k">f</td><td><b>AF</b> Stroop rating, <b>SF</b> arithmetic rating → “Done. Rest again.”</td></tr>
+    <tr class="ph"><td class="t">15:00</td><td class="k">t</td><td><b>recovery</b> after that task</td></tr>
     <tr><td class="t">15:30</td><td class="k"></td><td>BP5 cuff (six values)</td></tr>
-    <tr><td class="t">17:00</td><td class="k">g</td><td>rating</td></tr>
+    <tr><td class="t">17:00</td><td class="k">g</td><td>recovery rating</td></tr>
     <tr><td class="t">17:05</td><td class="k">p</td><td>session end</td></tr>
     <tr><td class="t">—</td><td class="k">STOP</td><td>square button, then check the file; write its size (MB)</td></tr>
   </table></div></div>
@@ -95,14 +98,14 @@
 
   <h2>After the recording</h2>
   <div class="cols"><div><ul>
-    <li>Remove cuff, oximeter and headset. Task A answer key: step at 6:15, total.</li>
+    <li>Remove cuff, oximeter and headset. Task A answer key: step when arithmetic ended, total.</li>
     <li>Photos or scans saved as <code>S&lt;nn&gt; …</code> — no names in file names.</li>
     <li><code>data/raw/own/vitals.csv</code>: 11 rows, subject <code>S&lt;nn&gt;</code>, sheet-clock times, status ok / late / err / move / missing; <b><code>actual</code></b> only for a reading taken off schedule.</li>
-    <li><code>data/raw/own/ratings.csv</code>: 5 rows, subject <code>S&lt;nn&gt;</code>, rating 0–10, time asked.</li>
-    <li><code>data/raw/own/task_a.csv</code>: total, restarts, restart steps, final step, screening (<code>missing</code> if not asked — never blank).</li>
+    <li><code>data/raw/own/ratings.csv</code>: 5 rows by task name, in either order: arithmetic <code>task_a</code>, Stroop <code>task_b</code>, recovery after each <code>recovery_a</code> / <code>recovery_b</code>; rating 0–10, time asked.</li>
+    <li><code>data/raw/own/task_a.csv</code>: total, restarts, restart steps, final step, screening (<code>missing</code> if not asked — never blank), <code>task_order</code> (<code>arith_first</code> / <code>stroop_first</code>, as run).</li>
   </ul></div><div><ul>
     <li><code>python src\load_gdf.py data\raw\own\S&lt;nn&gt;.gdf --out S&lt;nn&gt;</code> — all gates pass; note any phase keeping fewer than half its slots.</li>
-    <li><code>python -m bp.markers data\raw\own\S&lt;nn&gt;.gdf</code> — 12 markers in order, five phases.</li>
+    <li><code>python -m bp.markers data\raw\own\S&lt;nn&gt;.gdf [stroop_first]</code> — 12 markers in order, five phases.</li>
     <li><code>python -m bp.vitals data\raw\own\S&lt;nn&gt;.gdf --npz data\processed\S&lt;nn&gt;_windows.npz</code> — d_hr coverage, no cuff overlaps.</li>
     <li>Refused? Record the session again (PROTOCOL.md §9).</li>
   </ul></div></div>

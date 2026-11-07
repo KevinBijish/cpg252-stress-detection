@@ -146,6 +146,14 @@ second format.
   heart rate and SpO₂** (PROTOCOL.md). **Since 2026-10-27 the printed session sheet
   followed for S01 is the protocol for every participant;** it supersedes the
   13-minute schedule of 2026-10-17, which stays in git history.
+  - **Task order (from S16, 2026-11-07):** odd numbers arithmetic first, even numbers Stroop
+    first; S01–S15 ran arithmetic first. Recorded in `task_order` in `task_a.csv`
+    (`load_gdf.read_task_a`, `session_task_order`). **The keys mark slots; Task A always means
+    arithmetic and Task B always means Stroop in every output and in `ratings.csv`,** whichever
+    slot they ran in (`markers.phase_codes`). BP4 follows the first slot and BP5 the second
+    (`markers.reading_after_task`). The phases and schedule below are written for arithmetic
+    first; PROTOCOL.md section 1a and `forms/session_sheet_stroop_first.html` give Stroop first.
+    Printed sheets: `forms/session_sheet_arith_first.pdf`, `forms/session_sheet_stroop_first.pdf`.
   - **Sheet clock:** B1 = 0:00, and `o` + `q` are pressed at 3:00, so the recording runs
     3:00–17:05 (14:05). Every time in the docs, the sheet, `vitals.csv` and
     `ratings.csv` is on this clock.
@@ -170,13 +178,14 @@ second format.
     - **Scripted prompts:** "Please go faster" at 7:15 and 8:15 (task A).
     - **Task A** starts at 1022 and subtracts 13 (answer key:
       `forms/task_a_answer_key.html`). **Task B** is our offline Stroop page
-      `forms/CPG252_Stroop_TaskB_screen.html` on the session laptop.
+      `forms/CPG252_Stroop_TaskB_screen.html` on the session laptop (instruction text changed for the two orders, 2026-11-07; the task itself did not).
       - 120 fixed incongruent items (labelled seed 252); 1.3 s word + 0.2 s "+", self-advancing
         for 185 s (about 123 words, looping).
       - Ink named aloud; no key presses; no response log.
       - The practice is its first 12 items.
-      - **F9 on the Stroop window, then immediately r:** r lags F9, so a lag loses
-        windows and never mislabels them.
+      - **F9 on the Stroop window, then immediately the slot's start key** (r arithmetic
+        first, w Stroop first): the key lags F9, so a lag loses windows and never mislabels
+        them.
       - S01's version is commit 3ce74aa. Never change its SEQ, colours, timing or
         logic.
     - **Rest and recovery:** eyes on the Stroop page's fixation target, up all session. Scripted transitions follow each
@@ -186,7 +195,8 @@ second format.
     - **Oximeter placement:** clipped on for the whole recording (both tasks are spoken),
       on the hand of the arm **without** the cuff (inflation cuts circulation below it).
       The 9–11 s settling time is paid once, before the recording.
-    - The timeline matches `forms/session_sheet.html` row for row.
+    - The timeline matches `forms/session_sheet.html` row for row (Stroop first:
+      `forms/session_sheet_stroop_first.html`).
   - **What the schedule guarantees** (derived from the times, with the 25 s cuff and the
     10 s exclusion margin):
     - **Cuff margins:** B3's exclusion zone ends ≥ 25 s before rest. BP4's starts ≥ 35 s
@@ -225,7 +235,7 @@ second format.
     - **Blood pressure is reported separately,** as a per-subject reading-level
       reactivity table (`vitals.bp_reactivity`; reporting path
       `vitals.reactivity_report`, which calls `assert_real`). It covers baseline (mean
-      of B1 and B2), independent rest (B3), post-task-A (BP4) and post-task-B (BP5), with
+      of B1 and B2), independent rest (B3), after the first task (BP4) and after the second (BP5), with
       deltas in absolute mmHg. It is not joined to windows and enters no model.
     - **Data file:** `data/raw/own/vitals.csv` (subject, reading, clock, cuff_start,
       shown, systolic, diastolic, hr, spo2, status), read by `bp/vitals.py`.
@@ -376,8 +386,8 @@ existed, to reconcile the spec with the `bp/` package (README, BP pre-registrati
   untestable under the protocol limitation above, and is reported as such.)
 - **Phase boundaries come from OpenViBE stimulation markers**, like cuff inflations.
   Marker scheme (`bp/markers.py`, printed on the recording sheet): anchors 0x8001/0x8002;
-  rest 0x8007/0x8008; task A 0x8101/0x8102; recovery A 0x8103/0x8104; task B
-  0x8105/0x8106; recovery B 0x8107/0x8108; cuff inflation 0x8110/0x8111 (reserved; cuff
+  rest 0x8007/0x8008; first task slot 0x8101/0x8102; recovery after it 0x8103/0x8104; second
+  task slot 0x8105/0x8106; recovery after it 0x8107/0x8108 (`task_order` maps slots to tasks); cuff inflation 0x8110/0x8111 (reserved; cuff
   times still come from the sheet). A session whose markers break the scheme is refused,
   not repaired.
   - **Duplicate collapsing (fixed 2026-10-16 at 250 ms, never tuned):** two markers with

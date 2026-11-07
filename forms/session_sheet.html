@@ -2,16 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>CPG 252 Session Sheet</title>
+<title>CPG 252 Session Sheet, arithmetic first</title>
 <style>
   /* One A4 portrait page, black on white. Print with Ctrl+P. Layout follows the printed
-     sheet used for S01 (PROTOCOL.md). */
+     sheet used for S01 (PROTOCOL.md). This is the arithmetic first version. */
   @page { size: A4 portrait; margin: 8mm 10mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 9pt; color: #000; background: #fff; }
   body { margin: 0; background: #fff; }
   .page { width: 190mm; margin: 0 auto; }
   h1 { font-size: 12.5pt; margin: 0 0 0.8mm; }
+  .order { font-size: 21pt; font-weight: 800; letter-spacing: 0.4pt; line-height: 1.05; text-align: center; border: 1.6pt solid #000; padding: 0.5mm 0; margin: 0 0 1mm; }
   .hline { font-size: 8.4pt; margin: 0 0 1mm; }
   .slot { display: inline-block; border-bottom: 0.6pt solid #000; min-width: 10mm; height: 3.6mm; margin: 0 2mm 0 0.8mm; vertical-align: bottom; }
   .slot.w { min-width: 18mm; } .slot.t { min-width: 11mm; }
@@ -49,8 +50,9 @@ Scale to Default (100%), Margins to Default, and turn <i>Headers and footers</i>
 <i>Background graphics</i> on so the shaded rows print. This note does not print. One page per session.</div>
 
 <div class="page">
-  <h1>CPG252 — Session sheet</h1>
-  <p class="hline">Participant S<span class="slot t"></span>· Date<span class="slot w"></span>· Start<span class="slot t"></span>· File S<span class="slot t"></span>.gdf · Operator<span class="slot w"></span></p>
+  <div class="order">ARITHMETIC FIRST</div>
+  <h1>CPG252 — Session sheet · odd participant numbers</h1>
+  <p class="hline">Participant S<span class="slot t"></span>· Date<span class="slot w"></span>· Start<span class="slot t"></span>· File S<span class="slot t"></span>.gdf · Operator<span class="slot w"></span>· Order (write it)<span class="slot w"></span></p>
   <p class="sub">One clock for the whole sheet: start the stopwatch at <b>B1 = 0:00</b>; <b>o</b> and <b>q</b> at <b>3:00</b>. Write every time as m:ss on this clock. Do not erase — strike through and rewrite. No participant names on this sheet or in any file name.</p>
 
   <div class="before"><b class="t">BEFORE 0:00</b>
@@ -80,27 +82,27 @@ Scale to Default (100%), Margins to Default, and turn <i>Headers and footers</i>
     <tr><td class="clock">3:00</td><td class="key">o q</td><td class="what">session start, <b>REST starts</b> (eyes on target)</td><td class="fill"><span class="box"></span></td></tr>
     <tr><td class="clock">3:25</td><td class="key"></td><td class="what">P1</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
     <tr><td class="clock">5:00</td><td class="key"></td><td class="what">P2</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="rate"><td class="clock">6:00</td><td class="key">a</td><td class="what">rest ends → rating → <i>“Task A now. From 1022, aloud.”</i></td><td class="fill">rating<span class="num"></span>time<span class="tbox"></span></td></tr>
-    <tr><td class="clock">6:15</td><td class="key">w</td><td class="what"><b>TASK A starts</b></td><td class="fill"><span class="box"></span></td></tr>
+    <tr class="rate"><td class="clock">6:00</td><td class="key">a</td><td class="what">rest ends → rating → <i>“Task A now. From 1022, aloud.”</i></td><td class="fill"><b>rest rating</b><span class="num"></span>time<span class="tbox"></span></td></tr>
+    <tr><td class="clock">6:15</td><td class="key">w</td><td class="what"><b>ARITHMETIC starts</b> (answer key)</td><td class="fill"><span class="box"></span></td></tr>
     <tr><td class="clock">6:40</td><td class="key"></td><td class="what">P3</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
     <tr><td class="clock">7:15</td><td class="key"></td><td class="what">say <i>“Please go faster.”</i></td><td class="fill"><span class="box"></span></td></tr>
     <tr><td class="clock">8:15</td><td class="key"></td><td class="what">say <i>“Please go faster.”</i></td><td class="fill"><span class="box"></span></td></tr>
     <tr><td class="clock">8:45</td><td class="key"></td><td class="what">P4</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="rate"><td class="clock">9:15</td><td class="key">s</td><td class="what">Task A ends → rating → <i>“Done. Rest, eyes on target.”</i></td><td class="fill">rating<span class="num"></span>time<span class="tbox"></span></td></tr>
-    <tr><td class="clock">9:30</td><td class="key">e</td><td class="what">recovery A starts</td><td class="fill"><span class="box"></span></td></tr>
+    <tr class="rate"><td class="clock">9:15</td><td class="key">s</td><td class="what">arithmetic ends → rating → <i>“Done. Rest, eyes on target.”</i></td><td class="fill"><b>arithmetic rating</b><span class="num"></span>time<span class="tbox"></span></td></tr>
+    <tr><td class="clock">9:30</td><td class="key">e</td><td class="what">recovery after arithmetic starts</td><td class="fill"><span class="box"></span></td></tr>
     <tr class="cuff"><td class="clock">10:00</td><td class="key"></td><td class="what">BP4 — cuff</td><td class="fill">start<span class="slot t"></span>shown<span class="slot t"></span>SYS<span class="slot"></span>DIA<span class="slot"></span><br>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="rate"><td class="clock">11:30</td><td class="key">d</td><td class="what">rec A ends → rating → <i>“Task B now — say the ink colour.”</i></td><td class="fill">rating<span class="num"></span>time<span class="tbox"></span></td></tr>
-    <tr class="cuff"><td class="clock">11:45</td><td class="key">r</td><td class="what"><b>TASK B starts</b> — <b>F9 on the Stroop window, then immediately r</b> in OpenViBE. Each wrong answer: “No” once, flatly + tally</td><td class="fill">Stroop errors (tally)<br><span class="tbox" style="width:40mm;height:4.6mm"></span></td></tr>
+    <tr class="rate"><td class="clock">11:30</td><td class="key">d</td><td class="what">recovery ends → rating → <i>“Task B now — say the ink colour.”</i></td><td class="fill"><b>rec. after arithmetic</b><span class="num"></span>time<span class="tbox"></span></td></tr>
+    <tr class="cuff"><td class="clock">11:45</td><td class="key">r</td><td class="what"><b>STROOP starts</b> — <b>F9 on the Stroop window, then immediately r</b> in OpenViBE. Each wrong answer: “No” once, flatly + tally</td><td class="fill">Stroop errors (tally)<br><span class="tbox" style="width:40mm;height:4.6mm"></span></td></tr>
     <tr><td class="clock">12:10</td><td class="key"></td><td class="what">P5</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
     <tr><td class="clock">14:15</td><td class="key"></td><td class="what">P6</td><td class="fill">actual<span class="slot t"></span>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="rate"><td class="clock">14:45</td><td class="key">f</td><td class="what">Task B ends → rating → <i>“Done. Rest again.”</i></td><td class="fill">rating<span class="num"></span>time<span class="tbox"></span></td></tr>
-    <tr><td class="clock">15:00</td><td class="key">t</td><td class="what">recovery B starts</td><td class="fill"><span class="box"></span></td></tr>
+    <tr class="rate"><td class="clock">14:45</td><td class="key">f</td><td class="what">Stroop ends → rating → <i>“Done. Rest again.”</i></td><td class="fill"><b>Stroop rating</b><span class="num"></span>time<span class="tbox"></span></td></tr>
+    <tr><td class="clock">15:00</td><td class="key">t</td><td class="what">recovery after Stroop starts</td><td class="fill"><span class="box"></span></td></tr>
     <tr class="cuff"><td class="clock">15:30</td><td class="key"></td><td class="what">BP5 — cuff</td><td class="fill">start<span class="slot t"></span>shown<span class="slot t"></span>SYS<span class="slot"></span>DIA<span class="slot"></span><br>Pulse<span class="slot"></span>SpO₂<span class="slot"></span></td></tr>
-    <tr class="rate"><td class="clock">17:00</td><td class="key">g</td><td class="what">recovery B ends → rating</td><td class="fill">rating<span class="num"></span>time<span class="tbox"></span></td></tr>
+    <tr class="rate"><td class="clock">17:00</td><td class="key">g</td><td class="what">recovery ends → rating</td><td class="fill"><b>rec. after Stroop</b><span class="num"></span>time<span class="tbox"></span></td></tr>
     <tr><td class="clock">17:05</td><td class="key">p</td><td class="what">session end</td><td class="fill"><span class="box"></span></td></tr>
     <tr class="stop"><td class="clock">—</td><td class="key">STOP</td><td class="what">square button, then check the file</td><td class="fill"><span class="box"></span>size<span class="slot"></span>MB</td></tr>
   </table>
-  <p class="sub" style="margin-top:0.8mm">P rows: if a reading is missed, take it as soon as possible and write the actual time. Ratings: a whole number 0–10, about the phase that has just ended.</p>
+  <p class="sub" style="margin-top:0.8mm">P rows: if a reading is missed, take it as soon as possible and write the actual time. Ratings: a whole number 0–10, about the phase that has just ended. In ratings.csv: arithmetic rating = task_a, Stroop rating = task_b, rec. after arithmetic = recovery_a, rec. after Stroop = recovery_b.</p>
 
   <div class="rating">
     <div class="rh">THE 0–10 RATING — READ THIS OUT BEFORE YOU START</div>
@@ -115,7 +117,7 @@ Scale to Default (100%), Margins to Default, and turn <i>Headers and footers</i>
     <p class="same"><b>Same words every time:</b> “0 to 10 — how stressed did you feel during the task you just did?” (or “during the last few minutes?”) · If they say “6 or 7”: “<b>pick one.</b>”<br><b>React to nothing</b> — no “really?”, no nodding, no sympathetic face. It changes every answer after it.</p>
   </div>
 
-  <div class="keys"><b>Keys:</b> o/p session · q/a rest · w/s task A · e/d recovery A · r/f task B · t/g recovery B · each key once, in order · same day: vitals.csv, ratings.csv, PROTOCOL.md §7</div>
+  <div class="keys"><b>Keys:</b> o/p session · q/a rest · w/s arithmetic · e/d recovery after arithmetic · r/f Stroop · t/g recovery after Stroop · each key once, in order · same day: vitals.csv, ratings.csv, task_a.csv (task_order arith_first), PROTOCOL.md §7</div>
 </div>
 </body>
 </html>

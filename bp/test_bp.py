@@ -867,12 +867,52 @@ def test_keyboard_map_matches_the_scheme():
     assert list(ph["phase"]) == ["rest", "task_A"]
 
 
+_SLOTS = [(0, 0x8001), (5, 0x8007), (300, 0x8008), (310, 0x8101), (490, 0x8102),
+          (500, 0x8103), (620, 0x8104), (630, 0x8105), (810, 0x8106), (820, 0x8107),
+          (940, 0x8108), (950, 0x8002)]
+
+
+def test_task_order_maps_slots_so_task_a_is_always_arithmetic():
+    first = mk.phases_from_markers(_mk(_SLOTS), "P01", 1, cv.SYNTHETIC, task_order=mk.ARITH_FIRST)
+    assert list(first["phase"]) == ["rest", "task_A", "recovery_A", "task_B", "recovery_B"]
+    assert first.set_index("phase").loc["task_A", "start_s"] == 310
+    second = mk.phases_from_markers(_mk(_SLOTS), "P01", 1, cv.SYNTHETIC, task_order=mk.STROOP_FIRST)
+    assert list(second["phase"]) == ["rest", "task_B", "recovery_B", "task_A", "recovery_A"]
+    s = second.set_index("phase")
+    assert (s.loc["task_B", "start_s"], s.loc["task_B", "end_s"]) == (310, 490)     # first slot
+    assert (s.loc["task_A", "start_s"], s.loc["task_A", "end_s"]) == (630, 810)     # second slot
+    assert s.loc["recovery_B", "start_s"] == 500 and s.loc["recovery_A", "start_s"] == 820
+    lb.validate_phases(second)
+
+
+def test_task_order_sets_the_reading_after_each_task_and_the_names():
+    assert mk.reading_after_task(mk.ARITH_FIRST) == {"task_A": "BP4", "task_B": "BP5"}
+    assert mk.reading_after_task(mk.STROOP_FIRST) == {"task_A": "BP5", "task_B": "BP4"}
+    assert mk.code_names(mk.ARITH_FIRST) == mk.NAMES
+    assert mk.code_names(mk.STROOP_FIRST)[0x8101] == "task_B start"
+    assert mk.code_names(mk.STROOP_FIRST)[0x8105] == "task_A start"
+    assert mk.code_names(mk.STROOP_FIRST)[0x8007] == "rest start"
+
+
+def test_unknown_task_order_is_refused():
+    for call in (lambda: mk.phases_from_markers(_mk(_SLOTS), "P01", 1, cv.SYNTHETIC, task_order="other"),
+                 lambda: mk.reading_after_task("other")):
+        with pytest.raises(ValueError, match="task_order"):
+            call()
+
+
+def test_repeated_marker_names_the_task_of_its_order():
+    m = _mk([(310, 0x8101), (400, 0x8101), (490, 0x8102)])
+    with pytest.raises(mk.MarkerError, match="task_B start"):
+        mk.phases_from_markers(m, "P01", 1, cv.SYNTHETIC, task_order=mk.STROOP_FIRST)
+
+
 def test_real_pilot_gdf_has_no_phase_markers_yet():
     """Real data: test01.gdf is hashed in manifest.csv and carries only the acquisition
     server's drift codes, so its phase table is empty and tagged real."""
     from bp.geometry import ROOT
     import os
-    ph = mk.phase_table_from_gdf(os.path.join(ROOT, "data", "raw", "own", "test01.gdf"), 0, 1)
+    ph = mk.phase_table_from_gdf(os.path.join(ROOT, "data", "raw", "own", "test01.gdf"), 0, 1, mk.ARITH_FIRST)
     assert len(ph) == 0 and cv.get_provenance(ph) == cv.REAL
 
 
@@ -882,7 +922,7 @@ def test_unhashed_gdf_is_refused(tmp_path):
     dst = tmp_path / "copy.gdf"
     shutil.copy(os.path.join(ROOT, "data", "raw", "own", "test01.gdf"), dst)
     with pytest.raises(mk.MarkerError, match="manifest"):
-        mk.phase_table_from_gdf(str(dst), 0, 1)
+        mk.phase_table_from_gdf(str(dst), 0, 1, mk.ARITH_FIRST)
 
 
 # --- LATE readings ------------------------------------------------------------
@@ -1309,10 +1349,13 @@ def _ratings_for_tables():
                          "rating": ["high", "low"]})
 
 
+ARITH_FIRST_4 = {4: mk.ARITH_FIRST}
+
+
 def test_bp_vs_ratings_pairs_each_task_with_the_reading_after_it():
     from bp import baseline_report as br
     v = _sheet_vitals(_sheet_rows().assign(spo2=98))
-    t = br.bp_vs_ratings(v, _ratings_for_tables())
+    t = br.bp_vs_ratings(v, _ratings_for_tables(), ARITH_FIRST_4)
     assert len(t) == 4 and set(t["baseline"]) == set(vt.BASELINES)
     p = t[t["baseline"] == vt.BASELINE_PRIMARY].set_index("task")
     assert p.loc["task_A", "reading"] == "BP4" and p.loc["task_B", "reading"] == "BP5"
@@ -1320,12 +1363,31 @@ def test_bp_vs_ratings_pairs_each_task_with_the_reading_after_it():
     assert p.loc["task_A", "d_systolic"] == 125 - 119 and p.loc["task_B", "d_systolic"] == 124 - 119
 
 
+def test_bp_vs_ratings_follows_the_task_order():
+    """stroop_first: BP4 follows Stroop (task_B) and BP5 follows arithmetic (task_A)."""
+    from bp import baseline_report as br
+    v = _sheet_vitals(_sheet_rows().assign(spo2=98))
+    t = br.bp_vs_ratings(v, _ratings_for_tables(), {4: mk.STROOP_FIRST})
+    p = t[t["baseline"] == vt.BASELINE_PRIMARY].set_index("task")
+    assert p.loc["task_A", "reading"] == "BP5" and p.loc["task_B", "reading"] == "BP4"
+    assert p.loc["task_A", "rating_raw"] == 6                # the rating stays with its task
+    assert p.loc["task_A", "d_systolic"] == 124 - 119 and p.loc["task_B", "d_systolic"] == 125 - 119
+    with pytest.raises(KeyError):
+        br.bp_vs_ratings(v, _ratings_for_tables(), {})        # never a guessed order
+
+
+def test_reactivity_roles_name_the_slot_not_the_task():
+    t = vt.bp_reactivity(_sheet_vitals(_sheet_rows().assign(spo2=98))).set_index("reading")
+    assert t.loc["BP4", "role"] == "post-first-task (recovery)"
+    assert t.loc["BP5", "role"] == "post-second-task (recovery)"
+
+
 def test_bp_vs_ratings_has_no_row_for_a_task_missing_either_side():
     from bp import baseline_report as br
     v = _sheet_vitals(_recorded_missing("BP4"))
-    t = br.bp_vs_ratings(v, _ratings_for_tables())
+    t = br.bp_vs_ratings(v, _ratings_for_tables(), ARITH_FIRST_4)
     assert set(t["task"]) == {"task_B"}                      # BP4 recorded as missing
-    t = br.bp_vs_ratings(_sheet_vitals(), _ratings_for_tables().iloc[:1])
+    t = br.bp_vs_ratings(_sheet_vitals(), _ratings_for_tables().iloc[:1], ARITH_FIRST_4)
     assert set(t["task"]) == {"task_A"}                      # task B has no rating
 
 

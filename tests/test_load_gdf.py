@@ -153,9 +153,11 @@ def test_subject_comes_from_the_file_name_or_an_override():
 def test_phase_table_is_read_from_the_markers():
     """markertest03 carries all five phases (it fails the gate, so it yields no windows;
     the marker read itself does not depend on the gate). test01 carries none."""
-    ph = L.phase_table(os.path.join(ROOT, "data", "raw", "own", "markertest03.gdf"), 0)
+    ph = L.phase_table(os.path.join(ROOT, "data", "raw", "own", "markertest03.gdf"), 0, "arith_first")
     assert list(ph["phase"]) == ["rest", "task_A", "recovery_A", "task_B", "recovery_B"]
-    assert L.phase_table(PILOT, 0) is None
+    ph = L.phase_table(os.path.join(ROOT, "data", "raw", "own", "markertest03.gdf"), 0, "stroop_first")
+    assert list(ph["phase"]) == ["rest", "task_B", "recovery_B", "task_A", "recovery_A"]
+    assert L.phase_table(PILOT, 0, "arith_first") is None
     print("PASS markertest03: five phases from markers; test01: no markers (fallback)")
 
 
@@ -403,7 +405,7 @@ def test_task_a_colour_flag_and_task_b(tmp_path):
     p = os.path.join(str(tmp_path), "task_a.csv")
     base = dict(total_subtractions="10", restarts="1", restart_steps="4", final_step="6",
                 caffeine_2h="N", caffeine_when="missing", exercise_2h="N", smoker="N",
-                last_smoked="missing", sleep_hours="7")
+                last_smoked="missing", sleep_hours="7", task_order="arith_first")
     rows = [dict(subject="S04", colour_difficulty="Y", **base),
             dict(subject="S05", colour_difficulty="N", **base),
             dict(subject="S06", colour_difficulty="missing", **base)]
@@ -414,7 +416,10 @@ def test_task_a_colour_flag_and_task_b(tmp_path):
     for change, msg in (({"colour_difficulty": ""}, "blank cells"),
                         ({"smoker": "no"}, "must be Y, N or missing"),
                         ({"total_subtractions": "11"}, "do not add up"),
-                        ({"sleep_hours": "good"}, "sleep_hours must be a number")):
+                        ({"sleep_hours": "good"}, "sleep_hours must be a number"),
+                        ({"task_order": ""}, "blank cells"),
+                        ({"task_order": "stroop"}, "task_order must be one of"),
+                        ({"task_order": "stroop_first"}, "S01-S15 ran arith_first")):
         bad = [dict(rows[0], **change)]
         pd.DataFrame(bad, columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
         try:
@@ -426,6 +431,22 @@ def test_task_a_colour_flag_and_task_b(tmp_path):
     pd.DataFrame([dict(rows[0], sleep_hours="7.5"), dict(rows[1], sleep_hours="missing")],
                  columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
     assert len(L.read_task_a(p, subjects={4, 5})) == 2          # a number or missing passes
+    order = [dict(rows[0], subject="S16", task_order="stroop_first"),
+             dict(rows[0], subject="S17", task_order="arith_first"),
+             dict(rows[0], subject="S18", task_order="arith_first")]   # off plan: kept, with a warning
+    pd.DataFrame(order, columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
+    t = L.read_task_a(p, subjects={16, 17, 18})
+    assert L.task_orders(t) == {16: "stroop_first", 17: "arith_first", 18: "arith_first"}
+    assert L.session_task_order(t, 16) == "stroop_first"
+    assert L.session_task_order(None, 99) == "arith_first"      # no recording: a dry run
+    recorded = sorted(L.recorded_subjects())[0]
+    try:
+        L.session_task_order(t, recorded)                       # a real recording, no row
+    except ValueError as e:
+        assert "no task_order" in str(e), e
+    else:
+        raise AssertionError("a recording with no task_order row was accepted")
+    assert L.session_task_order(None, recorded, real=False) == "arith_first"
     q = os.path.join(str(tmp_path), "task_b.csv")
     open(q, "w").write("subject,stroop_errors\nS04,3\nS05,\n")
     tb = L.read_task_b(q, subjects={4, 5})
@@ -605,7 +626,7 @@ def test_colour_flag_fail_unscores_task_b():
     import pandas as pd
     orig = L.read_task_a
     L.read_task_a = lambda path=None, subjects=None: pd.DataFrame(
-        {"subject": [99], "colour_difficulty": ["Y"]})
+        {"subject": [99], "colour_difficulty": ["Y"], "task_order": ["arith_first"]})
     try:
         d = L.load_recording(os.path.join(OWN, "markertest05.gdf"), 99)
     finally:
@@ -615,6 +636,60 @@ def test_colour_flag_fail_unscores_task_b():
     assert tb.sum() == 1 and not d["scored"][tb].any() and (d["colour_flag"] == "fail").all()
     assert d["scored"][d["phase_name"] == "rest"].any()             # other phases untouched
     print("PASS colour flag fail unscores Task B windows only")
+
+
+def test_stroop_first_recording_labels_tasks_by_identity():
+    """markertest05 (dry run, subject 99; one window in the second task slot) with read_task_a
+    replaced in memory by a stroop_first row: that window is arithmetic (task_A), the signal is
+    untouched, and a colour fail, which unscores Stroop only, leaves it scored."""
+    import pandas as pd
+    orig = L.read_task_a
+    gdf = os.path.join(OWN, "markertest05.gdf")
+    base = L.load_recording(gdf, 99)
+    table = lambda flag: (lambda path=None, subjects=None: pd.DataFrame(
+        {"subject": [99], "colour_difficulty": [flag], "task_order": ["stroop_first"]}))
+    try:
+        L.read_task_a = table("N")
+        d = L.load_recording(gdf, 99)
+        L.read_task_a = table("Y")
+        f = L.load_recording(gdf, 99)
+    finally:
+        L.read_task_a = orig
+        L.load_recording(gdf, 99)                               # rewrite its report unpatched
+    swap = {"task_A": "task_B", "task_B": "task_A", "recovery_A": "recovery_B", "recovery_B": "recovery_A"}
+    assert d["phase_name"].tolist() == [swap.get(p, p) for p in base["phase_name"].tolist()]
+    assert np.array_equal(d["X"], base["X"])
+    assert (base["task_order"] == "arith_first").all() and (d["task_order"] == "stroop_first").all()
+    second_slot = base["phase_name"] == "task_B"
+    assert second_slot.sum() == 1 and (d["phase_name"][second_slot] == "task_A").all()
+    assert f["scored"][second_slot].all() and (f["colour_flag"] == "fail").all()
+    print("PASS stroop_first: tasks labelled by identity from the marked slots; colour fail follows Stroop")
+
+
+def test_ratings_follow_the_task_under_either_order(tmp_path):
+    """Synthetic session: the same marker times, both orders. The arithmetic rating (task_a)
+    lands on arithmetic's windows wherever they ran."""
+    import pandas as pd
+    sys.path.insert(0, ROOT)
+    from bp import covariates as cv, markers as mk
+    from bp.labels import phase_of_windows
+    marks = pd.DataFrame([(10.0, 0x8007), (200.0, 0x8008), (210.0, 0x8101), (390.0, 0x8102),
+                          (400.0, 0x8103), (520.0, 0x8104), (530.0, 0x8105), (710.0, 0x8106),
+                          (720.0, 0x8107), (840.0, 0x8108)], columns=["onset_s", "code"])
+    path = os.path.join(str(tmp_path), "ratings.csv")
+    pd.DataFrame([(3, "rest", "1", "x"), (3, "task_a", "8", "x"), (3, "recovery_a", "2", "x"),
+                  (3, "task_b", "2", "x"), (3, "recovery_b", "1", "x")],
+                 columns=["subject", "phase", "rating", "time_asked"]).to_csv(path, index=False)
+    ratings = L.read_ratings(path, subjects={3})
+    t0 = np.array([220.0, 540.0])                               # one window in each task slot
+    want = {"arith_first": (["task_A", "task_B"], [2, 0]), "stroop_first": (["task_B", "task_A"], [0, 2])}
+    for order, (names, y3) in want.items():
+        ph = mk.phases_from_markers(marks, 3, 1, cv.SYNTHETIC, task_order=order)
+        got = phase_of_windows(ph, t0, 25.0).astype(str)
+        yb, y, _ = L.session_labels(got, 3, ratings)
+        assert got.tolist() == names and y.tolist() == y3 and yb.tolist() == [1, 1]
+        assert L.rated_binary_from_three(y).tolist() == [int(v >= 1) for v in y3]
+    print("PASS ratings stay with the named task under both orders")
 
 
 # --- a synthetic session (code-path check only; no number from it is reported) -------
@@ -779,6 +854,7 @@ if __name__ == "__main__":
         test_ratings_file_is_validated(d)
         test_numeric_ratings_and_subject_ids(d)
         test_task_a_colour_flag_and_task_b(d)
+        test_ratings_follow_the_task_under_either_order(d)
     test_hold_dropping_on_synthetic_signal()
     test_calibration_window_touching_a_hold()
     test_short_rest_refused_in_samples()
@@ -790,4 +866,5 @@ if __name__ == "__main__":
     test_task_level_table_averages_probabilities_and_scores_counts()
     test_predict_only_probabilities_match_its_predictions()
     test_colour_flag_fail_unscores_task_b()
+    test_stroop_first_recording_labels_tasks_by_identity()
     print("ALL PASS")

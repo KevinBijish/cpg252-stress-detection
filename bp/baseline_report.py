@@ -9,7 +9,8 @@ Writes, from data/raw/own/vitals.csv (refused unless real, via assert_real):
                                      baselines (BP4 and BP5 are the reactivity readings)
   reports/own_baseline_unsettled.csv the unsettled-baseline flag on B1/B2 (reporting only)
   reports/own_bp_vs_ratings.csv      per subject, baseline and task: the BP rise at the reading
-                                     after that task (BP4, BP5) beside that task's rating
+                                     after that task (BP4 or BP5, by the session's task_order)
+                                     beside that task's rating
   reports/own_spo2_rest_task.csv     per subject: mean SpO2 at rest (P1, P2) against during the
                                      tasks (P3-P6), descriptive
 
@@ -22,6 +23,7 @@ import os
 
 import pandas as pd
 
+from . import markers as mk
 from . import vitals as vt
 from .covariates import assert_real
 from .vitals import _src_import
@@ -61,18 +63,17 @@ def unsettled_table(v: pd.DataFrame) -> pd.DataFrame:
     return f
 
 
-TASK_READING = {"task_A": "BP4", "task_B": "BP5"}     # the cuff reading after each task
-
-
-def bp_vs_ratings(v: pd.DataFrame, ratings: pd.DataFrame) -> pd.DataFrame:
+def bp_vs_ratings(v: pd.DataFrame, ratings: pd.DataFrame, task_orders: dict) -> pd.DataFrame:
     """One row per subject, baseline and task with both a post-task reading and a rating. A
-    task missing either has no row. Measurements only; no correlation."""
+    task missing either has no row. task_orders (subject -> task_order) says which reading
+    followed which task. Measurements only; no correlation."""
     rows = []
     for name in vt.BASELINES:
         t = vt.bp_reactivity(v, baseline=name)
-        for task, reading in TASK_READING.items():
+        for task in ("task_A", "task_B"):
             r = ratings.loc[ratings["phase"] == task, ["subject", "rating_raw", "rating"]]
-            m = t[t["reading"] == reading].merge(r, on="subject")
+            r = r.assign(reading=[mk.reading_after_task(task_orders[s])[task] for s in r["subject"]])
+            m = t.merge(r, on=["subject", "reading"])
             rows.append(m.assign(task=task)[["subject", "baseline", "task", "reading", "rating_raw", "rating",
                                              "d_systolic", "d_diastolic", "d_map", "d_pp", "shown_bounded"]])
     return pd.concat(rows, ignore_index=True).sort_values(["subject", "baseline", "task"]).reset_index(drop=True)
@@ -109,12 +110,14 @@ def write_reports(verbose: bool = True, out_dir: str = REPORTS) -> list[str]:
     if v is None:
         raise SystemExit(f"no {vt.VITALS_PATH}")
     assert_real(v)
-    ratings = _src_import("load_gdf").read_ratings()
+    load_gdf = _src_import("load_gdf")
+    ratings = load_gdf.read_ratings()
+    orders = load_gdf.task_orders(load_gdf.read_task_a())
     paths = []
     for name, table in (("own_baselines.csv", baselines_table(v)),
                         ("own_reactivity_baselines.csv", reactivity_table(v)),
                         ("own_baseline_unsettled.csv", unsettled_table(v)),
-                        ("own_bp_vs_ratings.csv", _with_sets(bp_vs_ratings(v, ratings))),
+                        ("own_bp_vs_ratings.csv", _with_sets(bp_vs_ratings(v, ratings, orders))),
                         ("own_spo2_rest_task.csv", _with_sets(spo2_rest_task(v)))):
         path = os.path.join(out_dir, name)
         table.round(2).to_csv(path, index=False)

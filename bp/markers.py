@@ -8,11 +8,17 @@ experimenter's keyboard / Lua stimulator at the instant the event happens:
     event                         start code                          end code
     session anchors (T0 / T_end)  0x8001 ExperimentStart              0x8002 ExperimentStop
     rest (baseline)               0x8007 BaselineStart                0x8008 BaselineStop
-    task A                        0x8101 Label_01                     0x8102 Label_02
-    recovery after A              0x8103 Label_03                     0x8104 Label_04
-    task B                        0x8105 Label_05                     0x8106 Label_06
-    recovery after B              0x8107 Label_07                     0x8108 Label_08
+    first task slot               0x8101 Label_01                     0x8102 Label_02
+    recovery after the first      0x8103 Label_03                     0x8104 Label_04
+    second task slot              0x8105 Label_05                     0x8106 Label_06
+    recovery after the second     0x8107 Label_07                     0x8108 Label_08
     cuff inflation                0x8110 Label_10 (cuff start)        0x8111 Label_11 (number shown)
+
+The keys mark SLOTS, in the order they are pressed. Which task ran in each slot comes from
+the session's task_order (2026-11-07; column in data/raw/own/task_a.csv, S01-S15 arith_first):
+task_A always means arithmetic and task_B always means Stroop in every output, with
+recovery_A and recovery_B following their task. Under stroop_first the table therefore reads
+rest, task_B, recovery_B, task_A, recovery_A, in time order.
 
 Rules the parser enforces (a session that breaks one is refused, not repaired):
   - each phase appears at most once per session, as a start followed by its own end
@@ -72,6 +78,10 @@ PHASE_CODES = {
     "recovery_B": (0x8107, 0x8108),
 }
 ANCHOR_CODES = (0x8001, 0x8002)
+ARITH_FIRST, STROOP_FIRST = "arith_first", "stroop_first"
+TASK_ORDERS = (ARITH_FIRST, STROOP_FIRST)
+_OTHER_TASK = {"task_A": "task_B", "recovery_A": "recovery_B",
+               "task_B": "task_A", "recovery_B": "recovery_A"}
 CUFF_CODES = (0x8110, 0x8111)
 
 KEYBOARD_MAP = os.path.join(ROOT, "bp", "openvibe", "cpg252_keyboard_to_stimulations.txt")
@@ -124,40 +134,72 @@ _START = {s: ph for ph, (s, _) in PHASE_CODES.items()}
 _END = {e: ph for ph, (_, e) in PHASE_CODES.items()}
 
 
+def phase_codes(task_order: str) -> dict:
+    """Phase name -> (start code, end code) for a session's task order. PHASE_CODES is the
+    arith_first table."""
+    if task_order not in TASK_ORDERS:
+        raise ValueError(f"task_order must be one of {TASK_ORDERS}, got {task_order!r}")
+    if task_order == ARITH_FIRST:
+        return dict(PHASE_CODES)
+    return {_OTHER_TASK.get(ph, ph): pair for ph, pair in PHASE_CODES.items()}
+
+
+def code_names(task_order: str) -> dict:
+    """Code -> display name, for a session's task order (NAMES is the arith_first table)."""
+    return {**NAMES, **{c: f"{ph} {'start' if i == 0 else 'end'}"
+                        for ph, pair in phase_codes(task_order).items() for i, c in enumerate(pair)}}
+
+
+def reading_after_task(task_order: str) -> dict:
+    """Task -> the cuff reading taken in the recovery after it. BP4 follows the first slot and
+    BP5 the second, whichever task ran there."""
+    if task_order not in TASK_ORDERS:
+        raise ValueError(f"task_order must be one of {TASK_ORDERS}, got {task_order!r}")
+    return ({"task_A": "BP4", "task_B": "BP5"} if task_order == ARITH_FIRST
+            else {"task_B": "BP4", "task_A": "BP5"})
+
+
 class MarkerError(ValueError):
     """Raised when a session's phase markers break the scheme."""
 
 
 def phases_from_markers(markers: pd.DataFrame, subject, session,
-                        provenance: str, fs=None) -> pd.DataFrame:
+                        provenance: str, fs=None, task_order: str = ARITH_FIRST) -> pd.DataFrame:
     """markers: onset_s (GDF seconds), code (int), and for real GDF markers `sample` (the
     0-based integer index from the event table). Returns subject, session, phase,
     start_s, end_s, one row per marked phase, tagged with `provenance`.
 
     With fs and a `sample` column, every comparison is made in integer samples, and the
     table also carries start_sample / end_sample; start_s / end_s are then sample / fs,
-    for display only. Without them (synthetic tables) the comparisons are in seconds."""
+    for display only. Without them (synthetic tables) the comparisons are in seconds.
+
+    task_order maps the slots to tasks. The default is for synthetic tables and checks only;
+    phase_table_from_gdf, the path for real recordings, has no default."""
+    codes = phase_codes(task_order)
+    names = code_names(task_order)
+    start_of = {s: ph for ph, (s, _) in codes.items()}
+    end_of = {e: ph for ph, (_, e) in codes.items()}
     col, scale = _key(markers, fs)
     cols = ["onset_s", "code"] + (["sample"] if col == "sample" else [])
     m = collapse_duplicates(markers[cols], fs=fs)
     sec = (lambda k: k / scale) if col == "sample" else (lambda k: k)
     # a second press of a phase key or a session anchor is ambiguous: the paper record
     # resolves it, so it is refused, naming the code and every onset
-    for code, k in m[m["code"].isin(list(_START) + list(_END) + list(ANCHOR_CODES))
+    for code, k in m[m["code"].isin(list(start_of) + list(end_of) + list(ANCHOR_CODES))
                      ].groupby("code", sort=True)[col]:
         if len(k) > 1:
             at = [f"{sec(v):.3f} s" for v in k]
             raise MarkerError(
-                f"{subject}/{session}: repeated marker 0x{code:04X} ({NAMES[code]}) at "
+                f"{subject}/{session}: repeated marker 0x{code:04X} ({names[code]}) at "
                 + (", ".join(at[:-1]) + " and " + at[-1])
                 + f", more than {DUPLICATE_WINDOW_S * 1000:.0f} ms apart; refused, not "
                 "resolved: check the operator's paper record")
-    m = m[m["code"].isin(list(_START) + list(_END))]
+    m = m[m["code"].isin(list(start_of) + list(end_of))]
     rows, open_phase, seen = [], None, set()
     for k, code in zip(m[col], m["code"]):
         t = sec(k)
-        if code in _START:
-            ph = _START[code]
+        if code in start_of:
+            ph = start_of[code]
             if open_phase is not None:
                 raise MarkerError(f"{subject}/{session}: {ph} starts at {t:.3f} s while "
                                   f"{open_phase[0]} (started {sec(open_phase[1]):.3f} s) is open")
@@ -165,7 +207,7 @@ def phases_from_markers(markers: pd.DataFrame, subject, session,
                 raise MarkerError(f"{subject}/{session}: {ph} marked twice")
             open_phase = (ph, k)
         else:
-            ph = _END[code]
+            ph = end_of[code]
             if open_phase is None or open_phase[0] != ph:
                 raise MarkerError(f"{subject}/{session}: end of {ph} at {t:.3f} s "
                                   "without its start")
@@ -281,8 +323,9 @@ def apply_resolutions(markers: pd.DataFrame, subject, fs: int,
     return m, applied
 
 
-def phase_table_from_gdf(path: str, subject, session) -> pd.DataFrame:
-    """Phase table for one real recording. The GDF must be hashed in manifest.csv. Repeated
+def phase_table_from_gdf(path: str, subject, session, task_order: str) -> pd.DataFrame:
+    """Phase table for one real recording, whose task_order is always stated by the caller.
+    The GDF must be hashed in manifest.csv. Repeated
     presses listed in bp/marker_resolutions.csv for this subject are resolved first;
     the resolutions applied are in .attrs["marker_resolutions"]."""
     if not _hashed_in_manifest(path):
@@ -290,16 +333,20 @@ def phase_table_from_gdf(path: str, subject, session) -> pd.DataFrame:
                           "(python src/manifest.py own <file>) before building labels from it")
     markers, fs = _gdf_events(path)
     markers, applied = apply_resolutions(markers, subject, fs)
-    ph = phases_from_markers(markers, subject, session, REAL, fs=fs)
+    ph = phases_from_markers(markers, subject, session, REAL, fs=fs, task_order=task_order)
     ph.attrs["marker_resolutions"] = applied
     return ph
 
 
 def main():
     """Check a recording: list every scheme marker found, then parse the phase table.
-    A check only: the result is not tagged real and is never reported."""
+    A check only: the result is not tagged real and is never reported.
+        python -m bp.markers data/raw/own/<file>.gdf [arith_first|stroop_first]"""
     import sys
     path = sys.argv[1]
+    order = sys.argv[2] if len(sys.argv) > 2 else ARITH_FIRST
+    names = code_names(order)
+    print(f"task order for this check: {order}")
     m, fs = _gdf_events(path)
     raw = m[m["code"].isin(list(NAMES))]
     found = collapse_duplicates(raw, fs=fs)
@@ -307,7 +354,7 @@ def main():
           + (f" ({len(raw) - len(found)} duplicates < {DUPLICATE_WINDOW_S * 1000:.0f} ms "
              "collapsed)" if len(raw) > len(found) else ""))
     for s, t, c in zip(found["sample"], found["onset_s"], found["code"]):
-        print(f"  sample {s:7d}  {t:9.3f} s  0x{c:04X}  {NAMES[c]}")
+        print(f"  sample {s:7d}  {t:9.3f} s  0x{c:04X}  {names[c]}")
     try:
         name = os.path.basename(path)
         if name[:1].upper() == "S" and name[1:-4].isdigit():
@@ -315,7 +362,7 @@ def main():
             for a in applied:
                 print(f"  resolution {a['decided']}: {a['key']} ({a['code']}) press "
                       f"{a['kept_press']} of {a['presses']} kept; dropped {a['dropped_onsets_s']}")
-        ph = phases_from_markers(m, "check", 1, "synthetic", fs=fs)
+        ph = phases_from_markers(m, "check", 1, "synthetic", fs=fs, task_order=order)
         print("Phase table (check only, not tagged real):")
         print(ph[["phase", "start_sample", "end_sample", "start_s", "end_s"]].to_string(index=False)
               if len(ph) else "  no phases")

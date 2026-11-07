@@ -90,7 +90,7 @@ OXIMETER_READINGS = ("P1", "P2", "P3", "P4", "P5", "P6")
 READINGS = CUFF_READINGS + OXIMETER_READINGS
 BASELINE_READINGS = ("B1", "B2")
 ROLE = {"B1": "baseline", "B2": "baseline", "B3": "independent rest",
-        "BP4": "post-task-A (recovery)", "BP5": "post-task-B (recovery)"}
+        "BP4": "post-first-task (recovery)", "BP5": "post-second-task (recovery)"}
 COLUMNS = ["subject", "reading", "clock", "cuff_start", "shown", "systolic", "diastolic",
            "hr", "spo2"]
 HR_CONFIG = BPConfig(feature_set="hr", baseline_checkpoints=BASELINE_READINGS)
@@ -491,6 +491,8 @@ def main():
     args = ap.parse_args()
     load_gdf = _src_import("load_gdf")
     subj = load_gdf.subject_from_name(args.gdf)
+    task_order = load_gdf.session_task_order(load_gdf.read_task_a(), subj)
+    print(f"task order: {task_order}")
 
     v_all = read_vitals()
     if v_all is None:
@@ -514,6 +516,7 @@ def main():
     keys = {int(r.press): r.key for r in mk.keyboard_map().itertuples()}
     found = mk.collapse_duplicates(m[m["code"].isin(list(mk.NAMES))], fs=fs)
     mt = found["onset_s"].to_numpy()
+    names = mk.code_names(task_order)
     print(f"markers.session_start: o at GDF {t0:.3f} s = sheet {_mmss(SHEET_CLOCK_ORIGIN_S)}")
 
     print("\nreading  sheet   session  GDF s     time source                     usable  hr   "
@@ -525,7 +528,7 @@ def main():
         c = int(found["code"].iloc[i])
         print(f"{r.reading:6s} {_mmss(sheet):>7s} {_mmss(sess):>8s} {g:8.2f}  {r.time_source:30s}  "
               f"{str(bool(r.usable)):5s} {r.hr if np.isfinite(r.hr) else '-':>4} "
-              f"{keys.get(c, '?')} ({mk.NAMES[c]}) {g - mt[i]:+7.1f} s")
+              f"{keys.get(c, '?')} ({names[c]}) {g - mt[i]:+7.1f} s")
     print("  (time = shown on cuff rows that recorded it, else actual when filled, else clock)")
 
     d = np.load(args.npz)
@@ -536,7 +539,7 @@ def main():
     ex = ex[ex["subject"] == subj]
     for e in ex.itertuples():
         print(f"exclusion ({e.decided}): {e.reading} is not {e.phase} heart rate - {e.reason}")
-    phases = mk.phase_table_from_gdf(args.gdf, subj, 1)
+    phases = mk.phase_table_from_gdf(args.gdf, subj, 1, task_order)
     rtime = heart_rate_readings(v, t0).set_index("checkpoint")["reading_time_s"]
     lim = HR_CONFIG.max_staleness_s
     sc = None

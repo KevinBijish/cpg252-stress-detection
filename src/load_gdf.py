@@ -312,7 +312,8 @@ def read_ratings(path=RATINGS_PATH, subjects=None):
     subject: S<nn> or an integer (subject_number). Every subject must match a recording:
     `subjects` if given, else for the real file the S<nn>.gdf files in data/raw/own.
     rating: either words (low / moderate / high; rating_raw -1) or integers 0-10, binned
-    by rating_class_from_number with the raw number kept in rating_raw. A file must not
+    by rating_class_from_number with the raw number kept in rating_raw. phase names the task,
+    not the slot: task_a is the arithmetic rating even when arithmetic ran second. A file must not
     mix the two. Refuses unknown phases or ratings, and two rows for one subject and
     phase."""
     if not os.path.exists(path):
@@ -388,7 +389,8 @@ TASK_B_PATH = os.path.join(ROOT, "data", "raw", "own", "task_b.csv")
 MISSING = "missing"
 TASK_A_COLUMNS = ["subject", "total_subtractions", "restarts", "restart_steps", "final_step",
                   "caffeine_2h", "caffeine_when", "exercise_2h", "smoker", "last_smoked",
-                  "sleep_hours", "colour_difficulty"]
+                  "sleep_hours", "colour_difficulty", "task_order"]
+COUNTERBALANCE_FROM = 16           # S01-S15 ran arithmetic first; from S16, odd arith_first, even stroop_first
 YES_NO = ("caffeine_2h", "exercise_2h", "smoker", "colour_difficulty")
 COLOUR_FLAG = {"N": "pass", "Y": "fail", MISSING: "missing"}   # colour difficulty Y -> fail
 EXERCISE_COLUMN = "exercise_2h"     # heavy exercise in the 2 h before the session (Y / N / missing)
@@ -399,7 +401,9 @@ def read_task_a(path=TASK_A_PATH, subjects=None):
     S<nn> or an integer and must match a recording (as for ratings). Refuses: a blank
     cell (a screening answer not collected is written `missing`, never blank, so it can
     never read as "no"); a Y/N field holding anything else; restarts not equal to the
-    number of restart steps; a total not equal to their sum plus the final step."""
+    number of restart steps; a total not equal to their sum plus the final step; a task_order
+    other than arith_first or stroop_first; stroop_first before COUNTERBALANCE_FROM. A task_order
+    that differs from the odd/even plan is what happened, so it is kept, with a warning."""
     if not os.path.exists(path):
         return None
     t = pd.read_csv(path, dtype=str, keep_default_na=False)
@@ -426,6 +430,17 @@ def read_task_a(path=TASK_A_PATH, subjects=None):
         bad = sorted(set(t[c].str.strip()) - {"Y", "N", MISSING})
         if bad:
             raise ValueError(f"{path}: {c} must be Y, N or missing, got {bad}")
+    from bp.markers import ARITH_FIRST, STROOP_FIRST, TASK_ORDERS
+    t["task_order"] = t["task_order"].str.strip()
+    bad = sorted(set(t["task_order"]) - set(TASK_ORDERS))
+    if bad:
+        raise ValueError(f"{path}: task_order must be one of {TASK_ORDERS}, got {bad}")
+    for r in t.itertuples():
+        if r.subject < COUNTERBALANCE_FROM and r.task_order != ARITH_FIRST:
+            raise ValueError(f"{path}: {r.subject_id}: S01-S15 ran {ARITH_FIRST}, got {r.task_order}")
+        planned = ARITH_FIRST if r.subject % 2 else STROOP_FIRST
+        if r.subject >= COUNTERBALANCE_FROM and r.task_order != planned:
+            print(f"  WARNING: {r.subject_id} recorded {r.task_order}; the plan for this number is {planned}")
     for r in t.itertuples():
         steps = [int(x) for x in r.restart_steps.split(";") if x.strip() != ""]
         if len(steps) != int(r.restarts) or sum(steps) + int(r.final_step) != int(r.total_subtractions):
@@ -433,6 +448,25 @@ def read_task_a(path=TASK_A_PATH, subjects=None):
     if os.path.abspath(path) == os.path.abspath(TASK_A_PATH):
         manifest.update("own", [path])
     return t
+
+
+def session_task_order(task_a, subject, real=True):
+    """A session's task_order from read_task_a's table. A real recording (S<nn>.gdf) with no
+    row is refused, because a guess would swap its task labels. Anything else (dry runs, the
+    subject 0 the app passes) has no task to label and takes arith_first."""
+    from bp.markers import ARITH_FIRST
+    row = None if task_a is None else task_a[task_a["subject"] == subject]
+    if row is not None and len(row):
+        return str(row["task_order"].iloc[0])
+    if real and subject in recorded_subjects():
+        raise ValueError(f"subject {subject}: no task_order in {os.path.relpath(TASK_A_PATH, ROOT)}; "
+                         "add the session's row before loading it")
+    return ARITH_FIRST
+
+
+def task_orders(task_a):
+    """Subject number -> task_order, for every row of read_task_a's table."""
+    return dict(zip(task_a["subject"].astype(int), task_a["task_order"]))
 
 
 def colour_flag(task_a, subject):
@@ -490,14 +524,15 @@ def subject_from_name(path, override=None):
     return int(m.group(1))
 
 
-def phase_table(path, subject):
+def phase_table(path, subject, task_order):
     """The recording's phase table from our scheme markers (bp/markers.py), or None if it
-    carries no phase marker at all. The GDF must already be hashed in manifest.csv."""
+    carries no phase marker at all. The GDF must already be hashed in manifest.csv.
+    task_order maps the marked slots to tasks, so task_A is always arithmetic."""
     from bp import markers as BPM
     codes = {c for pair in BPM.PHASE_CODES.values() for c in pair}
     if not BPM.read_gdf_markers(path)["code"].isin(codes).any():
         return None
-    return BPM.phase_table_from_gdf(path, subject, 1)
+    return BPM.phase_table_from_gdf(path, subject, 1, task_order)
 
 
 def _read_mne(path):
@@ -724,7 +759,10 @@ def load_recording(path, subject, phase=None, ratings_path=None):
     _report(path, report)                       # hashes the file: the marker read needs it
     n = len(W)
     w, _ = win_samples(fs)                      # native-rate window, as grid_windows
-    phases = phase_table(path, subject)
+    known = ({subject} | recorded_subjects()) if provenance == "real" else {subject}
+    task_a = read_task_a(subjects=known) if provenance == "real" else None
+    task_order = session_task_order(task_a, subject, real=provenance == "real")
+    phases = phase_table(path, subject, task_order)
     if phases is not None and phases.attrs.get("marker_resolutions"):
         report["marker_resolutions"] = phases.attrs["marker_resolutions"]
         for r in report["marker_resolutions"]:
@@ -774,12 +812,11 @@ def load_recording(path, subject, phase=None, ratings_path=None):
                   f"dropped for holds {v['windows_dropped_for_holds']:2d}  kept {v['windows_kept']:2d}")
         phase_int = np.array([PHASE_INT.get(p, 0) for p in names], dtype=int)
         scored = np.isin(names, SCORED_PHASES)
-        known = ({subject} | recorded_subjects()) if provenance == "real" else {subject}
         ratings = read_ratings(ratings_path, subjects=known)
         y_binary, y_three, labelled = session_labels(names, subject, ratings)
         rating_raw = session_rating_raw(names, subject, ratings)
         # colour-vision screen (task_a.csv): fail makes Task B unusable; missing drops nothing
-        flag = colour_flag(read_task_a(subjects=known) if provenance == "real" else None, subject)
+        flag = colour_flag(task_a, subject)
         report["colour_flag"] = flag
         if flag == "fail":
             scored = scored & (names != "task_B")
@@ -816,6 +853,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
             "rest_end_sample": np.full(n, rest_end, dtype=np.int64),
             "rest_start_s": np.full(n, sec(rest_start)), "rest_end_s": np.full(n, sec(rest_end)),
             "rating_raw": rating_raw, "colour_flag": np.full(n, flag),
+            "task_order": np.full(n, task_order),
             "provenance": np.full(n, provenance)}
 
 

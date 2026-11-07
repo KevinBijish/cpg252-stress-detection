@@ -1901,6 +1901,34 @@ The headline rule depends on ratings only, never on model output.
   task tables (`final_task_*.csv`) and B's predictions (`final_b_*.csv`), and compares nothing
   with a label. `task_level_scores` and `score_b` are called only at unblinding.
 
+## Phase 2 plan (2026-11-07)
+
+Decided before any participant from S16 on was recorded.
+
+- **Phase 1 (S01–S15).** Its results stand as reported in
+  [reports/results_2026-11-06.md](reports/results_2026-11-06.md) and are not re-scored as primary
+  results.
+- **Development set: S01–S15.** New methods may be developed and tuned on them by LOSO. Those
+  development scores are labelled exploratory.
+- **Test set: S16 onwards.** Excluded from every development run (`evaluation.CONFIRMATION_FROM`
+  stays), and scored exactly once, after collection stops.
+- **End of collection.** Collection stops at 30 participants in total or on 28 Nov 2026, whichever
+  comes first. The test-set scoring runs after that.
+- **Models scored on the test set.** All are trained on S01–S15 and frozen before scoring:
+  - every model already frozen (A, B and C under both baselines, the REVE probe, EEGNet);
+  - two new ones: quality-aware fusion and REVE with LoRA. Their designs and training settings are
+    fixed on the development set and frozen, with hashes in `manifest.csv`, before any test-set
+    label is compared with a prediction.
+- **Test-set questions, in order:** `own_three` (headline), `own_rated_binary`, `own_binary`, and
+  C − A. The Phase 1 headline rule (three subjects per class) is applied to the test-set labels. If
+  a condition can't be scored fairly, it is reported per subject.
+- **Multiple comparisons.** Holm correction is applied across the test-set family: each model
+  against chance per condition, plus C − A per condition. The family is fixed now, before the test
+  data exists.
+- **Counterbalancing from S16.** Odd-numbered participants do arithmetic first, even-numbered do
+  Stroop first. It is recorded per session in a new column, `task_order` (`arith_first` /
+  `stroop_first`), in `data/raw/own/task_a.csv`. S01–S15 are `arith_first`.
+
 ## Own data: pilot recordings
 
 ### Loader: `src/load_gdf.py` (held-sample gate)

@@ -1955,10 +1955,106 @@ Decided before any participant from S16 on was recorded.
     with LoRA (L), on `own_three`, `own_rated_binary` and `own_binary`.
   - **Added-value comparisons (6 tests):** C − A and Q − A, on the same three conditions.
   - **Outside the family:** classical baselines, input-removal tests and calibration.
-  - **p-values:** the subject bootstrap used for the Phase 1 Holm table (`src/holm_phase1.py`).
+  - **p-values: subject-level sign-flip test (adopted 2026-11-09, before any test data exists;
+    replaces the subject bootstrap, which is too narrow under LOSO).** Code: `src/signflip.py`.
+    - Test predictions come from frozen models, so test subjects are independent.
+    - **Per-subject score.** With m classes present among the units' labels and n_k units of
+      class k, unit u has weight 1/(m·n_k). A subject's score d_s is the sum over its units of
+      w_u(1[correct] − 1/m). For C − A and Q − A it is the sum of w_u(1[model correct] − 1[A correct])
+      on the same units. The d_s sum to the headline balanced accuracy minus chance, or to the
+      headline difference.
+    - **Units.** `own_binary`: windows. `own_three` and `own_rated_binary`: rated tasks (a task's
+      window probabilities averaged, as in Phase 1). A subject with only one rated task
+      contributes that task, with its weight; a subject with none is not in the test. B is scored
+      on the windows it acts on.
+    - **Test.** T = Σ d_s; signs flipped across subjects 10,000 times (`default_rng(13)`);
+      one-sided p = (1 + #{T_flip ≥ T}) / 10,001, for above chance or above zero.
+    - **Verified by simulation before adoption.** Null data were shaped like the expected test set:
+      12–15 subjects resampled from the development subjects' windows and rated tasks. Predictions
+      were independent of the labels but biased, and clustered by subject and block. Rule, fixed
+      before the run: a cell passes if its false-alarm rate is at or below 0.050. A first run at
+      1,000 runs per cell had two `own_binary` cells at 0.052, within its Monte Carlo error
+      (`reports/signflip_simulation.csv`). It was rerun at **10,000 runs per cell**
+      (`reports/signflip_simulation_10000.csv`, seed 252):
+
+      | Condition | Subjects | Model vs chance | Paired, exchangeable | Paired, different biases |
+      |---|---|---|---|---|
+      | `own_three` | 12 | 0.0153 | 0.0093 | 0.0299 |
+      | `own_three` | 13 | 0.0162 | 0.0116 | 0.0291 |
+      | `own_three` | 14 | 0.0118 | 0.0139 | 0.0292 |
+      | `own_three` | 15 | 0.0181 | 0.0137 | 0.0278 |
+      | `own_rated_binary` | 12 | 0.0248 | 0.0091 | 0.0356 |
+      | `own_rated_binary` | 13 | 0.0232 | 0.0102 | 0.0360 |
+      | `own_rated_binary` | 14 | 0.0263 | 0.0120 | 0.0381 |
+      | `own_rated_binary` | 15 | 0.0239 | 0.0151 | 0.0358 |
+      | `own_binary` | 12 | 0.0453 | 0.0423 | 0.0457 |
+      | `own_binary` | 13 | 0.0438 | 0.0397 | 0.0449 |
+      | `own_binary` | 14 | 0.0424 | 0.0401 | 0.0433 |
+      | `own_binary` | 15 | 0.0429 | 0.0441 | 0.0492 |
+
+      Every cell passes (largest 0.0492), so the method is adopted as specified, with window units
+      for `own_binary`.
+    - **Fallback rule, declared before the 10,000-run simulation (not triggered).** If any
+      `own_binary` cell had failed, `own_binary` would have been scored per block: each subject's
+      rest, task A and task B blocks as units, a block's prediction being the class with the
+      highest mean window probability. It would have been rerun at 10,000 runs per cell under the
+      same rule and adopted only if every cell passed. A failure in `own_three` or
+      `own_rated_binary`, or of the per-block variant, would have stopped the plan for a decision.
+    - **Holm** is applied across the same 27-test family. Subject-bootstrap 95% CIs
+      (`evaluation.bootstrap_ci`) are still reported, **for description only, labelled as possibly
+      too narrow**.
   - **What counts as support (decided 2026-11-07, before any S16 participant is recorded):** only a
     result above chance, or an added-value difference above zero, counts as support. A below-chance
     result that survives correction is reported as such but is not interpreted as a signal.
+- **Phase 2 frozen models (2026-11-09, commit 5c582e1; no metric computed).** `src/freeze_phase2.py`
+  fitted each new model once on all primary-set development subjects (S01–S03, S05, S06, S08–S15;
+  rated conditions without S10 and S12), seed 13, with the setting its development run chose on all
+  development subjects. It saved 24 files to `data/models/frozen/` (untracked), each hashed in
+  `manifest.csv` (dataset `frozen_models_phase2`). Run twice, it gave identical hashes.
+  - **Q** (`frozen_q_<b12|b23>_<condition>.joblib`): gate hidden size 4 under B1–B2 on every
+    condition; under B2–B3, 4 on `own_binary` and 8 on `own_three` and `own_rated_binary`.
+    Parameters 41 / 53 / 41 (B1–B2) and 37 / 63 / 53 (B2–B3) for binary / three-class / rated
+    binary.
+  - **L** (`frozen_l_<condition>.pt`, adapters and head only; REVE's base weights are verified at
+    load): rank 4, learning rate 1e-4 on every condition; 25,602 trained parameters (binary) and
+    26,115 (three-class). GPU (RTX 3050), deterministic.
+  - **Classical baselines** (`frozen_classical_<dummy|lr|svm|rf|gb>_<condition>.joblib`): library
+    defaults behind a StandardScaler, as in `src/classical_baselines.py`.
+- **Test-set scoring command (built 2026-11-09):** `python src/score_test.py
+  --confirm-collection-closed`, once, after collection stops. It writes `reports/test_set/` and
+  refuses if that folder exists.
+  - **Hash gate.** It refuses to run unless every file in `manifest.csv` under `frozen_models` (63
+    files, Phase 1) and `frozen_models_phase2` (24) exists with a matching SHA-256, and every file it
+    loads is listed there. `--verify-only` runs the check alone.
+  - **Models scored:**
+    - A, B, C (both baselines), REVE and EEGNet under every subject set;
+    - Q (both baselines), L and the five classical baselines on the primary set.
+    REVE features and L's tokens are computed from the test windows with the verified frozen
+    encoder, exactly as for the development set.
+  - **Outputs:**
+    - `family_holm.csv`: the 27 tests, sign-flip p, Holm p, support;
+    - `scores.csv`: every model, condition, baseline and subject set, with descriptive
+      bootstrap CIs and the Brier score;
+    - `per_subject.csv`: d_s;
+    - `removal_tests.csv`;
+    - `reliability.csv`;
+    - `predictions/`;
+    - `run.json`: commit, headline condition by the Phase 1 rule on the test labels, and test
+      subjects.
+  - **Input-removal tests** (C and Q, both baselines, primary set; balanced accuracy and macro-F1,
+    and their change from intact):
+    - **no_bio:** the bio branch contributes nothing (C equals A; Q's weight on EEG is 1).
+    - **no_eeg:** the EEG branch gives uniform probabilities.
+    - **mask_d_hr:** d_hr is missing everywhere, as if no reading applied.
+    - **aged_beyond_limit:** every reading is aged past 180 s, so the mapping rule gives none.
+
+    Reading age is an input of neither model, so mask_d_hr and aged_beyond_limit agree by
+    construction, and both equal no_bio.
+  - **Calibration:** per frozen model and condition, on the scoring units: the multi-class Brier
+    score, and a reliability table of the top-class probability in 10 equal-width bins (units,
+    mean confidence, accuracy).
+  - **Code-path check:** `--dry-run` runs every stage on the development subjects, with labels
+    permuted across blocks. It writes to a temporary folder that is deleted, and prints no metric.
 - **Counterbalancing from S16.** Odd-numbered participants do arithmetic first, even-numbered do
   Stroop first. It is recorded per session in a new column, `task_order` (`arith_first` /
   `stroop_first`), in `data/raw/own/task_a.csv`. S01–S15 are `arith_first`.

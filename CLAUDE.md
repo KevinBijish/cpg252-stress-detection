@@ -449,6 +449,8 @@ python src/extract_reve.py --datasets nirabi   # one dataset only
 python src/reve_probe.py [--datasets nirabi]   # REVE linear probe, same protocol (~20 min CPU for all)
 python src/eegnet_probe.py [--conditions ...]  # EEGNet; summary rows for other conditions are kept
 python src/degenerate_subjects.py --predictions reports/predictions/<tag>.csv --names ...
+python src/freeze_phase2.py        # Phase 2 frozen models (Q, L, classical); run once, done 2026-11-09
+python src/score_test.py --verify-only | --dry-run | --confirm-collection-closed   # test-set scorer (S16+), once
 python app/server.py [--demo]      # offline demo app, 127.0.0.1:8252 (pip install -r requirements-app.txt)
 python tests/test_app.py           # app acceptance test
 ```

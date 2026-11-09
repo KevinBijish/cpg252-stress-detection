@@ -82,10 +82,10 @@ class Log:
             self.f.close()
 
 
-def rows_for(run):
+def rows_for(run, part="development"):
     """The calibration-mode rows every model uses, after the run's subject rule, and the
-    calibration-normalised band-power features."""
-    d = E.load_dataset("own", run=run)
+    calibration-normalised band-power features. part="test": src/score_test.py only."""
+    d = E.load_dataset("own", run=run, part=part)
     calib, scored, calibrated = E.scored_split(d)
     keep = scored & calibrated
     F = BB.baseline_normalise(BB.band_features(d["X"], int(d["fs"])), d["subject"], calib)

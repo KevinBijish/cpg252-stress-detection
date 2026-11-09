@@ -34,6 +34,8 @@ import pandas as pd
 import torch
 from torch import nn
 
+from bp import vitals as vt
+
 GRID = [{"hidden": 4}, {"hidden": 8}]
 LR, WEIGHT_DECAY, MAX_EPOCHS, PATIENCE = 0.01, 1e-3, 300, 30
 SELECT_SEED = 13
@@ -131,6 +133,79 @@ def train_q(F, table, y_index, n_classes, tag, tr, stop, hidden, seed):
 def predict_q(m, sc, F, table):
     with torch.no_grad():
         return torch.softmax(m(*sc.arrays(F, table)), 1).numpy()
+
+
+REMOVALS = ("intact", "no_bio", "no_eeg", "mask_d_hr", "aged_beyond_limit")
+
+
+def predict_q_removed(m, sc, F, table, removal):
+    """Q's probabilities with one input removed (test-set failure tests, declared 2026-11-07):
+      no_bio             the bio branch and cuff term contribute nothing: w = 1 everywhere
+      no_eeg             the EEG branch gives uniform probabilities (no information)
+      mask_d_hr          d_hr set missing, as if no reading applied: hr_available 0, and w = 1
+      aged_beyond_limit  every reading aged past the 180 s limit; the mapping rule then gives no
+                         reading, which is mask_d_hr (reading age is not an input of Q)."""
+    if removal not in REMOVALS:
+        raise ValueError(removal)
+    if removal in ("mask_d_hr", "aged_beyond_limit"):
+        table = table.copy()
+        if removal == "aged_beyond_limit":
+            age = np.full(len(table), vt.HR_CONFIG.max_staleness_s + 1.0)
+            gone = age > vt.HR_CONFIG.max_staleness_s
+        else:
+            gone = np.ones(len(table), bool)
+        table.loc[gone, sc.hr] = np.nan
+        table.loc[gone, sc.gate[-1]] = 0.0              # hr_available_<tag>
+        table.loc[gone, sc.bio[1:]] = np.nan            # SpO2 at that reading
+        table.loc[gone, sc.cuff] = np.nan
+    E_, B, C, Q, ok = sc.arrays(F, table)
+    with torch.no_grad():
+        lb = m.bio(B)
+        if m.cuff is not None:
+            lb = lb + m.cuff(torch.nan_to_num(C))
+        le = torch.log_softmax(m.eeg(E_), 1)
+        if removal == "no_eeg":
+            le = torch.full_like(le, -np.log(le.shape[1]))
+        if removal == "no_bio":
+            ok = torch.zeros_like(ok)
+        w = m.eeg_weight(Q, ok)
+        return torch.softmax(w * le + (1 - w) * torch.log_softmax(lb, 1), 1).numpy()
+
+
+def train_final(F, table, tag, hidden, seed=SELECT_SEED):
+    """Q fitted once on every row given (the frozen model): the stop subject is drawn by
+    nested.split_stop under `seed`, with the same redraw rule as every development fit.
+    Returns (model, scaler, classes, stop subject)."""
+    import nested as N
+    y, groups = table["label"].to_numpy(), table["subject"].to_numpy()
+    classes = np.unique(y)
+    index = np.searchsorted(classes, y)
+    tr, stop = N.split_stop(np.arange(len(y)), groups, seed)
+    avoid = []
+    while not np.isin(index[stop], index[tr]).any():
+        avoid.append(int(groups[stop][0]))
+        tr, stop = N.split_stop(np.arange(len(y)), groups, seed, avoid=avoid)
+    m, sc, _ = train_q(F, table, index, len(classes), tag, tr, stop, hidden, seed)
+    return m, sc, classes, int(groups[stop][0])
+
+
+def frozen_bundle(m, sc, classes, tag, hidden, seed, stop_subject):
+    """Everything needed to rebuild a frozen Q, as plain arrays (saved with joblib)."""
+    return {"state_dict": {k: v.detach().cpu().numpy() for k, v in m.state_dict().items()},
+            "scaler": {k: v for k, v in vars(sc).items()}, "classes": classes, "baseline_tag": tag,
+            "hidden": hidden, "seed": seed, "stop_subject": stop_subject,
+            "dims": (m.eeg.in_features, m.bio.in_features, len(sc.cuff), m.gate[0].in_features,
+                     m.eeg.out_features)}
+
+
+def load_frozen_q(bundle):
+    """(model, scaler) from frozen_bundle's dict."""
+    n_eeg, n_bio, n_cuff, n_gate, k = bundle["dims"]
+    m = QNet(n_eeg, n_bio, n_cuff, n_gate, k, bundle["hidden"])
+    m.load_state_dict({k_: torch.from_numpy(np.asarray(v)) for k_, v in bundle["state_dict"].items()})
+    sc = Scaled.__new__(Scaled)
+    vars(sc).update(bundle["scaler"])
+    return m.eval(), sc
 
 
 def eeg_weights(m, sc, F, table):

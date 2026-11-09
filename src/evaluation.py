@@ -116,16 +116,28 @@ def exercise_excluded(dataset, task_a=None):
     return sorted(int(s) for s in task_a.loc[task_a[col].str.strip() == "Y", "subject"])
 
 
-def apply_subject_rule(d, dataset, run="primary", task_a=None, verbose=True):
+PARTS = ("development", "test")
+
+
+def apply_subject_rule(d, dataset, run="primary", task_a=None, verbose=True, part="development"):
     """Subject-level filter applied BEFORE any fold is built: in the primary run, drop the
     exercise-excluded subjects from every array; the sensitivity run keeps everyone; the
     integrity_check run drops INTEGRITY_SUBJECTS in addition to the exercise-excluded
     subjects. Every run drops the confirmation set (CONFIRMATION_FROM). Logs which subjects
-    were removed."""
+    were removed.
+    part="test" keeps the confirmation set INSTEAD and drops every development subject; only the
+    test-set scorer (src/score_test.py) passes it (2026-11-09). The subject rule is the same."""
     if run not in RUNS:
         raise ValueError(f"run must be one of {RUNS}")
+    if part not in PARTS:
+        raise ValueError(f"part must be one of {PARTS}")
     cut = CONFIRMATION_FROM.get(dataset)
-    if cut is not None and (np.asarray(d["subject"]) >= cut).any():
+    if part == "test":
+        if cut is None:
+            raise ValueError(f"{dataset} has no test set")
+        m = np.asarray(d["subject"]) >= cut
+        d = {k: (v[m] if np.ndim(v) and len(v) == len(m) else v) for k, v in d.items()}
+    elif cut is not None and (np.asarray(d["subject"]) >= cut).any():
         m = np.asarray(d["subject"]) < cut
         if verbose:
             print(f"  confirmation set [{run}] {dataset}: left out subjects "
@@ -147,10 +159,11 @@ def apply_subject_rule(d, dataset, run="primary", task_a=None, verbose=True):
     return {k: (v[m] if np.ndim(v) and len(v) == n else v) for k, v in d.items()}
 
 
-def load_dataset(dataset, run="primary"):
+def load_dataset(dataset, run="primary", part="development"):
     """The dataset's npz as a dict, restricted to its declared subjects, then to the
     subjects the run includes (apply_subject_rule; run="sensitivity" keeps all; run=
-    "integrity_check" also drops INTEGRITY_SUBJECTS)."""
+    "integrity_check" also drops INTEGRITY_SUBJECTS). part="test": the confirmation set only
+    (src/score_test.py)."""
     path = os.path.join(ROOT, "data", "processed", DATASET_NPZ[dataset])
     d = dict(np.load(path))
     assert_npz_real(d, path)
@@ -159,7 +172,7 @@ def load_dataset(dataset, run="primary"):
         m = np.isin(d["subject"], keep)
         n = len(m)
         d = {k: (v[m] if np.ndim(v) and len(v) == n else v) for k, v in d.items()}
-    return apply_subject_rule(d, dataset, run)
+    return apply_subject_rule(d, dataset, run, part=part)
 
 
 FOLD_COVERAGE_CSV = os.path.join(ROOT, "reports", "fold_coverage.csv")

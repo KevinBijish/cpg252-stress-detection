@@ -174,9 +174,10 @@ def kept_inputs(result):
     return result.loc[result["decision"].str.startswith("kept"), "input"].tolist()
 
 
-def primary_table(cond):
-    """(window_inputs table, calibrated band-power features) for a condition, primary set."""
-    dd, Fk = OR.rows_for("primary")
+def primary_table(cond, part="development"):
+    """(window_inputs table, calibrated band-power features) for a condition, primary set.
+    part="test": src/score_test.py only."""
+    dd, Fk = OR.rows_for("primary", part=part)
     _, ycol, filt, _ = E.CONDITIONS[cond]
     r = E.condition_rows(dd, filt)
     return window_inputs(dd, r, ycol, vt.read_vitals()), Fk[r]

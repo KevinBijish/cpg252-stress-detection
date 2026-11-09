@@ -175,6 +175,34 @@ def fit_factory(base, T, y, device, log=None):
     return fit
 
 
+def adapter_state(tail):
+    """The trained parameters only (adapters and head), on the CPU."""
+    names = set(trained_names(tail))
+    return {k: v.detach().cpu().clone() for k, v in tail.state_dict().items() if k in names}
+
+
+def load_frozen_l(path, base, device="cpu"):
+    """A frozen L: a new tail on base's last blocks with the saved adapters and head. Refuses
+    unless the saved keys are exactly the tail's trained parameters."""
+    saved = torch.load(path, map_location="cpu", weights_only=True)
+    tail = make_tail(base, int(saved["n_classes"]), int(saved["rank"]), int(saved["seed"]), int(saved["blocks"]))
+    want = set(trained_names(tail))
+    if set(saved["state_dict"]) != want:
+        raise RuntimeError(f"{path}: saved parameters are not the tail's trained parameters")
+    tail.load_state_dict(saved["state_dict"], strict=False)
+    return tail.to(torch.device(device)).eval(), saved
+
+
+def predict_tokens(tail, T, device="cpu"):
+    """Softmax probabilities for cut tokens T (numpy (n, tokens, dim))."""
+    dev = torch.device(device)
+    out = []
+    with torch.no_grad():
+        for i in range(0, len(T), 64):
+            out.append(torch.softmax(tail(torch.from_numpy(T[i:i + 64]).to(dev)), 1).cpu().numpy())
+    return np.concatenate(out) if out else np.zeros((0, tail.head.out_features))
+
+
 def load_primary():
     """(verified REVE, calibration-normalised windows' cut tokens, the windows dict), primary set.
     Tokens are cached under data/embeddings (gitignored; a function of the frozen weights and the

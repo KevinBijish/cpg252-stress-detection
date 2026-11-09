@@ -1,0 +1,37 @@
+condition,subjects,test,runs,false_alarm_rate,passes_5pct
+own_three,12,model vs chance,10000,0.0153,True
+own_three,12,"paired, exchangeable",10000,0.0093,True
+own_three,12,"paired, different biases",10000,0.0299,True
+own_three,13,model vs chance,10000,0.0162,True
+own_three,13,"paired, exchangeable",10000,0.0116,True
+own_three,13,"paired, different biases",10000,0.0291,True
+own_three,14,model vs chance,10000,0.0118,True
+own_three,14,"paired, exchangeable",10000,0.0139,True
+own_three,14,"paired, different biases",10000,0.0292,True
+own_three,15,model vs chance,10000,0.0181,True
+own_three,15,"paired, exchangeable",10000,0.0137,True
+own_three,15,"paired, different biases",10000,0.0278,True
+own_rated_binary,12,model vs chance,10000,0.0248,True
+own_rated_binary,12,"paired, exchangeable",10000,0.0091,True
+own_rated_binary,12,"paired, different biases",10000,0.0356,True
+own_rated_binary,13,model vs chance,10000,0.0232,True
+own_rated_binary,13,"paired, exchangeable",10000,0.0102,True
+own_rated_binary,13,"paired, different biases",10000,0.036,True
+own_rated_binary,14,model vs chance,10000,0.0263,True
+own_rated_binary,14,"paired, exchangeable",10000,0.012,True
+own_rated_binary,14,"paired, different biases",10000,0.0381,True
+own_rated_binary,15,model vs chance,10000,0.0239,True
+own_rated_binary,15,"paired, exchangeable",10000,0.0151,True
+own_rated_binary,15,"paired, different biases",10000,0.0358,True
+own_binary,12,model vs chance,10000,0.0453,True
+own_binary,12,"paired, exchangeable",10000,0.0423,True
+own_binary,12,"paired, different biases",10000,0.0457,True
+own_binary,13,model vs chance,10000,0.0438,True
+own_binary,13,"paired, exchangeable",10000,0.0397,True
+own_binary,13,"paired, different biases",10000,0.0449,True
+own_binary,14,model vs chance,10000,0.0424,True
+own_binary,14,"paired, exchangeable",10000,0.0401,True
+own_binary,14,"paired, different biases",10000,0.0433,True
+own_binary,15,model vs chance,10000,0.0429,True
+own_binary,15,"paired, exchangeable",10000,0.0441,True
+own_binary,15,"paired, different biases",10000,0.0492,True

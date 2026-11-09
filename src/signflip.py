@@ -14,8 +14,14 @@ test. Statistic T = sum_s d_s. Signs are flipped across subjects, N_FLIPS = 10,0
 default_rng(FLIP_SEED); one-sided p = (1 + #{T_flip >= T}) / (1 + N_FLIPS), for above chance or
 above zero. Holm is applied across the 27-test family (README).
 
-    python src/signflip.py simulate     null simulation shaped like the expected test set
-                                        -> reports/signflip_simulation.csv
+Fallback for own_binary (declared 2026-11-09, before the 10,000-run simulation): if any own_binary
+cell fails, own_binary is scored per block. Each subject's rest, task_A and task_B blocks are the
+units; a block's prediction is the class with the highest mean window probability
+(evaluation.task_level_table, as for rated tasks), and its label is the block's phase label.
+
+    python src/signflip.py simulate [--runs N] [--conditions c ...]
+        null simulation shaped like the expected test set -> reports/signflip_simulation.csv
+        (own_binary_block is the per-block fallback; it is run only if own_binary fails)
 """
 import os
 import sys
@@ -101,6 +107,12 @@ def structures():
                 tasks = sorted(set(ph[m]))
                 subs.append((np.array([y[m & (ph == t)][0] for t in tasks]), np.array(tasks)))
         out[c] = (subs, len(E.CONDITIONS[c][3]))
+        if c == "own_binary":                 # per-block fallback: one unit per block
+            blk = []
+            for labels, blocks in subs:
+                names = sorted(set(blocks))
+                blk.append((np.array([labels[blocks == b][0] for b in names]), np.array(names)))
+            out["own_binary_block"] = (blk, len(E.CONDITIONS[c][3]))
     return out
 
 
@@ -118,15 +130,17 @@ def null_predictions(rng, struct, K, bias):
     return preds
 
 
-def simulate():
+def simulate(runs=SIM_RUNS, conditions=("own_three", "own_rated_binary", "own_binary"), out_path=None):
     import time
     rng = np.random.default_rng(SIM_SEED)
     rows = []
     t0 = time.perf_counter()
-    for c, (subs, K) in structures().items():
+    st = structures()
+    for c in conditions:
+        subs, K = st[c]
         for n in SUBJECT_COUNTS:
             rej = {"model vs chance": 0, "paired, exchangeable": 0, "paired, different biases": 0}
-            for _ in range(SIM_RUNS):
+            for _ in range(runs):
                 pick = [subs[i] for i in rng.integers(len(subs), size=n)]
                 y = np.concatenate([s[0] for s in pick])
                 g = np.concatenate([np.full(len(s[0]), i) for i, s in enumerate(pick)])
@@ -141,16 +155,21 @@ def simulate():
                 other = np.concatenate(null_predictions(rng, pick, K, rng.dirichlet(np.ones(K))))
                 rej["paired, different biases"] += p_value(per_subject_diff(y, other, a, g)[1]) <= ALPHA
             for test, k in rej.items():
-                rows.append({"condition": c, "subjects": n, "test": test, "runs": SIM_RUNS,
-                             "false_alarm_rate": k / SIM_RUNS, "passes_5pct": k / SIM_RUNS <= ALPHA})
-            print(c, n, {t: k / SIM_RUNS for t, k in rej.items()}, f"{time.perf_counter() - t0:.0f} s", flush=True)
+                rows.append({"condition": c, "subjects": n, "test": test, "runs": runs,
+                             "false_alarm_rate": k / runs, "passes_5pct": k / runs <= ALPHA})
+            print(c, n, {t: k / runs for t, k in rej.items()}, f"{time.perf_counter() - t0:.0f} s", flush=True)
     out = pd.DataFrame(rows)
-    out.to_csv(os.path.join(ROOT, "reports", "signflip_simulation.csv"), index=False)
+    out.to_csv(out_path or os.path.join(ROOT, "reports", "signflip_simulation.csv"), index=False)
     print(out.to_string(index=False))
     print("all pass:", bool(out["passes_5pct"].all()))
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] != ["simulate"]:
-        raise SystemExit(__doc__)
-    simulate()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["simulate"])
+    ap.add_argument("--runs", type=int, default=SIM_RUNS)
+    ap.add_argument("--conditions", nargs="+", default=["own_three", "own_rated_binary", "own_binary"])
+    ap.add_argument("--out")
+    a = ap.parse_args()
+    simulate(a.runs, a.conditions, a.out)

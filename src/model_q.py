@@ -141,27 +141,40 @@ def eeg_weights(m, sc, F, table):
 
 
 def fit_factory(F, table, y, tag):
+    import nested as N
     classes = np.unique(y)
     index = np.searchsorted(classes, y)
 
+    groups = table["subject"].to_numpy()
+
     def fit(tr, stop, setting, seed):
+        # A stop subject with no row of a class the training rows hold gives a 0/0 class-weighted
+        # loss; the next stop subject is drawn the same seeded way, avoiding it (fixed 2026-11-09,
+        # before any Q score was viewed; it never applies where seed 13 ran).
+        avoid = []
+        while not np.isin(index[stop], index[tr]).any():
+            avoid.append(int(groups[stop][0]))
+            tr, stop = N.split_stop(np.concatenate([tr, stop]), groups, seed, avoid=avoid)
         m, sc, _ = train_q(F, table, index, len(classes), tag, tr, stop, setting["hidden"], seed)
         return lambda idx: predict_q(m, sc, F[idx], table.iloc[idx])
     return fit
 
 
 def run_fold(cname, tag, F, table, s):
+    import warnings
     import nested as N
+    warnings.filterwarnings("ignore")
     torch.set_num_threads(1)
     y, g = table["label"].to_numpy(), table["subject"].to_numpy()
     fit = fit_factory(F, table, y, tag)
     classes = np.unique(y)
-    setting, best, scores = N.select(fit, y, g, np.flatnonzero(g != s), GRID, SELECT_SEED, classes)
-    out = {}
-    for seed in (13, 29, 47):
+    out, chosen = {}, {}
+    for seed in (13, 29, 47):                 # the setting is chosen under each seed (Q is cheap)
+        setting, best, scores = N.select(fit, y, g, np.flatnonzero(g != s), GRID, seed, classes)
+        chosen[seed] = (best, scores)
         tr, stop = N.split_stop(np.flatnonzero(g != s), g, seed)
         out[seed] = fit(tr, stop, setting, seed)(np.flatnonzero(g == s))
-    return s, best, scores, out
+    return s, chosen, out
 
 
 def run_all(cname, tag, jobs):
@@ -176,8 +189,10 @@ def run_all(cname, tag, jobs):
     res = Parallel(n_jobs=jobs)(delayed(run_fold)(cname, tag, F, table, int(s)) for s in np.unique(g))
     frame = pd.DataFrame({"subject": g, "phase_name": table["phase_name"], "y_true": y})
     rows, P = [], {seed: np.zeros((len(y), len(classes))) for seed in (13, 29, 47)}
-    for s, best, scores, out in res:
-        rows.append({"condition": cname, "baseline": tag, "fold": f"S{s:02d}", **GRID[best], "inner_0": scores[0], "inner_1": scores[1]})
+    for s, chosen, out in res:
+        for seed, (best, scores) in chosen.items():
+            rows.append({"condition": cname, "baseline": tag, "fold": f"S{s:02d}", "seed": seed, **GRID[best],
+                         "inner_0": scores[0], "inner_1": scores[1]})
         for seed, p in out.items():
             P[seed][g == s] = p
     for seed, p in P.items():
@@ -186,7 +201,8 @@ def run_all(cname, tag, jobs):
             frame[f"proba_{seed}_{c}"] = p[:, j]
     fit = fit_factory(F, table, y, tag)
     setting, best, scores = N.select(fit, y, g, np.arange(len(y)), GRID, SELECT_SEED, classes)
-    rows.append({"condition": cname, "baseline": tag, "fold": "all development subjects", **setting, "inner_0": scores[0], "inner_1": scores[1]})
+    rows.append({"condition": cname, "baseline": tag, "fold": "all development subjects", "seed": SELECT_SEED, **setting,
+                 "inner_0": scores[0], "inner_1": scores[1]})
     frame.to_csv(os.path.join(PRED, f"dev_q_{tag}_{cname}.csv"), index=False)
     pd.DataFrame(rows).to_csv(os.path.join(PRED, f"dev_q_{tag}_{cname}_settings.csv"), index=False)
     # the gate's weights in the final setting, on all development rows (description only)

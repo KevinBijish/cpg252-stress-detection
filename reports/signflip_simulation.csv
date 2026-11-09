@@ -1,0 +1,37 @@
+condition,subjects,test,runs,false_alarm_rate,passes_5pct
+own_three,12,model vs chance,1000,0.012,True
+own_three,12,"paired, exchangeable",1000,0.019,True
+own_three,12,"paired, different biases",1000,0.03,True
+own_three,13,model vs chance,1000,0.008,True
+own_three,13,"paired, exchangeable",1000,0.011,True
+own_three,13,"paired, different biases",1000,0.036,True
+own_three,14,model vs chance,1000,0.015,True
+own_three,14,"paired, exchangeable",1000,0.011,True
+own_three,14,"paired, different biases",1000,0.022,True
+own_three,15,model vs chance,1000,0.022,True
+own_three,15,"paired, exchangeable",1000,0.011,True
+own_three,15,"paired, different biases",1000,0.026,True
+own_rated_binary,12,model vs chance,1000,0.029,True
+own_rated_binary,12,"paired, exchangeable",1000,0.009,True
+own_rated_binary,12,"paired, different biases",1000,0.035,True
+own_rated_binary,13,model vs chance,1000,0.019,True
+own_rated_binary,13,"paired, exchangeable",1000,0.008,True
+own_rated_binary,13,"paired, different biases",1000,0.038,True
+own_rated_binary,14,model vs chance,1000,0.021,True
+own_rated_binary,14,"paired, exchangeable",1000,0.018,True
+own_rated_binary,14,"paired, different biases",1000,0.037,True
+own_rated_binary,15,model vs chance,1000,0.021,True
+own_rated_binary,15,"paired, exchangeable",1000,0.012,True
+own_rated_binary,15,"paired, different biases",1000,0.031,True
+own_binary,12,model vs chance,1000,0.044,True
+own_binary,12,"paired, exchangeable",1000,0.032,True
+own_binary,12,"paired, different biases",1000,0.048,True
+own_binary,13,model vs chance,1000,0.052,False
+own_binary,13,"paired, exchangeable",1000,0.024,True
+own_binary,13,"paired, different biases",1000,0.048,True
+own_binary,14,model vs chance,1000,0.045,True
+own_binary,14,"paired, exchangeable",1000,0.048,True
+own_binary,14,"paired, different biases",1000,0.036,True
+own_binary,15,model vs chance,1000,0.041,True
+own_binary,15,"paired, exchangeable",1000,0.041,True
+own_binary,15,"paired, different biases",1000,0.052,False

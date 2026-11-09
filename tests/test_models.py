@@ -279,3 +279,121 @@ def test_l_never_changes_the_base_model():
     L.train(tail, torch.randn(20, 6, 32), np.tile([0, 1], 10), np.arange(15), np.arange(15, 20), 1e-3, np.ones(2), 13, "cpu")
     assert all(torch.equal(state[k], v) for k, v in base.state_dict().items())
     assert not any("lora" in k for k in base.state_dict())
+
+
+# ---- test-set path, frozen bundles, removal tests (2026-11-09) -------------------------------
+
+def test_part_test_keeps_only_the_confirmation_set_and_default_drops_it():
+    import evaluation as E
+    d = {"subject": np.array([1, 2, 15, 16, 17]), "x": np.arange(5)}
+    dev = E.apply_subject_rule(d, "own", "sensitivity", task_a=pd.DataFrame({"subject": [1], "exercise_2h": ["N"]}), verbose=False)
+    test = E.apply_subject_rule(d, "own", "sensitivity", task_a=pd.DataFrame({"subject": [1], "exercise_2h": ["N"]}),
+                                verbose=False, part="test")
+    assert dev["subject"].tolist() == [1, 2, 15] and test["subject"].tolist() == [16, 17]
+    with pytest.raises(ValueError):
+        E.apply_subject_rule(d, "own", "primary", verbose=False, part="all")
+
+
+def test_q_frozen_bundle_rebuilds_the_same_model():
+    import joblib, tempfile
+    import model_q as Q
+    table, F = _synthetic_table()
+    m, sc, classes, stop = Q.train_final(F, table, "b12", 4, 13)
+    p = os.path.join(tempfile.mkdtemp(), "q.joblib")
+    joblib.dump(Q.frozen_bundle(m, sc, classes, "b12", 4, 13, stop), p)
+    m2, sc2 = Q.load_frozen_q(joblib.load(p))
+    assert np.array_equal(Q.predict_q(m, sc, F, table), Q.predict_q(m2, sc2, F, table))
+
+
+def test_q_removals_behave_as_declared():
+    import model_q as Q
+    table, F = _synthetic_table()
+    m, sc, _, _ = Q.train_final(F, table, "b12", 4, 13)
+    intact = Q.predict_q(m, sc, F, table)
+    assert np.allclose(Q.predict_q_removed(m, sc, F, table, "intact"), intact, atol=1e-6)
+    no_bio = Q.predict_q_removed(m, sc, F, table, "no_bio")
+    X = sc.arrays(F, table)
+    with torch.no_grad():
+        eeg_only = torch.softmax(m.eeg(X[0]), 1).numpy()
+    assert np.allclose(no_bio, eeg_only, atol=1e-6)                 # w = 1: EEG branch alone
+    assert np.allclose(Q.predict_q_removed(m, sc, F, table, "mask_d_hr"), eeg_only, atol=1e-6)
+    assert np.allclose(Q.predict_q_removed(m, sc, F, table, "aged_beyond_limit"), eeg_only, atol=1e-6)
+    no_eeg = Q.predict_q_removed(m, sc, F, table, "no_eeg")
+    assert not np.allclose(no_eeg, intact) and np.allclose(no_eeg.sum(1), 1)
+    with pytest.raises(ValueError):
+        Q.predict_q_removed(m, sc, F, table, "something else")
+
+
+def test_l_saved_adapters_rebuild_the_same_tail():
+    import tempfile
+    import model_l as L
+    base, tail = _tiny_tail()
+    L.train(tail, torch.randn(20, 6, 32), np.tile([0, 1], 10), np.arange(15), np.arange(15, 20), 1e-3, np.ones(2), 13, "cpu")
+    p = os.path.join(tempfile.mkdtemp(), "l.pt")
+    torch.save({"state_dict": L.adapter_state(tail), "rank": 2, "lr": 1e-3, "seed": 13, "blocks": 2,
+                "n_classes": 2, "classes": [0, 1], "class_names": ["a", "b"]}, p)
+    t2, _ = L.load_frozen_l(p, base)
+    T = np.random.default_rng(0).normal(size=(7, 6, 32)).astype(np.float32)
+    assert np.array_equal(L.predict_tokens(tail.eval(), T), L.predict_tokens(t2, T))
+    assert set(L.adapter_state(tail)) == set(L.trained_names(tail))
+
+
+# ---- sign-flip test and scorer ----------------------------------------------------------------
+
+def test_signflip_subject_scores_sum_to_the_headline_score():
+    import signflip as SF
+    from sklearn.metrics import balanced_accuracy_score
+    rng = np.random.default_rng(1)
+    y, pred, g = rng.integers(3, size=90), rng.integers(3, size=90), np.repeat(np.arange(9), 10)
+    _, d = SF.per_subject(y, pred, g)
+    assert d.sum() == pytest.approx(balanced_accuracy_score(y, pred) - 1 / 3)
+    b = rng.integers(3, size=90)
+    _, dd = SF.per_subject_diff(y, b, pred, g)
+    assert dd.sum() == pytest.approx(balanced_accuracy_score(y, b) - balanced_accuracy_score(y, pred))
+
+
+def test_signflip_p_is_small_for_a_consistent_effect_and_large_for_none():
+    import signflip as SF
+    assert SF.p_value(np.full(13, 0.01)) < 0.001
+    assert SF.p_value(np.full(13, -0.01)) == 1.0
+    assert 0 < SF.p_value(np.zeros(13)) <= 1.0
+
+
+def test_scorer_refuses_a_frozen_file_whose_hash_differs(tmp_path, monkeypatch):
+    import manifest
+    import score_test as ST
+    f = tmp_path / "frozen_x.joblib"
+    f.write_bytes(b"model")
+    rel = os.path.relpath(f, ROOT).replace(os.sep, "/")
+    m = tmp_path / "manifest.csv"
+    pd.DataFrame([{"dataset": "frozen_models_phase2", "path": rel, "bytes": 5, "sha256": manifest.sha256(f),
+                   "matches_upstream": "", "meta": ""}]).to_csv(m, index=False)
+    monkeypatch.setattr(manifest, "MANIFEST", str(m))
+    assert ST.verify_hashes({"x": str(f)}) == 1
+    f.write_bytes(b"changed")
+    with pytest.raises(SystemExit, match="does not match"):
+        ST.verify_hashes({"x": str(f)})
+    with pytest.raises(SystemExit, match="not in manifest"):
+        ST.verify_hashes({"x": str(tmp_path / "other.joblib")})
+
+
+def test_scorer_units_brier_and_reliability():
+    import score_test as ST
+    f = pd.DataFrame({"subject": [1, 1, 1, 1, 2, 2], "phase_name": ["task_A", "task_A", "task_B", "task_B", "task_A", "task_A"],
+                      "y_true": [0, 0, 1, 1, 1, 1], "proba_0": [0.9, 0.7, 0.2, 0.4, 0.6, 0.6], "proba_1": [0.1, 0.3, 0.8, 0.6, 0.4, 0.4]})
+    y, pred, g, P, names = ST.units(f, "own_rated_binary")              # one unit per task
+    assert y.tolist() == [0, 1, 1] and pred.tolist() == [0, 1, 0] and g.tolist() == [1, 1, 2]
+    assert ST.brier(np.array([0, 1]), np.array([[1.0, 0.0], [0.5, 0.5]])) == pytest.approx(0.25)
+    rel = ST.reliability(y, P)
+    assert len(rel) == ST.N_BINS and sum(b["n_units"] for b in rel) == 3
+    y, pred, *_ = ST.units(f, "own_binary")                            # one unit per window
+    assert len(y) == 6
+
+
+def test_scorer_dry_run_permutation_keeps_one_label_per_block():
+    import score_test as ST
+    f = pd.DataFrame({"subject": np.repeat([1, 2], 6), "phase_name": np.tile(np.repeat(["rest", "task_A", "task_B"], 2), 2),
+                      "y_true": np.tile([0, 0, 1, 1, 1, 1], 2)})
+    p = ST.permuted(f, 252)
+    assert (p.groupby(["subject", "phase_name"])["y_true"].nunique() == 1).all()
+    assert sorted(p["y_true"]) == sorted(f["y_true"])

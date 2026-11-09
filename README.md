@@ -1924,6 +1924,11 @@ Decided before any participant from S16 on was recorded.
   - two new ones: quality-aware fusion and REVE with LoRA. Their designs and training settings are
     fixed on the development set and frozen, with hashes in `manifest.csv`, before any test-set
     label is compared with a prediction.
+- **Deviation in L's development runs (recorded 2026-11-09).** The plan chose L's setting by inner
+  LOSO under each seed. Instead, in each held-out-subject fold the setting was chosen with seed 13
+  only, then retrained under seeds 13, 29 and 47. Choosing under all three seeds would have taken
+  about 23 hours on the development laptop's GPU (RTX 3050). The seed-29 and seed-47 scores
+  therefore reuse a setting chosen under seed 13 (`src/model_l.py`, `SELECT_SEED`).
 - **Test-set questions, in order:** `own_three` (headline), `own_rated_binary`, `own_binary`, and
   C − A. The Phase 1 headline rule (three subjects per class) is applied to the test-set labels. If
   a condition can't be scored fairly, it is reported per subject.

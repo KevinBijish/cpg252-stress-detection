@@ -1,0 +1,19 @@
+input,kind,windows,of,subjects,distinct_values,bal_acc,ci_low,ci_high,classes_scored,beats_chance,decision
+held_fraction,EEG quality,435,435,13,244,0.6377423389618511,0.5161080955524104,0.7620247803500338,2,True,dropped
+rail_fraction,EEG quality,435,435,13,15,0.46482176360225136,0.4127309553411441,0.5103228715728715,2,False,kept
+hr_available_b12,availability,435,435,13,2,0.5448717948717948,0.5,0.6025236593059937,2,False,kept
+hr_available_b23,availability,435,435,13,2,0.5448717948717948,0.5,0.6025236593059937,2,False,kept
+spo2_available,availability,435,435,13,2,0.5448717948717948,0.5,0.6025236593059937,2,False,kept
+bp_available_b12,availability,435,435,13,2,0.6601782363977486,0.6210206358867345,0.7096174938742221,2,True,dropped
+bp_available_b23,availability,435,435,13,2,0.6121794871794872,0.5784298358841968,0.6394230769230769,2,True,dropped
+hr_age_b12,reading age,407,435,13,249,0.5753320737432726,0.5511584183669822,0.6024411339122955,2,True,dropped
+hr_age_b23,reading age,407,435,13,249,0.5753320737432726,0.5511584183669822,0.6024411339122955,2,True,dropped
+bp_age_b12,reading age,137,435,13,137,0.5332622601279318,0.47773084347539513,0.5729626535421735,2,False,kept
+bp_age_b23,reading age,70,435,11,70,,,,0,True,dropped (only one class has this input: its presence encodes the phase)
+d_hr_b12,bio (exception: stays),407,435,13,45,0.6484741784037559,0.5652990043644643,0.7406220037307991,2,True,kept (exception: the heart-rate signal itself)
+d_hr_b23,bio (exception: stays),407,435,13,40,0.6820823313866942,0.5958178343420059,0.7808146007312409,2,True,kept (exception: the heart-rate signal itself)
+spo2,bio,407,435,13,6,0.5579554563151266,0.4453899960221532,0.6781113034134322,2,False,kept
+d_map_b12,bio,137,435,13,21,0.47739872068230277,0.34521583850931675,0.6066306577345979,2,False,kept
+d_pp_b12,bio,137,435,13,18,0.6137526652452026,0.47194686437516065,0.7611701033682338,2,False,kept
+d_map_b23,bio,70,435,11,8,,,,0,True,dropped (only one class has this input: its presence encodes the phase)
+d_pp_b23,bio,70,435,11,10,,,,0,True,dropped (only one class has this input: its presence encodes the phase)

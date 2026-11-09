@@ -1,0 +1,281 @@
+"""Synthetic code-path tests for the Phase 2 models (Q, L), nested selection, classical baselines and
+the test-set scorer. No number here is a result, and no S16+ data exists or is read.
+
+    python -m pytest tests/test_models.py -q
+"""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(ROOT, "src"), ROOT]
+
+import numpy as np
+import pandas as pd
+import pytest
+import torch
+
+import nested as N
+
+
+def _synthetic_table(n_subjects=6, per=20, seed=3, tag="b12"):
+    """Two classes per subject; band-power features weakly tell them apart. Tagged nowhere as real."""
+    rng = np.random.default_rng(seed)
+    rows, F = [], []
+    for s in range(1, n_subjects + 1):
+        for i in range(per):
+            y = i % 2
+            rows.append({"subject": s, "phase_name": "rest" if y == 0 else "task_A", "label": y,
+                         "d_hr_" + tag: y * 5.0 + rng.normal(), "spo2": 98 + rng.normal(),
+                         "d_map_b12": rng.normal(), "d_pp_b12": rng.normal(), "rail_fraction": 0.0 + rng.random() / 100,
+                         "hr_available_" + tag: 1.0})
+            F.append(rng.normal(size=6) + y)
+    return pd.DataFrame(rows), np.array(F)
+
+
+# ---- leakage check ----------------------------------------------------------------------
+
+def test_leakage_check_drops_an_input_that_encodes_phase():
+    import q_inputs as QI
+    rng = np.random.default_rng(1)
+    g = np.repeat(np.arange(1, 9), 20)
+    y = np.tile([0, 1], 80)
+    drop = QI.leakage_row(y + rng.normal(scale=0.05, size=len(y)), y, g, "synthetic_phase")
+    assert drop["beats_chance"] and drop["decision"] == "dropped"
+    weak = QI.leakage_row(y + rng.normal(scale=1.0, size=len(y)), y, g, "synthetic_weak_phase")
+    assert weak["decision"] == "dropped"
+
+
+# Measured false-alarm rate of the declared rule on pure noise (2026-11-09, README): 8.9% over 1,000
+# draws at 8 subjects x 20 windows, 8.0% at the real own_binary geometry (13 subjects, 435 windows),
+# against the nominal 2.5%. The subject bootstrap is too narrow under LOSO. The rule is kept as
+# declared: a false alarm only drops a usable input and never admits a leaking one.
+NOISE_DRAWS = 100
+
+
+def test_leakage_check_false_alarm_rate_on_noise_is_recorded_and_bounded_loosely():
+    """Not a test of calibration. The rate is deterministic (seeds 0..99; 0.040 when recorded on
+    2026-11-09, a small sample of the 8-9% above) and is asserted only within wide bounds, to catch
+    code breakage: a check that drops everything, or nothing, fails here. Takes about 3 minutes."""
+    import q_inputs as QI
+    g = np.repeat(np.arange(1, 9), 20)
+    y = np.tile([0, 1], 80)
+    flags = [QI.leakage_row(np.random.default_rng(s).normal(size=len(y)), y, g, "synthetic_noise")["decision"] == "dropped"
+             for s in range(NOISE_DRAWS)]
+    rate = float(np.mean(flags))
+    print(f"false-alarm rate on noise, {NOISE_DRAWS} draws: {rate:.3f}")
+    assert 0.02 <= rate <= 0.25, rate
+
+
+def test_leakage_check_drops_an_input_only_one_class_has():
+    import q_inputs as QI
+    g = np.repeat(np.arange(1, 9), 20)
+    y = np.tile([0, 1], 80)
+    v = np.where(y == 1, 1.0, np.nan)
+    r = QI.leakage_row(v, y, g, "only_task")
+    assert r["decision"].startswith("dropped") and r["beats_chance"]
+
+
+def test_leakage_check_never_drops_d_hr():
+    import q_inputs as QI
+    g = np.repeat(np.arange(1, 9), 20)
+    y = np.tile([0, 1], 80)
+    r = QI.leakage_row(y.astype(float), y, g, "d_hr_b12")
+    assert r["beats_chance"] and r["decision"].startswith("kept")
+
+
+def test_cuff_inputs_ignore_baseline_readings_and_stale_ones():
+    """A reading in the baseline pair is no observation, and one older than 180 s is none."""
+    import q_inputs as QI
+    from bp import vitals as vt
+    t = pd.DataFrame({"reading": ["B1", "B2", "B3", "BP4"], "subject": 4, "systolic": [120, 120, 124, 130.0],
+                      "diastolic": [80, 80, 80, 80.0], "reading_s": [-155, -95, -35, 455.0]})
+    t["shown_bounded"] = False
+    orig = vt.bp_reactivity
+    vt.bp_reactivity = lambda v, baseline: orig(t, baseline)
+    try:
+        out = QI.cuff_inputs(np.array([-100.0, 10.0, 200.0, 460.0]), t, 0.0, vt.BASELINE_PRIMARY)
+    finally:
+        vt.bp_reactivity = orig
+    assert out["bp_available"].tolist() == [0, 1, 0, 1]    # B2 no; B3 fresh; B3 stale; BP4 fresh
+    assert out["d_map"][1] == pytest.approx((124 + 160) / 3 - (120 + 160) / 3)
+
+
+# ---- Q ----------------------------------------------------------------------------------
+
+def test_q_gate_gives_a_missing_bio_branch_no_weight():
+    import model_q as Q
+    table, F = _synthetic_table()
+    table.loc[table["subject"] == 1, "d_hr_b12"] = np.nan
+    table.loc[table["subject"] == 1, "spo2"] = np.nan
+    y = table["label"].to_numpy()
+    g = table["subject"].to_numpy()
+    tr, stop = np.flatnonzero((g != 2) & (g != 3)), np.flatnonzero(g == 3)
+    m, sc, _ = Q.train_q(F, table, y, 2, "b12", tr, stop, 4, 13)
+    w = Q.eeg_weights(m, sc, F, table)
+    assert (w[g == 1] == 1.0).all()
+    assert (w[g != 1] < 1.0).all()
+
+
+def test_q_prediction_on_missing_bio_equals_the_eeg_branch():
+    import model_q as Q
+    table, F = _synthetic_table()
+    y = table["label"].to_numpy()
+    g = table["subject"].to_numpy()
+    tr, stop = np.flatnonzero((g != 2) & (g != 3)), np.flatnonzero(g == 3)
+    m, sc, _ = Q.train_q(F, table, y, 2, "b12", tr, stop, 4, 13)
+    gone = table.assign(d_hr_b12=np.nan, spo2=np.nan, d_map_b12=np.nan, d_pp_b12=np.nan)
+    X = sc.arrays(F, gone)
+    with torch.no_grad():
+        direct = torch.softmax(m.eeg(X[0]), 1).numpy()
+    assert np.allclose(Q.predict_q(m, sc, F, gone), direct, atol=1e-6)
+
+
+def test_q_cuff_term_adds_nothing_when_no_cuff_reading_applies():
+    """Absence is no contribution, whichever way the model was fitted, and carries no flag."""
+    import model_q as Q
+    table, F = _synthetic_table()
+    y = table["label"].to_numpy()
+    g = table["subject"].to_numpy()
+    tr, stop = np.flatnonzero((g != 2) & (g != 3)), np.flatnonzero(g == 3)
+    m, sc, _ = Q.train_q(F, table, y, 2, "b12", tr, stop, 4, 13)
+    assert m.cuff.bias is None
+    absent = table.assign(d_map_b12=np.nan, d_pp_b12=np.nan)
+    zero = table.assign(d_map_b12=0.0, d_pp_b12=0.0)
+    assert np.array_equal(Q.predict_q(m, sc, F, absent), Q.predict_q(m, sc, F, zero))
+
+
+def test_q_redraws_a_stop_subject_that_holds_no_trained_class():
+    """Without the redraw, a 0/0 stopping loss keeps no epoch and the fit raises."""
+    import model_q as Q
+    table, F = _synthetic_table()
+    g = table["subject"].to_numpy()
+    y = table["label"].to_numpy().copy()
+    y[g == 3] = 2                                 # subject 3 holds only a class nobody else has
+    table["label"] = y
+    tr, stop = np.flatnonzero((g != 2) & (g != 3)), np.flatnonzero(g == 3)
+    p = Q.fit_factory(F, table, y, "b12")(tr, stop, {"hidden": 4}, 13)(np.flatnonzero(g == 2))
+    assert p.shape == (20, 3) and np.isfinite(p).all()
+
+
+def test_q_is_deterministic_small_and_excludes_dropped_inputs():
+    import model_q as Q
+    table, F = _synthetic_table()
+    y, g = table["label"].to_numpy(), table["subject"].to_numpy()
+    tr, stop = np.flatnonzero((g != 2) & (g != 3)), np.flatnonzero(g == 3)
+    a = Q.predict_q(*Q.train_q(F, table, y, 2, "b12", tr, stop, 4, 13)[:2], F, table)
+    b = Q.predict_q(*Q.train_q(F, table, y, 2, "b12", tr, stop, 4, 13)[:2], F, table)
+    assert np.array_equal(a, b)
+    for tag in ("b12", "b23"):
+        bio, cuff, gate, _ = Q.branch_columns(tag)
+        used = bio + cuff + gate
+        assert not any(c.startswith(("held", "bp_available", "hr_age", "bp_age")) for c in used)
+    assert Q.branch_columns("b23")[1] == []
+    assert Q.n_params("b12", 3, 8) < 100
+
+
+# ---- nested selection -------------------------------------------------------------------
+
+def test_nested_selection_never_uses_the_held_out_subject():
+    y = np.tile([0, 1], 30)
+    g = np.repeat(np.arange(1, 7), 10)
+    seen = []
+
+    def fit(tr, stop, setting, seed):
+        seen.append(set(g[tr]) | set(g[stop]))
+        assert not set(g[tr]) & set(g[stop])
+        return lambda idx: np.tile([0.4, 0.6], (len(idx), 1))
+
+    te, p, best, scores = N.outer_fold(fit, y, g, 3, [{"a": 1}, {"a": 2}], 13)
+    assert all(3 not in s for s in seen)
+    assert set(g[te]) == {3} and len(scores) == 2
+
+
+def test_nested_inner_fit_excludes_its_scored_subject():
+    y = np.tile([0, 1], 30)
+    g = np.repeat(np.arange(1, 7), 10)
+    calls = []
+
+    def fit(tr, stop, setting, seed):
+        def predict(idx):
+            calls.append((set(g[tr]) | set(g[stop]), set(g[idx])))
+            return np.tile([0.4, 0.6], (len(idx), 1))
+        return predict
+
+    N.inner_scores(fit, y, g, np.flatnonzero(g != 1), [{"a": 1}], 13, np.array([0, 1]))
+    assert calls and all(not (fitted & scored) for fitted, scored in calls)
+
+
+def test_a_tie_goes_to_the_earlier_setting():
+    y = np.tile([0, 1], 30)
+    g = np.repeat(np.arange(1, 7), 10)
+    fit = lambda tr, stop, setting, seed: (lambda idx: np.tile([0.4, 0.6], (len(idx), 1)))
+    assert N.select(fit, y, g, np.arange(len(y)), [{"a": 1}, {"a": 2}], 13, np.array([0, 1]))[1] == 0
+
+
+# ---- L ----------------------------------------------------------------------------------
+
+class _TinyREVE(torch.nn.Module):
+    """REVE's own attention and feed-forward blocks at a small size."""
+
+    def __init__(self, dim=32, depth=3):
+        super().__init__()
+        from braindecode.models.reve import TransformerBackbone
+        self.transformer = TransformerBackbone(dim, depth, 2, 8, 64, True)
+        self.cls_query_token = torch.nn.Parameter(torch.randn(1, 1, dim))
+        self.embed_dim = dim
+
+
+def _tiny_tail(rank=2, classes=2):
+    import model_l as L
+    torch.manual_seed(5)
+    base = _TinyREVE()
+    return base, L.make_tail(base, classes, rank, 13, blocks=2)
+
+
+def test_l_trains_only_adapter_and_head_parameters():
+    import model_l as L
+    _, tail = _tiny_tail()
+    names = L.trained_names(tail)
+    assert names and all(("lora_" in n) or n.startswith("head.") for n in names)
+    frozen = [n for n, p in tail.named_parameters() if not p.requires_grad]
+    assert any("base" in n for n in frozen) and not any("lora" in n for n in frozen)
+
+
+def test_l_base_weights_do_not_move_and_adapters_do():
+    import model_l as L
+    _, tail = _tiny_tail()
+    before = {n: p.detach().clone() for n, p in tail.named_parameters()}
+    T = torch.randn(40, 6, 32)
+    y = np.tile([0, 1], 20)
+    L.train(tail, T, y, np.arange(30), np.arange(30, 40), 3e-3, np.ones(2), 13, "cpu")
+    for n, p in tail.named_parameters():
+        if p.requires_grad:
+            continue
+        assert torch.equal(p, before[n]), n
+    moved = [n for n, p in tail.named_parameters() if p.requires_grad and not torch.equal(p, before[n])]
+    assert any("lora_b" in n for n in moved) and any(n.startswith("head.") for n in moved)
+
+
+def test_l_starts_as_the_unmodified_blocks():
+    """lora_b starts at zero, so the adapted blocks equal REVE's own at initialisation."""
+    base, tail = _tiny_tail()
+    x = torch.randn(3, 6, 32)
+    with torch.no_grad():
+        got = x
+        for attn, ff in tail.blocks:
+            got = attn(got) + got
+            got = ff(got) + got
+        want = x
+        for attn, ff in base.transformer.layers[-2:]:
+            want = attn(want) + want
+            want = ff(want) + want
+    assert torch.equal(got, want)
+
+
+def test_l_never_changes_the_base_model():
+    import model_l as L
+    base, tail = _tiny_tail()
+    state = {k: v.clone() for k, v in base.state_dict().items()}
+    L.train(tail, torch.randn(20, 6, 32), np.tile([0, 1], 10), np.arange(15), np.arange(15, 20), 1e-3, np.ones(2), 13, "cpu")
+    assert all(torch.equal(state[k], v) for k, v in base.state_dict().items())
+    assert not any("lora" in k for k in base.state_dict())

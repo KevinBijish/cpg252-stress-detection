@@ -1929,6 +1929,14 @@ Decided before any participant from S16 on was recorded.
   only, then retrained under seeds 13, 29 and 47. Choosing under all three seeds would have taken
   about 23 hours on the development laptop's GPU (RTX 3050). The seed-29 and seed-47 scores
   therefore reuse a setting chosen under seed 13 (`src/model_l.py`, `SELECT_SEED`).
+- **Q's timing-leakage check (recorded 2026-11-09).** The rule drops an input whose subject-bootstrap
+  95% CI, alone by LOSO on `own_binary`, lies above 0.5 (`src/q_inputs.py`). The subject bootstrap is
+  too narrow under LOSO: the held-out subjects' models share most of their training subjects, so
+  their scores move together. Its measured false-alarm rate on pure noise is about 8–9% instead of
+  2.5% (8.9% over 1,000 draws at 8 subjects; 8.0% at the real geometry, 13 subjects and 435
+  windows). A false alarm only drops a usable input and never admits a leaking one, so the rule is
+  kept as declared. `tests/test_models.py` checks that a phase-encoding input is dropped, and records
+  the noise rate with loose bounds that only catch code breakage.
 - **Test-set questions, in order:** `own_three` (headline), `own_rated_binary`, `own_binary`, and
   C − A. The Phase 1 headline rule (three subjects per class) is applied to the test-set labels. If
   a condition can't be scored fairly, it is reported per subject.

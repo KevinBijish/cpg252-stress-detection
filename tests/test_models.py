@@ -34,17 +34,36 @@ def _synthetic_table(n_subjects=6, per=20, seed=3, tag="b12"):
 
 # ---- leakage check ----------------------------------------------------------------------
 
-def test_leakage_check_drops_an_input_that_encodes_phase_and_keeps_noise():
+def test_leakage_check_drops_an_input_that_encodes_phase():
     import q_inputs as QI
     rng = np.random.default_rng(1)
     g = np.repeat(np.arange(1, 9), 20)
     y = np.tile([0, 1], 80)
-    enc = y + rng.normal(scale=0.05, size=len(y))
-    noise = rng.normal(size=len(y))
-    drop = QI.leakage_row(enc, y, g, "synthetic_phase")
-    keep = QI.leakage_row(noise, y, g, "synthetic_noise")
+    drop = QI.leakage_row(y + rng.normal(scale=0.05, size=len(y)), y, g, "synthetic_phase")
     assert drop["beats_chance"] and drop["decision"] == "dropped"
-    assert not keep["beats_chance"] and keep["decision"] == "kept"
+    weak = QI.leakage_row(y + rng.normal(scale=1.0, size=len(y)), y, g, "synthetic_weak_phase")
+    assert weak["decision"] == "dropped"
+
+
+# Measured false-alarm rate of the declared rule on pure noise (2026-11-09, README): 8.9% over 1,000
+# draws at 8 subjects x 20 windows, 8.0% at the real own_binary geometry (13 subjects, 435 windows),
+# against the nominal 2.5%. The subject bootstrap is too narrow under LOSO. The rule is kept as
+# declared: a false alarm only drops a usable input and never admits a leaking one.
+NOISE_DRAWS = 100
+
+
+def test_leakage_check_false_alarm_rate_on_noise_is_recorded_and_bounded_loosely():
+    """Not a test of calibration. The rate is deterministic (seeds 0..99; 0.040 when recorded on
+    2026-11-09, a small sample of the 8-9% above) and is asserted only within wide bounds, to catch
+    code breakage: a check that drops everything, or nothing, fails here. Takes about 3 minutes."""
+    import q_inputs as QI
+    g = np.repeat(np.arange(1, 9), 20)
+    y = np.tile([0, 1], 80)
+    flags = [QI.leakage_row(np.random.default_rng(s).normal(size=len(y)), y, g, "synthetic_noise")["decision"] == "dropped"
+             for s in range(NOISE_DRAWS)]
+    rate = float(np.mean(flags))
+    print(f"false-alarm rate on noise, {NOISE_DRAWS} draws: {rate:.3f}")
+    assert 0.02 <= rate <= 0.25, rate
 
 
 def test_leakage_check_drops_an_input_only_one_class_has():
@@ -123,6 +142,19 @@ def test_q_cuff_term_adds_nothing_when_no_cuff_reading_applies():
     absent = table.assign(d_map_b12=np.nan, d_pp_b12=np.nan)
     zero = table.assign(d_map_b12=0.0, d_pp_b12=0.0)
     assert np.array_equal(Q.predict_q(m, sc, F, absent), Q.predict_q(m, sc, F, zero))
+
+
+def test_q_redraws_a_stop_subject_that_holds_no_trained_class():
+    """Without the redraw, a 0/0 stopping loss keeps no epoch and the fit raises."""
+    import model_q as Q
+    table, F = _synthetic_table()
+    g = table["subject"].to_numpy()
+    y = table["label"].to_numpy().copy()
+    y[g == 3] = 2                                 # subject 3 holds only a class nobody else has
+    table["label"] = y
+    tr, stop = np.flatnonzero((g != 2) & (g != 3)), np.flatnonzero(g == 3)
+    p = Q.fit_factory(F, table, y, "b12")(tr, stop, {"hidden": 4}, 13)(np.flatnonzero(g == 2))
+    assert p.shape == (20, 3) and np.isfinite(p).all()
 
 
 def test_q_is_deterministic_small_and_excludes_dropped_inputs():

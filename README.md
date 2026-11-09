@@ -134,6 +134,13 @@ writes to the repo.
 
 ## Known issues and limitations
 
+- **Phase 1 intervals are likely too narrow (recorded 2026-11-09).** The subject-bootstrap intervals
+  in [reports/results_2026-11-06.md](reports/results_2026-11-06.md) are likely too narrow under LOSO.
+  Held-out subjects' models share most of their training subjects, and the bootstrap's measured
+  false-alarm rate on noise is about 8–9% instead of 2.5% (Phase 2 plan, leakage check). The
+  permutation results in [reports/posthoc_2026-11-06.md](reports/posthoc_2026-11-06.md) (sections 2
+  and 4, and the rated-binary check in the results report) are the more reliable check. No reported
+  figure was changed.
 - **Resampling differs between loaders** (logged 2026-10-09, own data added 2026-10-28;
   no loader changed). All
   loaders high-pass at the native rate on continuous data only, and all resample with an

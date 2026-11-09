@@ -23,6 +23,15 @@ Permutation check, fixed before it was run:
 permute-rated is the same method, unit, seed and rule, on the 22 own_rated_binary labels, with A
 (seed 13, the A inside the fusion run) and the REVE probe (seed 13) added. EEGNet is not run: each
 shuffle would retrain it once per fold.
+
+  python src/posthoc_checks.py permute-binary    A, B and C (both baselines) on own_binary, primary
+                                                 set (added 2026-11-09)
+permute-binary, fixed before it was run: the unit is the block (a subject's rest, task_A or task_B
+windows). Each shuffle permutes the block labels within each subject, so which block carries the
+rest label is shuffled, and every window keeps its block. Retrained under the final run's LOSO folds
+(A seed 13; B and C through fusion.loso_compare and fusion.loso_b); window-level balanced accuracy;
+1,000 shuffles from default_rng(13); p_high = (1 + #{null >= observed}) / 1001, one-sided, because
+the question is whether the reported above-chance score survives.
 """
 import argparse
 import csv
@@ -239,6 +248,77 @@ def permute_rated(check, n_jobs):
     print(summary(df, obs).to_string(index=False))
 
 
+def window_score(y, pred):
+    from sklearn.metrics import balanced_accuracy_score
+    return float(balanced_accuracy_score(y, pred))
+
+
+def one_binary(y, F, W):
+    """Window-level balanced accuracy of A (seed 13), B alone and C under both baselines, refitted
+    on labels y under the final run's LOSO folds."""
+    from sklearn.model_selection import LeaveOneGroupOut
+    out = {}
+    g = W[BASES[0]][0]["subject"].to_numpy()
+    pred = np.empty_like(y)
+    for tr, te in LeaveOneGroupOut().split(F, y, g):
+        pred[te] = E._model(13).fit(F[tr], y[tr]).predict(F[te])
+    out["A"] = (window_score(y, pred), int(len(y)))
+    for b in BASES:
+        wc, feats = W[b]
+        w = wc.copy()
+        w["label"] = y
+        _, oof = fu.loso_compare(w, feats, "label", E.bandpower_fit_predict(F, y), return_predictions=True, blind=True)
+        oof = oof.sort_values("position").reset_index(drop=True)
+        out[f"C_{b}"] = (window_score(oof["y_true"].to_numpy(), oof["pred_C"].to_numpy()), int(len(oof)))
+        bb = fu.loso_b(w, feats, "label")
+        s = bb[bb["b_scored"]]
+        out[f"B_{b}"] = (window_score(s["y_true"].to_numpy(), s["pred_B"].to_numpy()), int(len(s)))
+    return out
+
+
+def block_shuffle(rng, g, ph, y):
+    """Within each subject, the block labels (rest, task_A, task_B; one label per block) are permuted
+    across that subject's blocks, so which block carries the rest label is shuffled. Windows keep
+    their block."""
+    out = np.empty_like(y)
+    for s in np.unique(g):
+        blocks = sorted(set(ph[g == s]))
+        labels = [y[(g == s) & (ph == b)][0] for b in blocks]
+        for b, v in zip(blocks, rng.permutation(labels)):
+            out[(g == s) & (ph == b)] = v
+    return out
+
+
+def permute_binary(check, n_jobs):
+    from joblib import Parallel, delayed
+    F, W = setup("own_binary")
+    w0 = W[BASES[0]][0]
+    y, g, ph = w0["label"].to_numpy(), w0["subject"].to_numpy(), w0["phase_name"].to_numpy()
+    for s in np.unique(g):                       # one label per block, as the shuffle assumes
+        for b in set(ph[g == s]):
+            assert len(np.unique(y[(g == s) & (ph == b)])) == 1
+    obs = one_binary(y, F, W)
+    print("unshuffled, through this path:", obs, flush=True)
+    rng = np.random.default_rng(PERM_SEED)
+    perms = [block_shuffle(rng, g, ph, y) for _ in range(N_PERM)]
+    if check:
+        t0 = time.perf_counter()
+        one_binary(perms[0], F, W)
+        print(f"one permutation: {time.perf_counter() - t0:.1f} s; distinct shuffles {len({p.tobytes() for p in perms})}", flush=True)
+        return
+    res = Parallel(n_jobs=n_jobs, verbose=5)(delayed(one_binary)(p, F, W) for p in perms)
+    df = pd.DataFrame([{"perm": i, "model": m, "balanced_accuracy": ba, "n_windows": n}
+                       for i, x in enumerate(res) for m, (ba, n) in x.items()])
+    df.to_csv(os.path.join(R, "posthoc_permutation_null_binary.csv"), index=False)
+    rows = []
+    for m, part in df.groupby("model", sort=False):
+        v, o = part["balanced_accuracy"].to_numpy(), obs[m][0]
+        rows.append({"model": m, "observed": round(o, 3), "windows": obs[m][1], "null_mean": round(v.mean(), 3),
+                     "null_2.5": round(np.percentile(v, 2.5), 3), "null_97.5": round(np.percentile(v, 97.5), 3),
+                     "p_high": round((1 + (v >= o).sum()) / (len(v) + 1), 4)})
+    print(pd.DataFrame(rows).to_string(index=False))
+
+
 def labels_from(p, tasks, g, ph):
     y = np.empty(len(g), dtype=int)
     for (s, t), v in zip(tasks, p):
@@ -286,7 +366,7 @@ def permute(check, n_jobs):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["audit", "balance", "permute", "permute-rated"])
+    ap.add_argument("what", choices=["audit", "balance", "permute", "permute-rated", "permute-binary"])
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--jobs", type=int, default=6)
     a = ap.parse_args()
@@ -296,5 +376,7 @@ if __name__ == "__main__":
         balance()
     elif a.what == "permute-rated":
         permute_rated(a.check, a.jobs)
+    elif a.what == "permute-binary":
+        permute_binary(a.check, a.jobs)
     else:
         permute(a.check, a.jobs)

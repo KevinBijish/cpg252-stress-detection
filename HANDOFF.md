@@ -360,6 +360,18 @@ resamples the whole recording and does not remove each window's mean. This is lo
 in the README as a limitation on comparing across datasets, and deliberately left
 unchanged so committed results stay reproducible.
 
+### Backup of our own recordings (required)
+
+`data/raw/own/` holds the **only copy of all own recordings, and it is not in git**. `data/` has been
+gitignored since the first commit and the repository has no remote. `manifest.csv` holds hashes, so it
+can detect a changed file but cannot restore one.
+
+- **What to back up:** the raw GDFs, the session sheet and answer key photos, and the CSVs
+  (`vitals.csv`, `ratings.csv`, `task_a.csv`, `task_b.csv`).
+- **Where:** in at least two places, one of them off the recording machine.
+- **Encrypted:** the sheet photos carry handwritten participant names, so backups are stored encrypted.
+- **Location:** TO BE FILLED (by the operator).
+
 ### Running the demo
 
 From PowerShell in the repository folder:

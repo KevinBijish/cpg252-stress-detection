@@ -406,12 +406,22 @@ any cuff inflation", and it applies to model A as well, so A, B and C share wind
 
 ## Repo layout
 ```
-data/raw/          # downloaded datasets, gitignored, hashed into manifest.csv
+data/raw/          # downloaded datasets, and data/raw/own/ (our own recordings, the only copy:
+                   # see Backup below); gitignored, hashed into manifest.csv
 data/processed/    # *_windows.npz, gitignored
 src/               # loaders, features, models, evaluation
 notebooks/         # exploration only; nothing load-bearing lives here
 reports/           # figures and tables generated for the report
 ```
+
+### Backup of our own recordings (required)
+- **`data/raw/own/` holds the only copy of all own recordings, and is not in git.** The repo has no
+  remote. `manifest.csv` can detect a changed file, not restore one. A public dataset can be downloaded
+  again; our recordings cannot.
+- **Back up** the raw GDFs, the session sheet and answer key photos, and the CSVs (`vitals.csv`,
+  `ratings.csv`, `task_a.csv`, `task_b.csv`), in at least two places, one of them off the recording machine.
+- **Store backups encrypted:** the sheet photos carry handwritten participant names.
+- **Location:** TO BE FILLED (by the operator).
 
 ## Commands
 No linter or build. Everything is run **from the repo root** with the venv's Python

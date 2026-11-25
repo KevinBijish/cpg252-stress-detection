@@ -666,5 +666,16 @@ recorded here, not regenerated at runtime.
 - **Training (development) side:** S01, S02, S03, S04, S05, S06, S07, S08, S09, S10, S11, S12, S13,
   S14, S15. Subject rules (exercise, integrity) remove participants from a set; they never move one
   to the other side.
-- **Test side:** participants numbered S16 and above, and no one else. A recording the gates refuse
-  is on neither side. The test list is written here by number when collection closes, before scoring.
+- **Test side:** participants numbered S16 and above, and no one else. A recording the gates refuse,
+  or a participant excluded under 11.5, is on neither side. The test list is written here by number when collection closes, before scoring.
+
+### 11.5 People involved in the study (registered 2026-11-25)
+
+No person involved in designing, running or analysing this study appears as a participant. Any such
+recording is excluded regardless of signal quality.
+
+- The exclusion covers the whole participant: EEG, vitals, ratings, Task A and Task B. Rows in the
+  raw files stay for the record and reach no analysis, table or figure, development or test.
+- Each exclusion is a dated row in `bp/excluded_participants.csv`, by subject number only. No name is
+  stored, so whether a participant is involved in the study can only be answered by the operator.
+- A participant number is never reused or renumbered; the sequence may have gaps.

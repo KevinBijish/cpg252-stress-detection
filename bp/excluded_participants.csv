@@ -1,0 +1,3 @@
+subject,reason,decided,source
+S16,non_naive_participant,2026-11-25,"Operator-confirmed: project member, so not a naive participant (PROTOCOL.md section 11.5). Excludes the whole participant: EEG, vitals, ratings, Task A and Task B"
+S16,held_gate,2026-11-25,"Separate and additional: held-sample fraction 8.21% of the whole file exceeds the 6% gate; measured with the gate functions, read-only. The file was never ingested"

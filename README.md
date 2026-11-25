@@ -2236,6 +2236,30 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S17, first test-set participant (real data, sheet dated 2026-11-21, ingested 2026-11-25).**
+Gates, counts and facts only; no model was run and nothing was scored.
+- **EEG.** Every gate passed:
+  - 537,696 samples at 512 Hz (1050.2 s); o at 212.9 s, p at 1048.2 s.
+  - Scaling OK (residue 8.68e-05); signal std 109.0 counts, 1,279 distinct values.
+  - Held 1.93%; rail 0%. 48 events, all 12 codes, no resolutions; the readers agree.
+- **Windows.**
+
+  | Phase | Duration | Grid slots | Kept |
+  |---|---:|---:|---:|
+  | rest | 169.3 s | 11 | 11 |
+  | task A | 185.2 s | 12 | 12 |
+  | recovery A | 120.0 s | 8 | 8 |
+  | task B | 180.6 s | 13 | 11 |
+  | recovery B | 119.9 s | 8 | 8 |
+
+  - In calibration mode: 32 binary rows (9 rest, 12 task A, 11 task B) and 23 rated task rows.
+- **Vitals.** 11 rows. The B1–B3 systolic readings are 141, 150 and 150 mmHg.
+- **Ratings and records.** Five ratings; the rest rating's time is recorded as missing. All screening
+  fields are missing. `task_order` is `arith_first`.
+
+**S16: excluded in full (PROTOCOL.md section 11.5, `bp/excluded_participants.csv`).** The raw data rows
+are kept for the record and reach no analysis, table or figure.
+
 **S15, the fifteenth participant (real data, recorded 2026-11-02, ingested 2026-11-05).**
 This is a quality and pipeline record only; no model result is reported.
 - **Provenance.**

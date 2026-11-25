@@ -104,6 +104,16 @@ def _with_sets(table: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def development_only(table: pd.DataFrame) -> pd.DataFrame:
+    """Rows of development participants only (below evaluation.CONFIRMATION_FROM), never an excluded
+    one. These tables are committed and read by src/score_results.py, so no test-set row enters."""
+    cut = _src_import("evaluation").CONFIRMATION_FROM["own"]
+    out = _src_import("load_gdf").drop_excluded(table)
+    out = out[out["subject"] < cut].copy()
+    out.attrs.update(table.attrs)
+    return out
+
+
 def write_reports(verbose: bool = True, out_dir: str = REPORTS) -> list[str]:
     """Regenerate every table above, from measurements only. Returns the paths written."""
     v = vt.read_vitals()
@@ -111,8 +121,8 @@ def write_reports(verbose: bool = True, out_dir: str = REPORTS) -> list[str]:
         raise SystemExit(f"no {vt.VITALS_PATH}")
     assert_real(v)
     load_gdf = _src_import("load_gdf")
-    v = load_gdf.drop_excluded(v)
-    ratings = load_gdf.drop_excluded(load_gdf.read_ratings())
+    v = development_only(v)
+    ratings = development_only(load_gdf.read_ratings())
     orders = load_gdf.task_orders(load_gdf.read_task_a())
     paths = []
     for name, table in (("own_baselines.csv", baselines_table(v)),

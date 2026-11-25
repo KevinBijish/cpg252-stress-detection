@@ -79,6 +79,7 @@ def scoring_files(run, c):
 def audit():
     from load_gdf import excluded_participants, rating_class_from_number, RATING_CLASS
     gone = excluded_participants()
+    cut = E.CONFIRMATION_FROM["own"]                     # development participants only
     bad = []
     for n in range(11):
         if RATING_CLASS[rating_class_from_number(n)] != band(n):
@@ -88,7 +89,8 @@ def audit():
     want = {}
     for r in rows:
         ph = r["phase"].strip().lower()
-        if ph in ("task_a", "task_b") and int(r["subject"].strip().lstrip("S")) not in gone:
+        if ph in ("task_a", "task_b") and int(r["subject"].strip().lstrip("S")) not in gone \
+                and int(r["subject"].strip().lstrip("S")) < cut:
             want[(int(r["subject"].strip().lstrip("S")), "task_" + ph[-1].upper())] = int(r["rating"])
     d = np.load(os.path.join(ROOT, "data", "processed", "own_windows.npz"), allow_pickle=True)
     sub, ph, y3, yb, raw, scored = (d[k] for k in ("subject", "phase_name", "y_three", "y_rated_binary",
@@ -96,7 +98,7 @@ def audit():
     ph, scored = ph.astype(str), scored.astype(bool)
     cache = {fn: pd.read_csv(os.path.join(P, fn)) for run in E.RUNS for c in CONDS for fn in scoring_files(run, c)}
     out = []
-    for s in sorted(np.unique(sub).tolist()):
+    for s in sorted(np.unique(sub[sub < cut]).tolist()):
         for t in ("task_A", "task_B"):
             m = (sub == s) & (ph == t)
             n = want.get((s, t))

@@ -465,28 +465,46 @@ def test_excluded_participant_is_refused_at_every_entry():
         ST.score_all({("A", "", "primary", "own_binary"): f}, {}, None)
 
 
-def test_vitals_tables_leave_out_an_excluded_participant(tmp_path, monkeypatch):
+def test_vitals_tables_hold_development_participants_only(tmp_path, monkeypatch):
     import load_gdf as L
     from bp import baseline_report as br, vitals as vt
     from bp.covariates import REAL, get_provenance, set_provenance
     # the real rows are only copied and relabelled in memory, and the output goes to a temporary folder
     v = vt.read_vitals()
-    both = set_provenance(pd.concat([v, v[v["subject"] == 1].assign(subject=16)], ignore_index=True), REAL)
-    assert get_provenance(L.drop_excluded(both)) == REAL
-    r = L.read_ratings()
-    r2 = pd.concat([r, r[r["subject"] == 1].assign(subject=16)], ignore_index=True)
-    orders = {**L.task_orders(L.read_task_a()), 16: "arith_first"}
+    late = (16, 18, 30)                        # excluded, and two test-set numbers
+    v, r = v[v["subject"] < 16], L.read_ratings()
+    r = r[r["subject"] < 16]
+    both = set_provenance(pd.concat([v, *(v[v["subject"] == 1].assign(subject=s) for s in late)],
+                                    ignore_index=True), REAL)
+    assert get_provenance(br.development_only(both)) == REAL
+    r2 = pd.concat([r, *(r[r["subject"] == 1].assign(subject=s) for s in late)], ignore_index=True)
+    orders = {**L.task_orders(L.read_task_a()), **{s: "arith_first" for s in late}}
     monkeypatch.setattr(vt, "read_vitals", lambda *a, **k: both)
     monkeypatch.setattr(L, "read_ratings", lambda *a, **k: r2)
     monkeypatch.setattr(L, "task_orders", lambda t: orders)
     paths = br.write_reports(verbose=False, out_dir=str(tmp_path))
     assert len(paths) == 5
     for p in paths:
-        assert "S16" not in set(pd.read_csv(p)["subject"].astype(str)), p
-        # leaving S16 out reproduces the committed S01-S15 table (`role` is display text, reworded 2026-11-07)
+        assert max(int(s.lstrip("S")) for s in pd.read_csv(p)["subject"].astype(str)) == 15, p
+        # leaving them out reproduces the committed S01-S15 table (`role` is display text, reworded 2026-11-07)
         made, committed = (pd.read_csv(q).drop(columns="role", errors="ignore")
                            for q in (p, os.path.join(ROOT, "reports", os.path.basename(p))))
         pd.testing.assert_frame_equal(made, committed)
+
+
+def test_committed_vitals_and_posthoc_tables_hold_no_test_set_participant():
+    import glob
+    import evaluation as E
+    files = [p for pat in ("own_*.csv", "posthoc_*.csv") for p in glob.glob(os.path.join(ROOT, "reports", pat))]
+    seen = 0
+    for p in files:
+        d = pd.read_csv(p, dtype=str)
+        for c in ("subject", "held_out"):
+            if c in d:
+                seen += 1
+                nums = [int(x.lstrip("S")) for x in d[c].dropna()]
+                assert max(nums) < E.CONFIRMATION_FROM["own"], (p, c)
+    assert seen >= 6
 
 
 def test_a_gap_in_the_numbering_skips_shifts_and_renumbers_nobody(tmp_path):

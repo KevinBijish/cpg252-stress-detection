@@ -622,3 +622,49 @@ acquisition server's own markers.
 1. **The own-data analysis has run end to end for S01 only:** the gate, windows, labels,
    calibration and the vitals path. No model can be fitted until there are enough
    participants for leave-one-subject-out.
+
+---
+
+## 11. Analysis registration (2026-11-25)
+
+**Timing.** Registered on 2026-11-25, after the S01–S15 results were unblinded (2026-11-06) and after
+S16's session sheet had been read. No model has been scored on any participant from S16 on.
+
+**Scope.** This section registers labelling, sensitivity, manipulation-check and split definitions.
+It does not itself change the headline rule, the 27-test family or the frozen models in the README
+(results plan of 2026-11-05 and Phase 2 plan of 2026-11-07).
+
+### 11.1 Labelling rule
+
+**PRIMARY.** A window is labelled by the phase it falls in. Every Task A and Task B window is a
+stress window, regardless of the participant's rating and regardless of their pulse. No
+participant and no phase is removed for a weak response.
+
+### 11.2 Sensitivity rule
+
+**SENSITIVITY.** A task phase counts as a stress phase only if that participant rated it strictly
+higher than their own rest rating. Task phases rated at or below rest are excluded with their
+windows. Everything else is identical to the primary: same features, model, split, metrics and seeds.
+
+Both are reported. If they disagree, the disagreement is reported. Neither is relabelled the
+primary afterwards.
+
+### 11.3 Manipulation check (definition only; not computed on this date)
+
+For each participant and each task phase:
+
+- **Rating difference:** that phase's rating minus that participant's rest rating.
+- **Pulse difference:** the phase's mean pulse minus the B1/B2 baseline.
+
+Both are reported alongside the primary and the sensitivity analysis.
+
+### 11.4 Split rule
+
+The split is by participant. No participant appears on both sides. The assignment is fixed and
+recorded here, not regenerated at runtime.
+
+- **Training (development) side:** S01, S02, S03, S04, S05, S06, S07, S08, S09, S10, S11, S12, S13,
+  S14, S15. Subject rules (exercise, integrity) remove participants from a set; they never move one
+  to the other side.
+- **Test side:** participants numbered S16 and above, and no one else. A recording the gates refuse
+  is on neither side. The test list is written here by number when collection closes, before scoring.

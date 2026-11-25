@@ -433,11 +433,22 @@ def test_task_a_colour_flag_and_task_b(tmp_path):
     assert len(L.read_task_a(p, subjects={4, 5})) == 2          # a number or missing passes
     order = [dict(rows[0], subject="S16", task_order="stroop_first"),
              dict(rows[0], subject="S17", task_order="arith_first"),
-             dict(rows[0], subject="S18", task_order="arith_first")]   # off plan: kept, with a warning
+             dict(rows[0], subject="S18", task_order="arith_first")]
     pd.DataFrame(order, columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
     t = L.read_task_a(p, subjects={16, 17, 18})
     assert L.task_orders(t) == {16: "stroop_first", 17: "arith_first", 18: "arith_first"}
-    assert L.session_task_order(t, 16) == "stroop_first"
+    assert L.session_task_order(t, 16) == "stroop_first"        # not the fixed order: kept, with a warning
+    assert (t[L.RESTART_TIMES] == "missing").all()              # column absent
+    n = int(rows[0]["restarts"])
+    good = ";".join(f"7:{10 + i}" for i in range(n))
+    for value, ok in ((good, True), ("missing", True), (good + ";9:00", False), ("7:99" + good[4:], False),
+                      (";".join(reversed(good.split(";"))), n < 2)):
+        pd.DataFrame([dict(rows[0], restart_times=value)]).to_csv(p, index=False)
+        try:
+            got = L.read_task_a(p, subjects={4})[L.RESTART_TIMES].iloc[0]
+            assert ok and got == value, value
+        except ValueError as e:
+            assert not ok and "restart_times" in str(e), (value, e)
     assert L.session_task_order(None, 99) == "arith_first"      # no recording: a dry run
     recorded = sorted(L.recorded_subjects())[0]
     try:

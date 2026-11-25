@@ -421,7 +421,8 @@ MISSING = "missing"
 TASK_A_COLUMNS = ["subject", "total_subtractions", "restarts", "restart_steps", "final_step",
                   "caffeine_2h", "caffeine_when", "exercise_2h", "smoker", "last_smoked",
                   "sleep_hours", "colour_difficulty", "task_order"]
-COUNTERBALANCE_FROM = 16           # S01-S15 ran arithmetic first; from S16, odd arith_first, even stroop_first
+RESTART_TIMES = "restart_times"    # optional column (2026-11-25): sheet-clock time under each restart box
+RESTART_CLOCK = re.compile(r"^\d{1,2}:[0-5]\d$")
 YES_NO = ("caffeine_2h", "exercise_2h", "smoker", "colour_difficulty")
 COLOUR_FLAG = {"N": "pass", "Y": "fail", MISSING: "missing"}   # colour difficulty Y -> fail
 EXERCISE_COLUMN = "exercise_2h"     # heavy exercise in the 2 h before the session (Y / N / missing)
@@ -433,8 +434,10 @@ def read_task_a(path=TASK_A_PATH, subjects=None):
     cell (a screening answer not collected is written `missing`, never blank, so it can
     never read as "no"); a Y/N field holding anything else; restarts not equal to the
     number of restart steps; a total not equal to their sum plus the final step; a task_order
-    other than arith_first or stroop_first; stroop_first before COUNTERBALANCE_FROM. A task_order
-    that differs from the odd/even plan is what happened, so it is kept, with a warning."""
+    other than arith_first or stroop_first; stroop_first for S01-S15. The order is fixed
+    (PROTOCOL.md section 1a), so a later stroop_first is kept as what ran, with a warning.
+    Optional column restart_times: m:ss per restart, ';'-separated and in order, empty if there
+    were none, `missing` if not entered. Absent: all missing."""
     if not os.path.exists(path):
         return None
     t = pd.read_csv(path, dtype=str, keep_default_na=False)
@@ -461,21 +464,33 @@ def read_task_a(path=TASK_A_PATH, subjects=None):
         bad = sorted(set(t[c].str.strip()) - {"Y", "N", MISSING})
         if bad:
             raise ValueError(f"{path}: {c} must be Y, N or missing, got {bad}")
-    from bp.markers import ARITH_FIRST, STROOP_FIRST, TASK_ORDERS
+    from bp.markers import ARITH_FIRST, TASK_ORDERS
     t["task_order"] = t["task_order"].str.strip()
     bad = sorted(set(t["task_order"]) - set(TASK_ORDERS))
     if bad:
         raise ValueError(f"{path}: task_order must be one of {TASK_ORDERS}, got {bad}")
     for r in t.itertuples():
-        if r.subject < COUNTERBALANCE_FROM and r.task_order != ARITH_FIRST:
+        if r.task_order == ARITH_FIRST:
+            continue
+        if r.subject <= 15:
             raise ValueError(f"{path}: {r.subject_id}: S01-S15 ran {ARITH_FIRST}, got {r.task_order}")
-        planned = ARITH_FIRST if r.subject % 2 else STROOP_FIRST
-        if r.subject >= COUNTERBALANCE_FROM and r.task_order != planned:
-            print(f"  WARNING: {r.subject_id} recorded {r.task_order}; the plan for this number is {planned}")
+        print(f"  WARNING: {r.subject_id} recorded {r.task_order}; the fixed order is {ARITH_FIRST}")
     for r in t.itertuples():
         steps = [int(x) for x in r.restart_steps.split(";") if x.strip() != ""]
         if len(steps) != int(r.restarts) or sum(steps) + int(r.final_step) != int(r.total_subtractions):
             raise ValueError(f"{path}: {r.subject_id}: restarts / steps / total do not add up")
+    if RESTART_TIMES not in t:
+        t[RESTART_TIMES] = MISSING
+    t[RESTART_TIMES] = t[RESTART_TIMES].str.strip()
+    for r in t.itertuples():
+        if r.restart_times == MISSING:
+            continue
+        times = [x.strip() for x in r.restart_times.split(";") if x.strip() != ""]
+        if not all(RESTART_CLOCK.match(x) for x in times):
+            raise ValueError(f"{path}: {r.subject_id}: restart_times must be m:ss, got {r.restart_times!r}")
+        sec = [int(x.split(":")[0]) * 60 + int(x.split(":")[1]) for x in times]
+        if len(sec) != int(r.restarts) or sec != sorted(sec):
+            raise ValueError(f"{path}: {r.subject_id}: restart_times must be one per restart, in order")
     if os.path.abspath(path) == os.path.abspath(TASK_A_PATH):
         manifest.update("own", [path])
     return t

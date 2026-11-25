@@ -273,12 +273,61 @@ def _hashed_in_manifest(path: str) -> bool:
 RESOLUTIONS_PATH = os.path.join(ROOT, "bp", "marker_resolutions.csv")
 
 
+KEEP, RELABEL, DISCARD = "keep", "relabel", "discard"
+RESOLUTION_COLUMNS = ["subject", "key", "code", "presses", "keep", "decided", "source",
+                      "action", "sample", "new_code"]
+
+
+def _apply_action(m: pd.DataFrame, r, subject, fs: int):
+    """(markers, record) for one relabel or discard row. The press is the event at r.sample with
+    r.code, plus its same-code double-writes within DUPLICATE_WINDOW_S. Refused (MarkerError) unless
+    an event of that code sits at exactly that sample and is the press's first event, or if a
+    relabelled event would duplicate an event already there."""
+    where = f"subject {subject}: {r.action} of 0x{r.code:04X} at sample {r.sample}"
+    here = m[m["sample"] == r.sample]
+    if here.empty:
+        raise MarkerError(f"{where}: the file has no event at that sample; refused")
+    if not (here["code"] == r.code).any():
+        raise MarkerError(f"{where}: the file has {[f'0x{c:04X}' for c in here['code']]} there; refused")
+    presses = collapse_duplicates(m[m["code"] == r.code], fs=fs)
+    if r.sample not in set(presses["sample"]):
+        raise MarkerError(f"{where}: that event is the double-write of an earlier press; refused")
+    window = int(DUPLICATE_WINDOW_S * fs)
+    hit = (m["code"] == r.code) & (m["sample"] >= r.sample) & (m["sample"] < r.sample + window)
+    onsets = [float(s) / fs for s in m.loc[hit, "sample"]]
+    record = {"action": r.action, "code": f"0x{r.code:04X}", "key": r.key, "sample": int(r.sample),
+              "events": int(hit.sum()), "onsets_s": onsets, "decided": r.decided, "source": r.source}
+    if r.action == DISCARD:
+        return m[~hit], record
+    clash = m[(m["code"] == r.new_code) & m["sample"].isin(m.loc[hit, "sample"])]
+    if len(clash):
+        raise MarkerError(f"{where}: 0x{r.new_code:04X} already exists at sample "
+                          f"{clash['sample'].tolist()}; refused")
+    m = m.copy()
+    m.loc[hit, "code"] = r.new_code
+    return m, {**record, "new_code": f"0x{r.new_code:04X}"}
+
+
+def describe_resolution(a: dict) -> str:
+    """One line for an applied resolution, as apply_resolutions returns it."""
+    if a.get("action", KEEP) == KEEP:
+        return (f"{a['key']} {a['code']} press {a['kept_press']} of {a['presses']} kept at "
+                f"{a['kept_onset_s']:.3f} s; dropped {a['dropped_onsets_s']} - {a['source']}")
+    to = f" -> {a['new_code']}" if a["action"] == RELABEL else ""
+    return f"{a['action']} {a['code']}{to} at sample {a['sample']} ({a['events']} events) - {a['source']}"
+
+
 def read_resolutions(path: str = RESOLUTIONS_PATH) -> pd.DataFrame:
     """Dated, sourced decisions on repeated presses (bp/marker_resolutions.csv): for
     `subject`, key `code` was pressed `presses` times (after the 250 ms collapse) and
-    press number `keep` (1-based) is the real one. Committed; subject IDs only."""
+    press number `keep` (1-based) is the real one. Committed; subject IDs only.
+
+    `action` (2026-11-25) says what a row does. Blank or `keep`: the rule above. `relabel`: the
+    press whose first event is at 0-based `sample` and carries `code` becomes `new_code`.
+    `discard`: that press is dropped. The last two leave presses and keep blank and match on exact
+    sample AND code. One keep row per subject and code; one action row per subject and sample."""
     if not os.path.exists(path):
-        return pd.DataFrame(columns=["subject", "key", "code", "presses", "keep", "decided", "source"])
+        return pd.DataFrame(columns=RESOLUTION_COLUMNS)
     import sys
     src = os.path.join(ROOT, "src")
     if src not in sys.path:
@@ -287,14 +336,34 @@ def read_resolutions(path: str = RESOLUTIONS_PATH) -> pd.DataFrame:
     r = pd.read_csv(path, dtype=str)
     r["subject"] = [subject_number(s, path) for s in r["subject"]]
     r["code"] = [int(c, 16) for c in r["code"]]
-    r["presses"], r["keep"] = r["presses"].astype(int), r["keep"].astype(int)
+    for c in ("action", "sample", "new_code"):
+        if c not in r:
+            r[c] = None
+    r["action"] = r["action"].fillna("").str.strip().str.lower().replace("", KEEP)
+    unknown = sorted(set(r["action"]) - {KEEP, RELABEL, DISCARD})
+    if unknown:
+        raise ValueError(f"{path}: action must be {KEEP}, {RELABEL} or {DISCARD}, got {unknown}")
+    k = r["action"] == KEEP
+    for c, need in (("presses", k), ("keep", k), ("sample", ~k), ("new_code", r["action"] == RELABEL)):
+        if (r[c].notna() != need).any():
+            raise ValueError(f"{path}: {c} must be filled for, and only for, the actions that use it: "
+                             f"rows {r.index[r[c].notna() != need].tolist()}")
+    r["new_code"] = [int(c, 16) if isinstance(c, str) else -1 for c in r["new_code"]]
+    for c in ("presses", "keep", "sample"):
+        r[c] = r[c].fillna(-1).astype(int)
+    scheme = list(_START) + list(_END) + list(ANCHOR_CODES)
+    bad = r[(r["action"] == RELABEL) & (~r["new_code"].isin(scheme) | (r["new_code"] == r["code"]))]
+    if len(bad):
+        raise ValueError(f"{path}: new_code must be another scheme code, got {bad['new_code'].tolist()}")
     bad = r[~r["code"].isin(list(_START) + list(_END) + list(ANCHOR_CODES))]
     if len(bad):
         raise ValueError(f"{path}: resolutions only apply to scheme codes, got {bad['code'].tolist()}")
-    if ((r["keep"] < 1) | (r["keep"] > r["presses"])).any():
+    if (k & ((r["keep"] < 1) | (r["keep"] > r["presses"]))).any():
         raise ValueError(f"{path}: keep must lie in 1..presses")
-    if r.duplicated(["subject", "code"]).any():
+    if r[k].duplicated(["subject", "code"]).any():
         raise ValueError(f"{path}: more than one resolution for a subject and code")
+    if r[~k].duplicated(["subject", "sample"]).any():
+        raise ValueError(f"{path}: more than one action for a subject and sample")
     return r
 
 
@@ -308,7 +377,12 @@ def apply_resolutions(markers: pd.DataFrame, subject, fs: int,
     res = res[res["subject"] == subject]
     applied, m = [], markers
     window = int(DUPLICATE_WINDOW_S * fs)
-    for r in res.itertuples():
+    # relabel and discard rows first, so a keep row counts the presses they leave
+    act = res[res["action"] != KEEP] if "action" in res else res.iloc[:0]
+    for r in act.itertuples():
+        m, record = _apply_action(m, r, subject, fs)
+        applied.append(record)
+    for r in res.drop(act.index).itertuples():
         presses = collapse_duplicates(m[m["code"] == r.code], fs=fs)
         if len(presses) != r.presses:
             raise MarkerError(f"subject {subject}: resolution for 0x{r.code:04X} ({NAMES[r.code]}) "
@@ -360,8 +434,7 @@ def main():
         if name[:1].upper() == "S" and name[1:-4].isdigit():
             m, applied = apply_resolutions(m, int(name[1:-4]), fs)
             for a in applied:
-                print(f"  resolution {a['decided']}: {a['key']} ({a['code']}) press "
-                      f"{a['kept_press']} of {a['presses']} kept; dropped {a['dropped_onsets_s']}")
+                print(f"  resolution {a['decided']}: {describe_resolution(a)}")
         ph = phases_from_markers(m, "check", 1, "synthetic", fs=fs, task_order=order)
         print("Phase table (check only, not tagged real):")
         print(ph[["phase", "start_sample", "end_sample", "start_s", "end_s"]].to_string(index=False)

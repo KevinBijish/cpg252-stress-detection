@@ -794,6 +794,108 @@ def test_a_stale_resolution_is_refused():
         mk.apply_resolutions(_repeat_session(), 2, 512, _res(g_presses=3))
 
 
+def _action(action="relabel", code=0x8101, sample=189000, new_code=0x8102, subject=2):
+    return pd.DataFrame({"subject": [subject], "key": ["w"], "code": [code], "presses": [-1], "keep": [-1],
+                         "decided": ["2026-11-25"], "source": ["test"], "action": [action],
+                         "sample": [sample], "new_code": [new_code]})
+
+
+def _miskey_session():
+    """Task A ended with a second w (189000, double-written), then a late correction s (190000)."""
+    m = _repeat_session()
+    extra = pd.DataFrame({"sample": [189000, 189007], "onset_s": [189000 / 512, 189007 / 512], "code": [0x8101] * 2})
+    m = m[~m["code"].isin([0x8108, 0x8002]) | m["sample"].isin([430000, 433000])]
+    return pd.concat([m, extra], ignore_index=True).sort_values("sample").reset_index(drop=True)
+
+
+def test_relabel_and_discard_match_exact_sample_and_code():
+    m = _miskey_session()
+    with pytest.raises(mk.MarkerError, match="repeated marker 0x8101"):
+        mk.phases_from_markers(m, 2, 1, cv.SYNTHETIC, fs=512)
+    both = pd.concat([_action(), _action("discard", 0x8102, 190000, -1)], ignore_index=True)
+    r, applied = mk.apply_resolutions(m, 2, 512, both)
+    a = mk.phases_from_markers(r, 2, 1, cv.SYNTHETIC, fs=512).set_index("phase").loc["task_A"]
+    assert (a["start_sample"], a["end_sample"]) == (97000, 189000)
+    assert [x["events"] for x in applied] == [2, 2]                    # the double-writes go with them
+    assert (r["code"] == 0x8101).sum() == 2 and sorted(r.loc[r["code"] == 0x8102, "sample"]) == [189000, 189007]
+    assert len(mk.apply_resolutions(m, 7, 512, both)[1]) == 0          # another subject: untouched
+    assert (m["code"] == 0x8101).sum() == 4                            # the input is not modified
+
+
+def test_action_code_mismatch_is_refused():
+    for action, new in (("relabel", 0x8102), ("discard", -1)):
+        with pytest.raises(mk.MarkerError, match=r"the file has \['0x8101'\] there; refused"):
+            mk.apply_resolutions(_miskey_session(), 2, 512, _action(action, 0x8103, 189000, new))
+
+
+def test_action_sample_mismatch_is_refused():
+    for action, new in (("relabel", 0x8102), ("discard", -1)):
+        for sample in (188999, 189001):                                # off by one either way
+            with pytest.raises(mk.MarkerError, match="no event at that sample"):
+                mk.apply_resolutions(_miskey_session(), 2, 512, _action(action, 0x8101, sample, new))
+        with pytest.raises(mk.MarkerError, match="double-write of an earlier press"):
+            mk.apply_resolutions(_miskey_session(), 2, 512, _action(action, 0x8101, 189007, new))
+
+
+@pytest.mark.parametrize("at", [189000, 189007])
+def test_relabel_onto_an_existing_code_at_that_sample_is_refused(at):
+    m = _miskey_session()
+    m = pd.concat([m, pd.DataFrame({"sample": [at], "onset_s": [at / 512], "code": [0x8102]})], ignore_index=True)
+    with pytest.raises(mk.MarkerError, match="0x8102 already exists at sample"):
+        mk.apply_resolutions(m, 2, 512, _action())
+
+
+def test_resolution_file_actions_are_validated(tmp_path):
+    head = "subject,key,code,presses,keep,decided,source,action,sample,new_code\n"
+    p = tmp_path / "r.csv"
+    p.write_text(head + "S02,g,0x8108,2,1,2026-11-25,x\n"             # an old-style row, no trailing fields
+                 "S19,w,0x8101,,,2026-11-25,x,relabel,189000,0x8102\nS19,s,0x8102,,,2026-11-25,x,discard,190000,\n")
+    r = mk.read_resolutions(str(p))
+    assert r["action"].tolist() == ["keep", "relabel", "discard"] and r["sample"].tolist() == [-1, 189000, 190000]
+    for row, msg in (("S19,w,0x8101,,,d,x,swap,1,\n", "action must be"),
+                     ("S19,w,0x8101,,,d,x,relabel,,0x8102\n", "sample must be filled"),
+                     ("S19,w,0x8101,,,d,x,relabel,5,\n", "new_code must be filled"),
+                     ("S19,w,0x8101,,,d,x,discard,5,0x8102\n", "new_code must be filled"),
+                     ("S19,w,0x8101,,,d,x,relabel,5,0x8101\n", "another scheme code"),
+                     ("S19,w,0x8101,2,1,d,x,discard,5,\n", "presses must be filled"),
+                     ("S19,w,0x8101,,,d,x,discard,5,\nS19,s,0x8102,,,d,x,discard,5,\n", "subject and sample")):
+        p.write_text(head + row)
+        with pytest.raises(ValueError, match=msg):
+            mk.read_resolutions(str(p))
+
+
+def test_a_missing_code_is_refused_by_the_marker_gate_before_any_resolution(tmp_path, monkeypatch):
+    """A real recording (S01) with every 0x8107 byte-patched to a key release in a temporary copy:
+    load_recording refuses it at gate 3 (marker presence) on the RAW events, so no resolution row is
+    ever read. Without the gate, the phase table would refuse it too (0x8108 without its start)."""
+    import struct
+    import load_gdf as L
+    b = bytearray(open(os.path.join(L.ROOT, "data", "raw", "own", "S01.gdf"), "rb").read())
+    raw = L.read_gdf_raw(os.path.join(L.ROOT, "data", "raw", "own", "S01.gdf"))
+    n = raw["events_all"]["n"]
+    codes_at = 512 + len(raw["samples"]) * 8 + 8 + 4 * n               # header, samples, then POS, then TYP
+    hits = 0
+    for i in range(n):
+        if struct.unpack_from("<H", b, codes_at + 2 * i)[0] == 0x8107:
+            struct.pack_into("<H", b, codes_at + 2 * i, 0x8100)
+            hits += 1
+    assert hits == 2                                                   # one press, double-written
+    p = tmp_path / "S01.gdf"
+    p.write_bytes(bytes(b))
+    reports = []
+    monkeypatch.setattr(L, "_report", lambda path, report: reports.append(report) or str(p))
+    monkeypatch.setattr(L, "phase_table", lambda *a: pytest.fail("the phase table was reached"))
+    monkeypatch.setattr(mk, "read_resolutions", lambda *a: pytest.fail("resolutions were read"))
+    monkeypatch.setattr(L, "ROOT", str(tmp_path))                      # the report names paths relative to it
+    with pytest.raises(L.GDFQualityError, match="required markers missing: 0x8107") as e:
+        L.load_recording(str(p), 1)
+    assert reports[0]["gates"] == {"scaling": True, "signal": True, "markers": False, "held": True}
+    assert "held-sample" not in str(e.value)
+    ev, fs = mk._gdf_events(str(p))
+    with pytest.raises(mk.MarkerError, match=r"end of recovery_B at .* without its start"):
+        mk.phases_from_markers(ev, 1, 1, cv.SYNTHETIC, fs=fs)
+
+
 def test_resolution_file_is_read():
     r = mk.read_resolutions()
     assert set(r.columns) >= {"subject", "key", "code", "presses", "keep", "decided", "source"}

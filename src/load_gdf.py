@@ -811,11 +811,10 @@ def load_recording(path, subject, phase=None, ratings_path=None):
     task_order = session_task_order(task_a, subject, real=provenance == "real")
     phases = phase_table(path, subject, task_order)
     if phases is not None and phases.attrs.get("marker_resolutions"):
+        from bp.markers import describe_resolution
         report["marker_resolutions"] = phases.attrs["marker_resolutions"]
         for r in report["marker_resolutions"]:
-            print(f"  marker resolution ({r['decided']}): {r['key']} {r['code']} press "
-                  f"{r['kept_press']} of {r['presses']} kept at {r['kept_onset_s']:.3f} s; "
-                  f"dropped {r['dropped_onsets_s']} - {r['source']}")
+            print(f"  marker resolution ({r['decided']}): {describe_resolution(r)}")
     W, starts = list(W), list(starts)
     rest_start = rest_end = -1                  # sample indices; -1 = no rest phase
     if phases is not None:

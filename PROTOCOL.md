@@ -2,8 +2,8 @@
 
 **Settled 16 October 2026; amended 17 October 2026 (blood pressure, heart rate and
 SpO₂ added); amended 27 October 2026: the printed session sheet followed for S01 is the
-protocol for every participant; amended 7 November 2026: two task orders from S16 (section
-1a).** Follow it as written. Open items are listed at the
+protocol for every participant; amended 25 November 2026: the two-task-order plan of 7 November
+is withdrawn (section 1a).** Follow it as written. Open items are listed at the
 end, under "Not covered by this protocol".
 
 ---
@@ -21,8 +21,8 @@ it runs from B1 at 0:00 to session end at 17:05. The recording runs from `o` at 
   time = sheet time − 3:00 (`bp.vitals.SHEET_CLOCK_ORIGIN_S`, 180 s).
 - **Answer keys that count from session start are 3:00 behind the sheet.**
 
-**Timeline: arithmetic first** (identical, row for row, to
-[forms/session_sheet.html](forms/session_sheet.html)). The Stroop-first timeline is in section 1a.
+**Timeline** (identical, row for row, to
+[forms/session_sheet.html](forms/session_sheet.html)).
 
 | Sheet clock | Key | What | What to write |
 |---|---|---|---|
@@ -53,16 +53,15 @@ it runs from B1 at 0:00 to session end at 17:05. The recording runs from `o` at 
 | 17:05 | p | session end | — |
 | — | STOP | square button, then check the file (never close the windows) | file size, MB |
 
-**Phases.** The keys mark slots, in the order they are pressed. Task A always means arithmetic
-and Task B always means Stroop, whichever slot they ran in.
+**Phases.** Task A is arithmetic and Task B is Stroop, in this order for every participant.
 
-| # | Slot | Sheet clock | Session clock | Duration | Start key | End key | Arithmetic first | Stroop first |
-|---|---|---|---|---|:---:|:---:|---|---|
-| 1 | Rest | 3:00–6:00 | 0:00–3:00 | 3 min | **q** (0x8007) | **a** (0x8008) | rest | rest |
-| 2 | First task | 6:15–9:15 | 3:15–6:15 | 3 min | **w** (0x8101) | **s** (0x8102) | Task A | Task B |
-| 3 | Recovery after it | 9:30–11:30 | 6:30–8:30 | 2 min | **e** (0x8103) | **d** (0x8104) | recovery A | recovery B |
-| 4 | Second task | 11:45–14:45 | 8:45–11:45 | 3 min | **r** (0x8105) | **f** (0x8106) | Task B | Task A |
-| 5 | Recovery after it | 15:00–17:00 | 12:00–14:00 | 2 min | **t** (0x8107) | **g** (0x8108) | recovery B | recovery A |
+| # | Slot | Sheet clock | Session clock | Duration | Start key | End key | Phase |
+|---|---|---|---|---|:---:|:---:|---|
+| 1 | Rest | 3:00–6:00 | 0:00–3:00 | 3 min | **q** (0x8007) | **a** (0x8008) | rest |
+| 2 | First task | 6:15–9:15 | 3:15–6:15 | 3 min | **w** (0x8101) | **s** (0x8102) | Task A |
+| 3 | Recovery after it | 9:30–11:30 | 6:30–8:30 | 2 min | **e** (0x8103) | **d** (0x8104) | recovery A |
+| 4 | Second task | 11:45–14:45 | 8:45–11:45 | 3 min | **r** (0x8105) | **f** (0x8106) | Task B |
+| 5 | Recovery after it | 15:00–17:00 | 12:00–14:00 | 2 min | **t** (0x8107) | **g** (0x8108) | recovery B |
 
 **Between phases:** each phase ends, its rating is asked, and the next phase starts 15 s
 after the end key.
@@ -141,9 +140,8 @@ then about a minute after.
 - **p** (0x8002) at 17:05, immediately before pressing Stop.
 
 **Session forms:** the printable session documents live in [forms/](forms/). Print one session
-sheet per session, for that session's order: `forms/session_sheet_arith_first.pdf` or
-`forms/session_sheet_stroop_first.pdf` (from `forms/session_sheet.html` and
-`forms/session_sheet_stroop_first.html`). `forms/task_a_answer_key.html` is the Task A answer key (one page
+sheet per session: `forms/session_sheet_arith_first.pdf` (from `forms/session_sheet.html`). The
+second-order sheet in that folder is not used (section 1a). `forms/task_a_answer_key.html` is the Task A answer key (one page
 per session), and `forms/session_checklist.html` is a one-page operator checklist.
 
 **Equipment**
@@ -157,65 +155,21 @@ per session), and `forms/session_checklist.html` is a one-page operator checklis
   (`forms/CPG252_Stroop_TaskB_screen.html`, section 4). Its fixation screen shows
   the target for the whole session.
 - Alcohol wipes for the forehead sensor and the ear clip.
-- A stopwatch started at B1, a pen, and the printed session sheet for this session's order.
+- A stopwatch started at B1, a pen, and the printed session sheet.
 
 ---
 
-## 1a. Task order (from S16, 2026-11-07)
+## 1a. Task order (fixed; 2026-11-25)
 
-**Odd-numbered participants do arithmetic first; even-numbered do Stroop first.** S01–S15 all ran
-arithmetic first. S16 is the first Stroop-first session.
+**The order is the same for every participant, past and future:** Task A (mental arithmetic) at about
+6:15, then Task B (Stroop) at about 11:45. The odd/even two-order plan of 7 November 2026 was never
+run and is withdrawn.
 
-**Before the session starts, write the order at the top of the sheet** and use that order's
-sheet. **`task_order` in `data/raw/own/task_a.csv` records what actually ran.** If a session ran
-in the wrong order, write what ran: the analysis keeps it and prints a warning. Everything that
-is not listed below stays on the same clock in both orders: the keys, cuffs, P readings and gaps.
+**Limitation.** Task B always follows Task A and its recovery, so task-type effects cannot be
+separated from order, time-on-task or habituation. No comparison between the two tasks is supported
+by this dataset.
 
-**Timeline: Stroop first** (identical, row for row, to
-[forms/session_sheet_stroop_first.html](forms/session_sheet_stroop_first.html), from 6:00; the
-rows before 6:00 and after 17:00 match section 1).
-
-| Sheet clock | Key | What | What to write |
-|---|---|---|---|
-| 6:00 | a → rating | rest ends → rating → *"Task B now — say the ink colour."* | rest rating 0–10 + time |
-| 6:15 | w | Stroop starts — **F9 on the Stroop window, then immediately w in OpenViBE** | Stroop errors (tally) |
-| 6:40 | | P3 | actual time, Pulse, SpO₂ |
-| 8:45 | | P4 | same |
-| 9:15 | s → rating | Stroop ends → rating → *"Done. Rest, eyes on target."* | Stroop rating 0–10 + time |
-| 9:30 | e | recovery after Stroop starts | — |
-| 10:00 | | BP4: start cuff | cuff start, shown, SYS, DIA, Pulse, SpO₂ |
-| 11:30 | d → rating | recovery ends → rating → *"Task A now. From 1022, aloud."* | recovery-after-Stroop rating 0–10 + time |
-| 11:45 | r | arithmetic starts | — |
-| 12:10 | | P5 | actual time, Pulse, SpO₂ |
-| 12:45 | | say "Please go faster" | — |
-| 13:45 | | say "Please go faster" | — |
-| 14:15 | | P6 | same |
-| 14:45 | f → rating | arithmetic ends → rating → *"Done. Rest again."* | arithmetic rating 0–10 + time |
-| 15:00 | t | recovery after arithmetic starts | — |
-| 15:30 | | BP5: start cuff | cuff start, shown, SYS, DIA, Pulse, SpO₂ |
-| 17:00 | g → rating | recovery ends | recovery-after-arithmetic rating 0–10 + time |
-
-**What differs between the orders**
-
-| Instruction | Arithmetic first | Stroop first |
-|---|---|---|
-| "Task A now. From 1022, aloud." | 6:00 | 11:30 |
-| Arithmetic starts | **w** at 6:15 | **r** at 11:45 |
-| "Please go faster" (1 and 2 min into arithmetic) | 7:15, 8:15 | 12:45, 13:45 |
-| Arithmetic ends | **s** at 9:15 | **f** at 14:45 |
-| "Task B now — say the ink colour." | 11:30 | 6:00 |
-| Stroop starts | **F9, then r** at 11:45 | **F9, then w** at 6:15 |
-| Stroop ends | **f** at 14:45 | **s** at 9:15 |
-| Cuff reading after arithmetic | BP4 | BP5 |
-| Cuff reading after Stroop | BP5 | BP4 |
-
-**The scripted words are the same in both orders.** The participant hears "Task A" for arithmetic
-and "Task B" for Stroop whichever comes first.
-
-**Ratings are written by task name, never by slot.** The arithmetic rating is `task_a` in
-`ratings.csv` even when arithmetic ran second, and the recovery after it is `recovery_a`. The sheet's
-boxes are labelled this way. Writing a rating under its slot would put it on the wrong task, and
-nothing in the analysis could detect that.
+`task_order` in `data/raw/own/task_a.csv` records what ran (`arith_first`).
 
 ---
 
@@ -226,9 +180,6 @@ nothing in the analysis could detect that.
 > parts: three minutes of resting, three minutes of mental arithmetic, two minutes of
 > rest, three minutes of a colour-naming task, and two more minutes of rest. After each
 > part I'll ask you how stressed you felt, as a number from 0 to 10.
->
-> *(Stroop first: say "three minutes of a colour-naming task, two minutes of rest, three
-> minutes of mental arithmetic, and two more minutes of rest" instead.)*
 >
 > The cuff on your arm will tighten a few times; that is normal. The clip on your
 > finger measures your pulse. Please keep that hand still and resting.
@@ -253,20 +204,17 @@ nothing in the analysis could detect that.
 
 **Start at 1022 and subtract 13,** every participant. The operator follows the printed
 Task A answer key ([forms/task_a_answer_key.html](forms/task_a_answer_key.html)), which
-lists every correct step. Task A runs on the sheet clock 6:15 → 9:15 (arithmetic first) or
-11:45 → 14:45 (Stroop first).
+lists every correct step. Task A runs on the sheet clock 6:15 → 9:15.
 
-1. **Arithmetic first: at 6:00 (after the rest rating), say exactly:** *"Task A now. From 1022,
-   aloud."* Press **w** at 6:15. **Stroop first: say the same words at 11:30 (after the recovery
-   rating).** Press **r** at 11:45.
+1. **At 6:00 (after the rest rating), say exactly:** *"Task A now. From 1022, aloud."* Press **w**
+   at 6:15.
 2. **The participant says each result aloud.**
 3. **Every error, say exactly:** *"That's incorrect. Start again from 1022."* Flat tone —
    no "nearly", no encouragement. Then write the step number reached in the next
    restart box on the answer key.
 4. **If more than about 5 s passes without an answer,** prompt for the next one.
 5. **One and two minutes into the task, say exactly:** *"Please go faster."* Sheet clock 7:15
-   and 8:15 (arithmetic first), or 12:45 and 13:45 (Stroop first). Same two points in the task for
-   every participant.
+   and 8:15, for every participant.
 6. **Keep the pace and the corrections going for the full 3 minutes.** The pressure
    comes from pace and correction, so don't relax either.
 7. **Scoring, on the answer key:**
@@ -292,7 +240,7 @@ key):
 browser on the session laptop** (the laptop running OpenViBE). It is not a printed sheet
 and not a website. The version used for S01 is committed unchanged (3ce74aa). The
 current file differs from it only in instruction text (f2b69ba, and the 7 November 2026
-wording for the two task orders).
+wording, which still mentions the withdrawn second order).
 
 **What the page does** (from the file):
 - **Sequence:** a fixed sequence of **120 items, labelled seed 252, all incongruent**
@@ -314,18 +262,15 @@ wording for the two task orders).
 **Procedure**
 1. **Before 0:00:** open the page on the session laptop, run **Practice — 12 items**,
    then click **Fixation screen** and leave it up.
-2. **Arithmetic first: at 11:30 (after the recovery rating), say exactly:** *"Task B now — say
-   the ink colour."* **Stroop first: say the same words at 6:00 (after the rest rating).**
-3. **Arithmetic first: at 11:45, press F9 on the Stroop window, then IMMEDIATELY switch to
-   OpenViBE and press r. Stroop first: at 6:15, press F9, then IMMEDIATELY switch to OpenViBE and
-   press w.**
+2. **At 11:30 (after the recovery rating), say exactly:** *"Task B now — say the ink colour."*
+3. **At 11:45, press F9 on the Stroop window, then IMMEDIATELY switch to OpenViBE and press r.**
    - The task starts at F9, so the key always lags slightly behind it.
    - Any lag means lost windows at the start of Task B, never mislabelled ones: no
      window before the key is tagged Task B.
 4. **The participant names the *ink colour* aloud, not the word.**
 5. **On each wrong answer, say "No" once, flatly, and mark a tally** in the "Stroop
    errors" box on the session sheet. The words keep going.
-6. **Press the end key: f at 14:45 (arithmetic first) or s at 9:15 (Stroop first).** The page
+6. **Press the end key: f at 14:45.** The page
    keeps showing words until about 185.7 s after F9 (about 5 s after the end key if F9 was on
    time), then the target returns.
 
@@ -367,13 +312,13 @@ did?" (or "during the last few minutes?") · If they say "6 or 7": "**pick one.*
 **React to nothing** — no "really?", no nodding, no sympathetic face. It changes every
 answer after it.
 
-| Sheet clock | Arithmetic first records | Stroop first records | Say exactly |
-|---|---|---|---|
-| 6:00 | **rest** (3:00–6:00) | **rest** | "0 to 10 — how stressed did you feel during the last few minutes?" |
-| 9:15 | **task_a** (6:15–9:15) | **task_b** (6:15–9:15) | "0 to 10 — how stressed did you feel during the task you just did?" |
-| 11:30 | **recovery_a** (9:30–11:30) | **recovery_b** (9:30–11:30) | "0 to 10 — how stressed did you feel during the last few minutes?" |
-| 14:45 | **task_b** (11:45–14:45) | **task_a** (11:45–14:45) | "0 to 10 — how stressed did you feel during the task you just did?" |
-| 17:00 | **recovery_b** (15:00–17:00) | **recovery_a** (15:00–17:00) | "0 to 10 — how stressed did you feel during the last few minutes?" |
+| Sheet clock | Records | Say exactly |
+|---|---|---|
+| 6:00 | **rest** (3:00–6:00) | "0 to 10 — how stressed did you feel during the last few minutes?" |
+| 9:15 | **task_a** (6:15–9:15) | "0 to 10 — how stressed did you feel during the task you just did?" |
+| 11:30 | **recovery_a** (9:30–11:30) | "0 to 10 — how stressed did you feel during the last few minutes?" |
+| 14:45 | **task_b** (11:45–14:45) | "0 to 10 — how stressed did you feel during the task you just did?" |
+| 17:00 | **recovery_b** (15:00–17:00) | "0 to 10 — how stressed did you feel during the last few minutes?" |
 
 - **Five ratings per session.** Write each on the session sheet, in the box named for the task
   or recovery it records (arithmetic rating, Stroop rating), with the time it was asked.
@@ -400,9 +345,6 @@ answer after it.
 
 ## 6. Operator session checklist (in order)
 
-**Before the session starts:** write the order at the top of the sheet. Even numbers Stroop
-first, odd numbers arithmetic first (section 1a).
-
 **Before 0:00** (the sheet's tick boxes, in its order)
 1. **Consent** signed.
 2. **Screening questions** asked and written on the answer key (section 3). Record, do
@@ -428,8 +370,7 @@ first, odd numbers arithmetic first (section 1a).
 
 Then two minutes of seated rest.
 
-**Session (follow the sheet for this session's order, row by row; timelines in sections 1 and
-1a. Steps from 6:00 to 15:30 below are for arithmetic first; for Stroop first see section 1a)**
+**Session (follow the sheet, row by row; timeline in section 1)**
 
 17. **Start the stopwatch at B1 (0:00).** Take B1 (cuff + oximeter), then B2 at 1:00 and
     B3 at 2:00. For each one write the cuff start, shown, SYS, DIA, Pulse and SpO₂.
@@ -489,7 +430,7 @@ Then two minutes of seated rest.
     ```
     - `subject` is `S<nn>`.
     - `phase` is exactly `rest`, `task_a`, `recovery_a`, `task_b` or `recovery_b`. **It names the
-      task, not the slot, in both orders:** arithmetic is `task_a` and Stroop is `task_b`, with
+      task:** arithmetic is `task_a` and Stroop is `task_b`, with
       `recovery_a` and `recovery_b` the recovery after each.
     - `rating` is the whole number 0–10 the participant gave.
     - `time_asked` is the sheet-clock time written on the sheet. It is provenance only,
@@ -499,10 +440,12 @@ Then two minutes of seated rest.
 24. **Write the Task A record into `data/raw/own/task_a.csv`,** one row per session,
     copied from the answer key:
     ```
-    subject,total_subtractions,restarts,restart_steps,final_step,caffeine_2h,caffeine_when,exercise_2h,smoker,last_smoked,sleep_hours,colour_difficulty,task_order
-    S07,27,5,0;4;1;9;10,3,N,missing,N,N,missing,7,N,arith_first
+    subject,total_subtractions,restarts,restart_steps,final_step,caffeine_2h,caffeine_when,exercise_2h,smoker,last_smoked,sleep_hours,colour_difficulty,task_order,restart_times
+    S07,27,5,0;4;1;9;10,3,N,missing,N,N,missing,7,N,arith_first,6:40;7:02;7:30;8:11;8:50
     ```
     - `restart_steps`: the restart boxes in order, separated by `;` (empty if none).
+    - `restart_times`: the sheet-clock time under each restart box, in the same order, separated
+      by `;` (empty if there were no restarts, `missing` if not entered).
     - `total_subtractions` = the sum of every restart box plus `final_step`.
     - If the total written on the answer key is blank or differs, the boxes are the
       record: enter the recomputed total and note the written one (or that it was
@@ -510,7 +453,7 @@ Then two minutes of seated rest.
     - **A screening answer not collected is written `missing`, never left blank,** so it
       cannot be read as "no". Colour difficulty `Y` flags Task B as unusable for that
       participant; `missing` means it is unknown.
-    - **`task_order` is `arith_first` or `stroop_first`, as run.** The same-day checks refuse an
+    - **`task_order` is `arith_first`** (section 1a). The same-day checks refuse an
       S<nn> recording with no row here, so write this row first.
 25. **Run the same-day checks** (section 7).
 
@@ -545,12 +488,11 @@ From PowerShell in `C:\Users\kevin\cpg252`:
      `manifest.csv` row are written.
 2. **Check the markers:**
    ```
-   .venv\Scripts\python.exe -m bp.markers data\raw\own\S<nn>.gdf [stroop_first]
+   .venv\Scripts\python.exe -m bp.markers data\raw\own\S<nn>.gdf
    ```
    It must list 12 scheme markers in order (0x8001, 0x8007, 0x8008, 0x8101–0x8108,
    0x8002) and a five-row phase table. Anything else names the missing or out-of-order
-   key. Add `stroop_first` for a Stroop-first session, so the names match (this check does not
-   read `task_order`; steps 1 and 3 do).
+   key.
 3. **Check the vitals path:**
    ```
    .venv\Scripts\python.exe -m bp.vitals data\raw\own\S<nn>.gdf --npz data\processed\S<nn>_windows.npz
@@ -592,10 +534,10 @@ acquisition server's own markers.
 | o | 0x8001 session start |
 | p | 0x8002 session end |
 | q / a | rest start / end |
-| w / s | first task start / end (arithmetic first: Task A; Stroop first: Task B) |
-| e / d | recovery after the first task start / end |
-| r / f | second task start / end (arithmetic first: Task B; Stroop first: Task A) |
-| t / g | recovery after the second task start / end |
+| w / s | Task A start / end |
+| e / d | recovery A start / end |
+| r / f | Task B start / end |
+| t / g | recovery B start / end |
 | c / v | cuff inflation start / number shown: not used (cuff times are written on the session sheet) |
 
 ---
@@ -628,26 +570,30 @@ acquisition server's own markers.
 ## 11. Analysis registration (2026-11-25)
 
 **Timing.** Registered on 2026-11-25, after the S01–S15 results were unblinded (2026-11-06) and after
-S16's session sheet had been read. No model has been scored on any participant from S16 on.
+S16's session sheet had been read. No model has been scored on any participant from S16 on. At
+registration the test set held 0 participants and 0 windows: no recording from S16 on had been
+ingested. Sessions dated 20 and 21 November 2026 (S16, S17) had already been recorded, so the
+registration precedes the ingest, labelling and scoring of all confirmatory data, not its recording.
 
 **Scope.** This section registers labelling, sensitivity, manipulation-check and split definitions.
-It does not itself change the headline rule, the 27-test family or the frozen models in the README
-(results plan of 2026-11-05 and Phase 2 plan of 2026-11-07).
+**The headline remains `own_three`.** The two rules in 11.1 and 11.2 apply to `own_binary` (task vs
+rest) only. They do not change the headline rule, the 27-test family or the frozen models in the
+README (results plan of 2026-11-05 and Phase 2 plan of 2026-11-07).
 
-### 11.1 Labelling rule
+### 11.1 `own_binary` primary labelling rule
 
-**PRIMARY.** A window is labelled by the phase it falls in. Every Task A and Task B window is a
+**OWN_BINARY PRIMARY.** A window is labelled by the phase it falls in. Every Task A and Task B window is a
 stress window, regardless of the participant's rating and regardless of their pulse. No
 participant and no phase is removed for a weak response.
 
-### 11.2 Sensitivity rule
+### 11.2 `own_binary` sensitivity rule
 
-**SENSITIVITY.** A task phase counts as a stress phase only if that participant rated it strictly
+**OWN_BINARY SENSITIVITY.** A task phase counts as a stress phase only if that participant rated it strictly
 higher than their own rest rating. Task phases rated at or below rest are excluded with their
 windows. Everything else is identical to the primary: same features, model, split, metrics and seeds.
 
 Both are reported. If they disagree, the disagreement is reported. Neither is relabelled the
-primary afterwards.
+primary afterwards. ("Primary" in 11.1–11.3 means the `own_binary` primary rule, not the headline.)
 
 ### 11.3 Manipulation check (definition only; not computed on this date)
 
@@ -679,3 +625,17 @@ recording is excluded regardless of signal quality.
 - Each exclusion is a dated row in `bp/excluded_participants.csv`, by subject number only. No name is
   stored, so whether a participant is involved in the study can only be answered by the operator.
 - A participant number is never reused or renumbered; the sequence may have gaps.
+
+### 11.6 Decisions on the rules above (registered 2026-11-25)
+
+Registered before S17 was ingested, with the S16 and S17 session sheets already transcribed.
+
+1. **Headline.** The `own_binary` primary rule does not change the headline. `own_three` stays the
+   headline.
+2. **Sensitivity rule: frozen models.** The frozen models are scored on the filtered window set.
+   Nothing is refitted on filtered development data.
+3. **Missing ratings.** A task phase with no rating, and any phase of a participant with no rest
+   rating, is excluded from the sensitivity analysis only. The primary rule is unaffected. The number
+   of phases and participants this removes is reported.
+4. **Phase mean pulse.** Oximeter readings inside the phase only. Cuff pulse is excluded from phase
+   means and reported separately. A phase with no oximeter reading is reported as missing.

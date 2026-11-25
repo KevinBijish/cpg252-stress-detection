@@ -2057,7 +2057,8 @@ Decided before any participant from S16 on was recorded.
     permuted across blocks. It writes to a temporary folder that is deleted, and prints no metric.
 - **Counterbalancing from S16.** Odd-numbered participants do arithmetic first, even-numbered do
   Stroop first. It is recorded per session in a new column, `task_order` (`arith_first` /
-  `stroop_first`), in `data/raw/own/task_a.csv`. S01–S15 are `arith_first`.
+  `stroop_first`), in `data/raw/own/task_a.csv`. S01–S15 are `arith_first`. **Withdrawn 2026-11-25:**
+  the plan was never run. The order is fixed, arithmetic first (PROTOCOL.md section 1a).
 
 ## Own data: pilot recordings
 

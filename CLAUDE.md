@@ -146,14 +146,12 @@ second format.
   heart rate and SpO₂** (PROTOCOL.md). **Since 2026-10-27 the printed session sheet
   followed for S01 is the protocol for every participant;** it supersedes the
   13-minute schedule of 2026-10-17, which stays in git history.
-  - **Task order (from S16, 2026-11-07):** odd numbers arithmetic first, even numbers Stroop
-    first; S01–S15 ran arithmetic first. Recorded in `task_order` in `task_a.csv`
-    (`load_gdf.read_task_a`, `session_task_order`). **The keys mark slots; Task A always means
-    arithmetic and Task B always means Stroop in every output and in `ratings.csv`,** whichever
-    slot they ran in (`markers.phase_codes`). BP4 follows the first slot and BP5 the second
-    (`markers.reading_after_task`). The phases and schedule below are written for arithmetic
-    first; PROTOCOL.md section 1a and `forms/session_sheet_stroop_first.html` give Stroop first.
-    Printed sheets: `forms/session_sheet_arith_first.pdf`, `forms/session_sheet_stroop_first.pdf`.
+  - **Task order (fixed, 2026-11-25):** Task A (arithmetic) first, Task B (Stroop) second, for every
+    participant. The odd/even plan of 2026-11-07 was never run and is withdrawn (PROTOCOL.md section
+    1a). No comparison between the two tasks is supported: task type cannot be separated from order,
+    time-on-task or habituation. `task_order` in `task_a.csv` records what ran (`load_gdf.read_task_a`,
+    `session_task_order`); the slot-to-task mapping (`markers.phase_codes`) stays in the code. Printed
+    sheet: `forms/session_sheet_arith_first.pdf`.
   - **Sheet clock:** B1 = 0:00, and `o` + `q` are pressed at 3:00, so the recording runs
     3:00–17:05 (14:05). Every time in the docs, the sheet, `vitals.csv` and
     `ratings.csv` is on this clock.

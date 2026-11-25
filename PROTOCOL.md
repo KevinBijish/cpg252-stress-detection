@@ -140,8 +140,7 @@ then about a minute after.
 - **p** (0x8002) at 17:05, immediately before pressing Stop.
 
 **Session forms:** the printable session documents live in [forms/](forms/). Print one session
-sheet per session: `forms/session_sheet_arith_first.pdf` (from `forms/session_sheet.html`). The
-second-order sheet in that folder is not used (section 1a). `forms/task_a_answer_key.html` is the Task A answer key (one page
+sheet per session: `forms/session_sheet.pdf` (from `forms/session_sheet.html`). `forms/task_a_answer_key.html` is the Task A answer key (one page
 per session), and `forms/session_checklist.html` is a one-page operator checklist.
 
 **Equipment**
@@ -239,8 +238,8 @@ key):
 [forms/CPG252_Stroop_TaskB_screen.html](forms/CPG252_Stroop_TaskB_screen.html), opened in a
 browser on the session laptop** (the laptop running OpenViBE). It is not a printed sheet
 and not a website. The version used for S01 is committed unchanged (3ce74aa). The
-current file differs from it only in instruction text (f2b69ba, and the 7 November 2026
-wording, which still mentions the withdrawn second order).
+current file differs from it only in instruction text (f2b69ba, and the fixed-order
+wording of 25 November 2026).
 
 **What the page does** (from the file):
 - **Sequence:** a fixed sequence of **120 items, labelled seed 252, all incongruent**

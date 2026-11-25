@@ -151,7 +151,7 @@ second format.
     1a). No comparison between the two tasks is supported: task type cannot be separated from order,
     time-on-task or habituation. `task_order` in `task_a.csv` records what ran (`load_gdf.read_task_a`,
     `session_task_order`); the slot-to-task mapping (`markers.phase_codes`) stays in the code. Printed
-    sheet: `forms/session_sheet_arith_first.pdf`.
+    sheet: `forms/session_sheet.pdf`.
   - **Sheet clock:** B1 = 0:00, and `o` + `q` are pressed at 3:00, so the recording runs
     3:00–17:05 (14:05). Every time in the docs, the sheet, `vitals.csv` and
     `ratings.csv` is on this clock.
@@ -176,13 +176,12 @@ second format.
     - **Scripted prompts:** "Please go faster" at 7:15 and 8:15 (task A).
     - **Task A** starts at 1022 and subtracts 13 (answer key:
       `forms/task_a_answer_key.html`). **Task B** is our offline Stroop page
-      `forms/CPG252_Stroop_TaskB_screen.html` on the session laptop (instruction text changed for the two orders, 2026-11-07; the task itself did not).
+      `forms/CPG252_Stroop_TaskB_screen.html` on the session laptop (only instruction text has changed; the task itself has not).
       - 120 fixed incongruent items (labelled seed 252); 1.3 s word + 0.2 s "+", self-advancing
         for 185 s (about 123 words, looping).
       - Ink named aloud; no key presses; no response log.
       - The practice is its first 12 items.
-      - **F9 on the Stroop window, then immediately the slot's start key** (r arithmetic
-        first, w Stroop first): the key lags F9, so a lag loses windows and never mislabels
+      - **F9 on the Stroop window, then immediately r**: the key lags F9, so a lag loses windows and never mislabels
         them.
       - S01's version is commit 3ce74aa. Never change its SEQ, colours, timing or
         logic.
@@ -193,8 +192,7 @@ second format.
     - **Oximeter placement:** clipped on for the whole recording (both tasks are spoken),
       on the hand of the arm **without** the cuff (inflation cuts circulation below it).
       The 9–11 s settling time is paid once, before the recording.
-    - The timeline matches `forms/session_sheet.html` row for row (Stroop first:
-      `forms/session_sheet_stroop_first.html`).
+    - The timeline matches `forms/session_sheet.html` row for row.
   - **What the schedule guarantees** (derived from the times, with the 25 s cuff and the
     10 s exclusion margin):
     - **Cuff margins:** B3's exclusion zone ends ≥ 25 s before rest. BP4's starts ≥ 35 s

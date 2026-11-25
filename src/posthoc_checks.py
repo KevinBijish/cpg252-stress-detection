@@ -77,7 +77,8 @@ def scoring_files(run, c):
 
 
 def audit():
-    from load_gdf import rating_class_from_number, RATING_CLASS
+    from load_gdf import excluded_participants, rating_class_from_number, RATING_CLASS
+    gone = excluded_participants()
     bad = []
     for n in range(11):
         if RATING_CLASS[rating_class_from_number(n)] != band(n):
@@ -87,7 +88,7 @@ def audit():
     want = {}
     for r in rows:
         ph = r["phase"].strip().lower()
-        if ph in ("task_a", "task_b"):
+        if ph in ("task_a", "task_b") and int(r["subject"].strip().lstrip("S")) not in gone:
             want[(int(r["subject"].strip().lstrip("S")), "task_" + ph[-1].upper())] = int(r["rating"])
     d = np.load(os.path.join(ROOT, "data", "processed", "own_windows.npz"), allow_pickle=True)
     sub, ph, y3, yb, raw, scored = (d[k] for k in ("subject", "phase_name", "y_three", "y_rated_binary",

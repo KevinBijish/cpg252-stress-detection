@@ -287,6 +287,37 @@ def recorded_subjects(own_dir=None):
     return {int(m.group(1)) for f in os.listdir(own_dir) if (m := SUBJECT_NAME.match(f))}
 
 
+EXCLUDED_PATH = os.path.join(ROOT, "bp", "excluded_participants.csv")
+
+
+def excluded_participants(path=EXCLUDED_PATH):
+    """{subject number: [reasons]}: participants excluded in full (PROTOCOL.md section 11.5). Their
+    rows stay in the raw files; no analysis, table or figure uses them. One row per reason, each
+    dated and sourced. The file holds subject IDs only and must exist."""
+    e = pd.read_csv(path, dtype=str)
+    out = {}
+    for r in e.itertuples():
+        out.setdefault(subject_number(r.subject, path), []).append(r.reason)
+    return out
+
+
+def drop_excluded(frame):
+    """A raw-file table without the excluded participants' rows (attrs kept)."""
+    out = frame[~frame["subject"].isin(list(excluded_participants()))].copy()
+    out.attrs.update(frame.attrs)
+    return out
+
+
+def refuse_excluded(path, subject=None):
+    """Refuse a recording of an excluded participant, by subject or by its S<nn>.gdf name."""
+    m = SUBJECT_NAME.match(os.path.basename(path))
+    for s in {subject, int(m.group(1)) if m else None} - {None}:
+        reasons = excluded_participants().get(int(s))
+        if reasons:
+            raise GDFQualityError(f"{os.path.basename(path)} refused: S{int(s):02d} is excluded in full "
+                                  f"({', '.join(reasons)}; bp/excluded_participants.csv)")
+
+
 def check_subjects(numbers, known, source):
     """Refuse subject IDs that match no recording."""
     stray = sorted(set(numbers) - set(known))
@@ -660,6 +691,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
     ratings_path: None reads the real data/raw/own/ratings.csv. Any other file is a test
     fixture: every window is then tagged provenance 'synthetic', which bp.covariates /
     baseline_bandpower.assert_npz_real refuse on every reporting path."""
+    refuse_excluded(path, subject)                      # before any gate, report or manifest row
     fs = NATIVE_FS
     ratings_path = RATINGS_PATH if ratings_path is None else ratings_path
     provenance = ("real" if os.path.abspath(ratings_path) == os.path.abspath(RATINGS_PATH)

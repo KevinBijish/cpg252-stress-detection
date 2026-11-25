@@ -285,11 +285,11 @@ def test_l_never_changes_the_base_model():
 
 def test_part_test_keeps_only_the_confirmation_set_and_default_drops_it():
     import evaluation as E
-    d = {"subject": np.array([1, 2, 15, 16, 17]), "x": np.arange(5)}
+    d = {"subject": np.array([1, 2, 15, 18, 19]), "x": np.arange(5)}
     dev = E.apply_subject_rule(d, "own", "sensitivity", task_a=pd.DataFrame({"subject": [1], "exercise_2h": ["N"]}), verbose=False)
     test = E.apply_subject_rule(d, "own", "sensitivity", task_a=pd.DataFrame({"subject": [1], "exercise_2h": ["N"]}),
                                 verbose=False, part="test")
-    assert dev["subject"].tolist() == [1, 2, 15] and test["subject"].tolist() == [16, 17]
+    assert dev["subject"].tolist() == [1, 2, 15] and test["subject"].tolist() == [18, 19]
     with pytest.raises(ValueError):
         E.apply_subject_rule(d, "own", "primary", verbose=False, part="all")
 
@@ -397,3 +397,143 @@ def test_scorer_dry_run_permutation_keeps_one_label_per_block():
     p = ST.permuted(f, 252)
     assert (p.groupby(["subject", "phase_name"])["y_true"].nunique() == 1).all()
     assert sorted(p["y_true"]) == sorted(f["y_true"])
+
+
+# ---- excluded participants and gaps in the numbering (2026-11-25) -----------------------------
+
+def _excluded_in_outputs(reports):
+    """(files checked, [(file, value)]) for every excluded participant named in an own-data output
+    under `reports`: prediction and scored CSVs, vitals tables, the test-set folder, Markdown tables."""
+    import glob
+    import json
+    import re
+    import load_gdf as L
+    gone = set(L.excluded_participants())
+    ids = {str(s) for s in gone} | {f"S{s:02d}" for s in gone}
+    names = ("subject", "held_out_subject", "held_out", "fold")
+    files = [p for pat in ("predictions/final_*.csv", "predictions/dev_*.csv", "own_*.csv", "posthoc_*.csv",
+                           "fold_coverage.csv", "holm_phase1.csv", "q_leakage_check.csv", "test_set/**/*.csv")
+             for p in glob.glob(os.path.join(reports, pat), recursive=True)]
+    found = []
+    for p in files:
+        d = pd.read_csv(p, dtype=str)
+        if "dataset" in d:
+            d = d[d["dataset"] == "own"]                     # public datasets have their own subject 16
+        for c in d.columns:
+            if c.lower() in names:
+                found += [(os.path.basename(p), v) for v in d[c].dropna().str.strip().unique() if v in ids]
+    for p in glob.glob(os.path.join(reports, "*.md")) + glob.glob(os.path.join(reports, "test_set", "*.md")):
+        for line in open(p, encoding="utf-8"):
+            if line.startswith("|"):
+                found += [(os.path.basename(p), i) for i in ids if i.startswith("S") and re.search(rf"\b{i}\b", line)]
+    for p in glob.glob(os.path.join(reports, "test_set", "run.json")):
+        found += [("run.json", s) for s in json.load(open(p))["test_subjects"] if s in gone]
+    return len(files), found
+
+
+def test_no_excluded_participant_in_any_scored_output(tmp_path):
+    import load_gdf as L
+    assert set(L.excluded_participants()[16]) == {"non_naive_participant", "held_gate"}
+    n, found = _excluded_in_outputs(os.path.join(ROOT, "reports"))
+    assert n > 100 and not found, found
+    # the check itself fails when S16 is there, in each form the outputs use
+    (tmp_path / "predictions").mkdir()
+    (tmp_path / "test_set" / "predictions").mkdir(parents=True)
+    pd.DataFrame({"subject": [15, 16]}).to_csv(tmp_path / "predictions" / "final_a_x.csv", index=False)
+    pd.DataFrame({"subject": ["S15", "S16"]}).to_csv(tmp_path / "own_x.csv", index=False)
+    pd.DataFrame({"subject": [16]}).to_csv(tmp_path / "test_set" / "predictions" / "a.csv", index=False)
+    pd.DataFrame({"dataset": ["eegmat"], "held_out_subject": [16]}).to_csv(tmp_path / "fold_coverage.csv", index=False)
+    (tmp_path / "r.md").write_text("S16 onwards is the test set\n| S16 | 0 |\n", encoding="utf-8")
+    assert sorted(f for f, _ in _excluded_in_outputs(str(tmp_path))[1]) == ["a.csv", "final_a_x.csv", "own_x.csv", "r.md"]
+
+
+def test_excluded_participant_is_refused_at_every_entry():
+    import evaluation as E
+    import load_gdf as L
+    import score_test as ST
+    ta = pd.DataFrame({"subject": [1], "exercise_2h": ["N"]})
+    d = {"subject": np.array([15, 16, 18]), "x": np.arange(3)}
+    for run in E.RUNS:
+        assert E.apply_subject_rule(d, "own", run, task_a=ta, verbose=False, part="test")["subject"].tolist() == [18]
+        assert E.apply_subject_rule(d, "own", run, task_a=ta, verbose=False)["subject"].tolist() == [15]
+    assert E.apply_subject_rule(d, "eegmat", "primary", verbose=False)["subject"].tolist() == [15, 16, 18]
+    for path, subject in (("S16.gdf", 0), ("other.gdf", 16)):     # the app passes subject 0
+        with pytest.raises(L.GDFQualityError, match="excluded in full"):
+            L.load_recording(path, subject)
+    f = pd.DataFrame({"subject": [16], "phase_name": ["rest"], "y_true": [0], "proba_0": [1.0], "proba_1": [0.0]})
+    with pytest.raises(RuntimeError, match="excluded participant"):
+        ST.score_all({("A", "", "primary", "own_binary"): f}, {}, None)
+
+
+def test_vitals_tables_leave_out_an_excluded_participant(tmp_path, monkeypatch):
+    import load_gdf as L
+    from bp import baseline_report as br, vitals as vt
+    from bp.covariates import REAL, get_provenance, set_provenance
+    # the real rows are only copied and relabelled in memory, and the output goes to a temporary folder
+    v = vt.read_vitals()
+    both = set_provenance(pd.concat([v, v[v["subject"] == 1].assign(subject=16)], ignore_index=True), REAL)
+    assert get_provenance(L.drop_excluded(both)) == REAL
+    r = L.read_ratings()
+    r2 = pd.concat([r, r[r["subject"] == 1].assign(subject=16)], ignore_index=True)
+    orders = {**L.task_orders(L.read_task_a()), 16: "arith_first"}
+    monkeypatch.setattr(vt, "read_vitals", lambda *a, **k: both)
+    monkeypatch.setattr(L, "read_ratings", lambda *a, **k: r2)
+    monkeypatch.setattr(L, "task_orders", lambda t: orders)
+    paths = br.write_reports(verbose=False, out_dir=str(tmp_path))
+    assert len(paths) == 5
+    for p in paths:
+        assert "S16" not in set(pd.read_csv(p)["subject"].astype(str)), p
+        # leaving S16 out reproduces the committed S01-S15 table (`role` is display text, reworded 2026-11-07)
+        made, committed = (pd.read_csv(q).drop(columns="role", errors="ignore")
+                           for q in (p, os.path.join(ROOT, "reports", os.path.basename(p))))
+        pd.testing.assert_frame_equal(made, committed)
+
+
+def test_a_gap_in_the_numbering_skips_shifts_and_renumbers_nobody(tmp_path):
+    import baseline_bandpower as BB
+    import evaluation as E
+    import load_gdf as L
+    import signflip as SF
+    from sklearn.metrics import balanced_accuracy_score
+    ids = [1, 3, 15, 18, 19, 30]                              # 2, 16 and 17 absent; out of order below
+    for s in ids:
+        (tmp_path / f"S{s:02d}.gdf").write_bytes(b"")
+    assert L.recorded_subjects(str(tmp_path)) == set(ids)
+    assert [L.subject_from_name(f"S{s:02d}.gdf") for s in ids] == ids
+    with pytest.raises(ValueError, match="match no recording"):
+        L.check_subjects([17], set(ids), "x")
+    order = [30, 1, 19, 3, 18, 15]
+    (tmp_path / "ratings.csv").write_text("subject,phase,rating,time_asked\n" + "".join(
+        f"S{s:02d},task_a,{i},9:20\n" for i, s in enumerate(order)), encoding="utf-8")
+    r = L.read_ratings(str(tmp_path / "ratings.csv"), subjects=set(ids))
+    assert dict(zip(r["subject"], r["rating_raw"])) == {s: i for i, s in enumerate(order)}
+    want = {s: "stroop_first" if s in (18, 30) else "arith_first" for s in ids}
+    cell = {"total_subtractions": "4", "restarts": "0", "restart_steps": "", "final_step": "4"}
+    (tmp_path / "task_a.csv").write_text(",".join(L.TASK_A_COLUMNS) + "\n" + "".join(
+        ",".join({**cell, "subject": f"S{s:02d}", "task_order": want[s]}.get(c, "missing")
+                 for c in L.TASK_A_COLUMNS) + "\n" for s in order), encoding="utf-8")
+    assert L.task_orders(L.read_task_a(str(tmp_path / "task_a.csv"), subjects=set(ids))) == want
+    # each subject's values carry its own number through normalising, folds, tables and scores
+    g = np.repeat(order, 4)
+    y = np.tile([0, 0, 1, 1], len(order))
+    F = np.column_stack([y * 10.0 + g, np.ones(len(g))])
+    calib = np.tile([True, False, False, False], len(order))
+    Fn = BB.baseline_normalise(F, g, calib)
+    assert np.array_equal(Fn[:, 0], y * 10.0)
+    P, classes = E.loso_proba(Fn, y, g, 13)
+    assert (P.argmax(1) == y).all()
+    cov = E.fold_coverage(y, g, ["rest", "task"], "own", "own_binary")
+    assert sorted(cov["held_out_subject"]) == ids
+    t = E.task_level_table(P, classes, y, g, np.tile(["rest", "rest", "task_A", "task_A"], len(order)))
+    assert sorted(set(t["subject"])) == ids and len(t) == 2 * len(ids)
+    pred = np.where(g == 19, 1 - y, y)                        # only S19 is wrong
+    subs, ds = SF.per_subject(y, pred, g)
+    assert subs.tolist() == ids and (ds < 0).tolist() == [s == 19 for s in ids]
+    assert ds.sum() == pytest.approx(balanced_accuracy_score(y, pred) - 0.5)
+    ta = pd.DataFrame({"subject": [3], "exercise_2h": ["Y"]})
+    d = {"subject": g, "x": F[:, 0]}
+    dev = E.apply_subject_rule(d, "own", "primary", task_a=ta, verbose=False)
+    test = E.apply_subject_rule(d, "own", "primary", task_a=ta, verbose=False, part="test")
+    assert sorted(set(dev["subject"])) == [1, 15] and sorted(set(test["subject"])) == [18, 19, 30]
+    for part in (dev, test):
+        assert np.array_equal(part["x"] - part["subject"], np.tile([0, 0, 10, 10], len(part["x"]) // 4))

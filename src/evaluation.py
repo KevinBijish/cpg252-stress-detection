@@ -98,6 +98,21 @@ INTEGRITY_SUBJECTS = {"own": (10, 12)}
 CONFIRMATION_FROM = {"own": 16}
 
 
+def participant_excluded(dataset):
+    """Subjects excluded in full (own data only): load_gdf.excluded_participants."""
+    if dataset != "own":
+        return []
+    import load_gdf
+    return sorted(load_gdf.excluded_participants())
+
+
+def assert_no_excluded(subjects, dataset="own"):
+    """Raise if an excluded participant is among the subjects of something about to be scored."""
+    found = sorted(set(np.unique(subjects).tolist()) & set(participant_excluded(dataset)))
+    if found:
+        raise RuntimeError(f"excluded participant(s) {found} reached a scored output")
+
+
 def exercise_excluded(dataset, task_a=None):
     """Subjects with exercise_2h = Y in task_a.csv (own data only; other datasets have no
     Task A record). Rule fixed 2026-10-28 before any metric was viewed: they are excluded
@@ -131,6 +146,12 @@ def apply_subject_rule(d, dataset, run="primary", task_a=None, verbose=True, par
         raise ValueError(f"run must be one of {RUNS}")
     if part not in PARTS:
         raise ValueError(f"part must be one of {PARTS}")
+    gone = participant_excluded(dataset)                 # every run and part, before anything else
+    if np.isin(d["subject"], gone).any():
+        m = ~np.isin(d["subject"], gone)
+        if verbose:
+            print(f"  excluded participants {dataset}: left out {gone}")
+        d = {k: (v[m] if np.ndim(v) and len(v) == len(m) else v) for k, v in d.items()}
     cut = CONFIRMATION_FROM.get(dataset)
     if part == "test":
         if cut is None:

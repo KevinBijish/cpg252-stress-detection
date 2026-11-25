@@ -491,6 +491,7 @@ def main():
     args = ap.parse_args()
     load_gdf = _src_import("load_gdf")
     subj = load_gdf.subject_from_name(args.gdf)
+    load_gdf.refuse_excluded(args.gdf, subj)
     task_order = load_gdf.session_task_order(load_gdf.read_task_a(), subj)
     print(f"task order: {task_order}")
 

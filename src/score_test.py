@@ -313,6 +313,8 @@ def score_all(out, removal, out_dir, permute=None):
     """Writes every table to out_dir. permute: an rng for the dry run, which replaces labels by a
     permutation across blocks (subject, phase) before anything is scored."""
     from holm_phase1 import holm
+    for f in [*out.values(), *removal.values()]:
+        E.assert_no_excluded(f["subject"])
     if permute is not None:
         out = {k: permuted(f, permute) for k, f in out.items()}
         removal = {k: permuted(f, permute) for k, f in removal.items()}

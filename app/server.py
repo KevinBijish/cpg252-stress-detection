@@ -180,7 +180,9 @@ def static_files(p):
 def config():
     d_e = dataset("eegmat")[0]
     d_s = dataset("sam40")[0]
-    gdfs = sorted(rel(p) for p in glob.glob(os.path.join(ROOT, "data", "raw", "own", "*.gdf")))
+    gone = {f"s{s:02d}.gdf" for s in LG.excluded_participants()}
+    gdfs = sorted(rel(p) for p in glob.glob(os.path.join(ROOT, "data", "raw", "own", "*.gdf"))
+                  if os.path.basename(p).lower() not in gone)
     return ok({"demo": DEMO, "defaults": DEMO_DEFAULTS,
                "eegmat_subjects": np.unique(d_e["subject"]).tolist(),
                "sam40_subjects": np.unique(d_s["subject"]).tolist(),
@@ -228,6 +230,7 @@ def signal():
         if ds == "gdf":
             f = request.args.get("file", DEMO_DEFAULTS["gdf"])
             p = os.path.join(ROOT, f)
+            LG.refuse_excluded(p)
             x = LG.read_fp1(p)
             rep_path = os.path.join(LG.REPORT_DIR, os.path.splitext(os.path.basename(p))[0] + ".json")
             report_json, srcs = None, [code("src/load_gdf.py"), data(f)]

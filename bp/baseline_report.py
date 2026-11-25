@@ -111,7 +111,8 @@ def write_reports(verbose: bool = True, out_dir: str = REPORTS) -> list[str]:
         raise SystemExit(f"no {vt.VITALS_PATH}")
     assert_real(v)
     load_gdf = _src_import("load_gdf")
-    ratings = load_gdf.read_ratings()
+    v = load_gdf.drop_excluded(v)
+    ratings = load_gdf.drop_excluded(load_gdf.read_ratings())
     orders = load_gdf.task_orders(load_gdf.read_task_a())
     paths = []
     for name, table in (("own_baselines.csv", baselines_table(v)),

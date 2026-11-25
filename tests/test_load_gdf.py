@@ -486,8 +486,8 @@ def test_confirmation_set_never_enters_any_subject_set():
     import pandas as pd
     import evaluation as E
     assert E.CONFIRMATION_FROM["own"] == 16
-    d = {"subject": np.repeat([1, 15, 16, 17], 2), "y_binary": np.tile([0, 1], 4), "fs": 200}
-    ta = pd.DataFrame({"subject": [1, 15, 16, 17], "exercise_2h": ["N", "N", "N", "N"]})
+    d = {"subject": np.repeat([1, 15, 18, 19], 2), "y_binary": np.tile([0, 1], 4), "fs": 200}
+    ta = pd.DataFrame({"subject": [1, 15, 18, 19], "exercise_2h": ["N", "N", "N", "N"]})
     for run in E.RUNS:
         out = E.apply_subject_rule(d, "own", run, task_a=ta)
         assert sorted(set(out["subject"].tolist())) == [1, 15] and out["fs"] == 200

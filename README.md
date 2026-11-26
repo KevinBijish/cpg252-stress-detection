@@ -2259,6 +2259,38 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S18, test-set participant (real data, ingested 2026-11-27; earlier labelled S19, renumbered by the
+operator).** Gates, counts and facts only; no model was run and nothing was scored.
+- **EEG.** Every gate passed; the marker gate passed only after one restored marker (flag `marker_restored`):
+  - 522,592 samples at 512 Hz (1020.7 s); o at 171.6 s, p at 1015.7 s.
+  - Scaling OK (residue 1.22e-04); signal std 131.2 counts, 2,277 distinct values.
+  - Held 3.51% (worst 10 s segment 1010–1020 s at 16.7%); rail 0.09%. 48 events; the readers agree.
+- **Markers.** The raw record has no 0x8107 (t), and r (0x8105) appears twice. Three rows in
+  `bp/marker_resolutions.csv` (2026-11-27, operator-reported):
+  - the second r (877.1 s, sheet 14:45) is relabelled f, Task B end (sheet 14:45; 0.5 s apart);
+  - the f (894.7 s, sheet 15:03) is relabelled t, recovery B start (sheet 15:00; 3.1 s apart). This
+    restores 0x8107 under the missing-marker rule of 2026-11-27;
+  - e (recovery A start) was pressed at cuff start (sheet 10:02 in the file), not 9:30; kept as recorded.
+- **Windows.**
+
+  | Phase | Duration | Grid slots | Kept |
+  |---|---:|---:|---:|
+  | rest | 179.0 s | 13 | 13 |
+  | task A | 188.3 s | 13 | 13 |
+  | recovery A | 86.4 s | 5 | 5 |
+  | task B | 169.9 s | 12 | 12 |
+  | recovery B | 116.1 s | 7 | 7 |
+
+  - In calibration mode: 36 binary rows (11 rest, 13 task A, 12 task B) and 25 rated task rows, in
+    every subject set.
+- **Vitals.** 11 rows, all usable. The B1–B3 systolic readings are 130, 133 and 128 mmHg; the
+  unsettled-baseline flag is not raised (B1–B2 spread 3 mmHg). No scored window overlaps a cuff
+  inflation. The margins from the last scored window before each one are 31.6 s (BP4) and 6.6 s (BP5),
+  below the 35 s that the schedule's times imply: task A ended at sheet 9:23 and BP5 started at 15:00.
+- **Ratings and records.** Five ratings; the Task B rating time is 14:55, as written on the sheet.
+  Screening: caffeine, exercise, smoker and colour difficulty N; sleep hours missing. The exercise rule
+  removes nothing. Colour flag pass. `task_order` is `arith_first`.
+
 **S17, first test-set participant (real data, sheet dated 2026-11-21, ingested 2026-11-25).**
 Gates, counts and facts only; no model was run and nothing was scored.
 - **EEG.** Every gate passed:

@@ -831,7 +831,9 @@ def load_recording(path, subject, phase=None, ratings_path=None):
           + (f" (+{len(raw['events_ignored'])} key release past the last sample, ignored: "
              f"{raw['events_ignored']})" if raw["events_ignored"] else "")
           + ", missing "
-          f"{marker_info['required_missing'] or 'none'}")
+          f"{marker_info['required_missing'] or 'none'}"
+          + (f" (raw record missing {marker_info['required_missing_raw']}; restored {restored})"
+             if marker_info.get("required_missing_raw") else ""))
     if not held_ok:
         reasons.append(f"held-sample fraction {overall:.1%} ({overall:.4f}) exceeds the "
                        f"{HELD_THRESHOLD:.0%} threshold; effective rate "

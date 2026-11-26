@@ -1924,8 +1924,10 @@ Decided before any participant from S16 on was recorded.
   development scores are labelled exploratory.
 - **Test set: S16 onwards.** Excluded from every development run (`evaluation.CONFIRMATION_FROM`
   stays), and scored exactly once, after collection stops.
-- **End of collection.** Collection stops at 30 participants in total or on 28 Nov 2026, whichever
+- **End of collection.** Collection stops at 30 participants in total or on 30 Nov 2026, whichever
   comes first. The test-set scoring runs after that.
+  - Amended 27 Nov 2026 for scheduling, before any test-set scoring. No S16+ result had been computed
+    or viewed. (The date was 28 Nov 2026.)
 - **Models scored on the test set.** All are trained on S01–S15 and frozen before scoring:
   - every model already frozen (A, B and C under both baselines, the REVE probe, EEGNet);
   - two new ones: quality-aware fusion and REVE with LoRA. Their designs and training settings are

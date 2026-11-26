@@ -465,6 +465,30 @@ def test_excluded_participant_is_refused_at_every_entry():
         ST.score_all({("A", "", "primary", "own_binary"): f}, {}, None)
 
 
+def test_marker_restored_participants_get_a_sensitivity_line(tmp_path, monkeypatch):
+    """Rule of 2026-11-27: flagged participants are found from the windows file (which must carry the
+    flag), count in the primary scoring, and are left out of one extra scoring in its own folder."""
+    import json
+    import evaluation as E
+    import score_test as ST
+    d = {"subject": np.array([16, 17, 17, 18]), "marker_restored": np.array([False, False, False, True])}
+    assert E.marker_restored_subjects(d) == [18]
+    with pytest.raises(RuntimeError, match="no marker_restored array"):
+        E.marker_restored_subjects({"subject": d["subject"]})
+    f = pd.DataFrame({"subject": [17, 18, 18], "y_true": [0, 1, 0]})
+    seen = []
+    monkeypatch.setattr(ST, "score_all", lambda out, removal, out_dir: seen.append((out, removal, out_dir)) or "tables")
+    key = ("A", "", "primary", "own_binary")
+    assert ST.score_without({key: f}, {key: f}, [18], str(tmp_path / ST.SENS_DIR)) == "tables"
+    out, removal, out_dir = seen[0]
+    assert out[key]["subject"].tolist() == [17] and removal[key]["subject"].tolist() == [17]
+    assert f["subject"].tolist() == [17, 18, 18]                     # the primary frames are untouched
+    info = json.load(open(tmp_path / ST.SENS_DIR / "left_out.json"))
+    assert info["left_out_marker_restored"] == [18] and info["subjects_remaining"] == 1
+    assert ST.score_without({key: f[f["subject"] == 18]}, {}, [18], str(tmp_path / "none")) is None
+    assert len(seen) == 1
+
+
 def test_vitals_tables_hold_development_participants_only(tmp_path, monkeypatch):
     import load_gdf as L
     from bp import baseline_report as br, vitals as vt

@@ -113,6 +113,17 @@ def assert_no_excluded(subjects, dataset="own"):
         raise RuntimeError(f"excluded participant(s) {found} reached a scored output")
 
 
+def marker_restored_subjects(d):
+    """Subjects among d's rows whose admission used a restored marker (load_gdf.restore_markers,
+    rule of 2026-11-27). They count in the primary test result; src/score_test.py also scores the
+    test set once without them, as a sensitivity line. Refuses a windows file built before the
+    flag existed, so a restored participant can never pass unflagged."""
+    if "marker_restored" not in d:
+        raise RuntimeError("the windows file has no marker_restored array; rebuild it with src/load_gdf.py")
+    flag = np.asarray(d["marker_restored"]).astype(bool)
+    return sorted(int(s) for s in np.unique(np.asarray(d["subject"])[flag]))
+
+
 def exercise_excluded(dataset, task_a=None):
     """Subjects with exercise_2h = Y in task_a.csv (own data only; other datasets have no
     Task A record). Rule fixed 2026-10-28 before any metric was viewed: they are excluded

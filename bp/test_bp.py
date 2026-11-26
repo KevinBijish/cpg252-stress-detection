@@ -849,16 +849,16 @@ def test_resolution_file_actions_are_validated(tmp_path):
     head = "subject,key,code,presses,keep,decided,source,action,sample,new_code\n"
     p = tmp_path / "r.csv"
     p.write_text(head + "S02,g,0x8108,2,1,2026-11-25,x\n"             # an old-style row, no trailing fields
-                 "S19,w,0x8101,,,2026-11-25,x,relabel,189000,0x8102\nS19,s,0x8102,,,2026-11-25,x,discard,190000,\n")
+                 "S18,w,0x8101,,,2026-11-25,x,relabel,189000,0x8102\nS18,s,0x8102,,,2026-11-25,x,discard,190000,\n")
     r = mk.read_resolutions(str(p))
     assert r["action"].tolist() == ["keep", "relabel", "discard"] and r["sample"].tolist() == [-1, 189000, 190000]
-    for row, msg in (("S19,w,0x8101,,,d,x,swap,1,\n", "action must be"),
-                     ("S19,w,0x8101,,,d,x,relabel,,0x8102\n", "sample must be filled"),
-                     ("S19,w,0x8101,,,d,x,relabel,5,\n", "new_code must be filled"),
-                     ("S19,w,0x8101,,,d,x,discard,5,0x8102\n", "new_code must be filled"),
-                     ("S19,w,0x8101,,,d,x,relabel,5,0x8101\n", "another scheme code"),
-                     ("S19,w,0x8101,2,1,d,x,discard,5,\n", "presses must be filled"),
-                     ("S19,w,0x8101,,,d,x,discard,5,\nS19,s,0x8102,,,d,x,discard,5,\n", "subject and sample")):
+    for row, msg in (("S18,w,0x8101,,,d,x,swap,1,\n", "action must be"),
+                     ("S18,w,0x8101,,,d,x,relabel,,0x8102\n", "sample must be filled"),
+                     ("S18,w,0x8101,,,d,x,relabel,5,\n", "new_code must be filled"),
+                     ("S18,w,0x8101,,,d,x,discard,5,0x8102\n", "new_code must be filled"),
+                     ("S18,w,0x8101,,,d,x,relabel,5,0x8101\n", "another scheme code"),
+                     ("S18,w,0x8101,2,1,d,x,discard,5,\n", "presses must be filled"),
+                     ("S18,w,0x8101,,,d,x,discard,5,\nS18,s,0x8102,,,d,x,discard,5,\n", "subject and sample")):
         p.write_text(head + row)
         with pytest.raises(ValueError, match=msg):
             mk.read_resolutions(str(p))
@@ -894,6 +894,127 @@ def test_a_missing_code_is_refused_by_the_marker_gate_before_any_resolution(tmp_
     ev, fs = mk._gdf_events(str(p))
     with pytest.raises(mk.MarkerError, match=r"end of recovery_B at .* without its start"):
         mk.phases_from_markers(ev, 1, 1, cv.SYNTHETIC, fs=fs)
+
+
+# ---- missing-marker restoration (rule of 2026-11-27) -----------------------------------------
+
+def _restore_session():
+    """o at sample 10000 (sheet 3:00); t (0x8107) was never pressed: f (0x8106) was pressed instead,
+    at sample 380000 (sheet 15:02.7), after the real f at 370000."""
+    rows = [(10000, 0x8001), (10100, 0x8007), (100000, 0x8008), (110000, 0x8101), (200000, 0x8102),
+            (210000, 0x8103), (270000, 0x8104), (280000, 0x8105), (370000, 0x8106), (380000, 0x8106),
+            (440000, 0x8108), (445000, 0x8002)]
+    return pd.DataFrame({"sample": [r[0] for r in rows], "onset_s": [r[0] / 512 for r in rows],
+                         "code": [r[1] for r in rows]})
+
+
+def _restore_row(subject=18, sheet_time="15:00", source="test", code=0x8106, sample=380000, new_code=0x8107):
+    r = _action("relabel", code, sample, new_code, subject)
+    return r.assign(sheet_time=[sheet_time], source=[source])
+
+
+def test_restoration_bound_matches_the_test_set():
+    import evaluation as E
+    assert mk.RESTORE_FROM_SUBJECT == E.CONFIRMATION_FROM["own"] and mk.RESTORE_TOLERANCE_S == 30.0
+
+
+def test_a_missing_marker_is_restored_from_a_wrong_press():
+    m = _restore_session()
+    assert 0x8107 not in set(m["code"])
+    r, applied = mk.apply_resolutions(m, 18, 512, _restore_row())
+    assert mk.restored_codes(applied) == ["0x8107"] and applied[0]["offset_s"] == pytest.approx(2.656, abs=1e-3)
+    ph = mk.phases_from_markers(r, 18, 1, cv.SYNTHETIC, fs=512).set_index("phase")
+    assert (ph.loc["task_B", "end_sample"], ph.loc["recovery_B", "start_sample"]) == (370000, 380000)
+    assert "RESTORED" in mk.describe_resolution(applied[0])
+    # a relabel onto a code the raw record has is not a restoration
+    _, applied = mk.apply_resolutions(m, 18, 512, _restore_row(code=0x8104, sample=270000, new_code=0x8103,
+                                                                sheet_time=None))
+    assert mk.restored_codes(applied) == [] and applied[0]["restored"] is False
+
+
+@pytest.mark.parametrize("row, msg", [
+    (dict(subject=15), "applies from S16 on"),
+    (dict(sheet_time="15:40"), r"-37.3 s apart \(limit 30 s\)"),
+    (dict(sheet_time="14:32"), r"\+30.7 s apart"),
+    (dict(sheet_time=None), "no sheet_time"),
+    (dict(source=" "), "no reason"),
+])
+def test_a_restoration_is_refused_unless_every_condition_holds(row, msg):
+    with pytest.raises(mk.MarkerError, match=msg):
+        mk.apply_resolutions(_restore_session(), row.get("subject", 18), 512, _restore_row(**row))
+
+
+def test_a_restoration_cannot_chain_on_another_relabel():
+    m = _restore_session()
+    chain = pd.concat([_restore_row(code=0x8104, sample=270000, new_code=0x8106, sheet_time=None),
+                       _restore_row(code=0x8106, sample=270000, sheet_time="11:30")], ignore_index=True)
+    with pytest.raises(mk.MarkerError, match="not in the raw record"):
+        mk.apply_resolutions(m, 18, 512, chain)
+
+
+def test_a_filled_sheet_time_is_checked_on_any_relabel():
+    with pytest.raises(mk.MarkerError, match="limit 30 s"):
+        mk.apply_resolutions(_restore_session(), 18, 512,
+                             _restore_row(code=0x8104, sample=270000, new_code=0x8103, sheet_time="9:00"))
+
+
+def _s01_with_t_pressed_as_f(tmp_path, name):
+    """S01 with its 0x8107 (t) byte-patched to 0x8106 (f), as if f had been pressed instead of t."""
+    import struct
+    import load_gdf as L
+    src = os.path.join(L.ROOT, "data", "raw", "own", "S01.gdf")
+    b = bytearray(open(src, "rb").read())
+    raw = L.read_gdf_raw(src)
+    n = raw["events_all"]["n"]
+    codes_at = 512 + len(raw["samples"]) * 8 + 8 + 4 * n
+    for i in range(n):
+        if struct.unpack_from("<H", b, codes_at + 2 * i)[0] == 0x8107:
+            struct.pack_into("<H", b, codes_at + 2 * i, 0x8106)
+    p = tmp_path / name
+    p.write_bytes(bytes(b))
+    ev, fs = mk._gdf_events(str(p))
+    press = int(raw["events_all"]["sample"][list(raw["events_all"]["codes"]).index(0x8107)])
+    o = int(ev.loc[ev["code"] == 0x8001, "sample"].iloc[0])
+    sheet = round((press - o) / fs + 180)
+    return p, press, f"{sheet // 60}:{sheet % 60:02d}"
+
+
+@pytest.mark.parametrize("offset, admitted", [(0, True), (40, False)])
+def test_load_recording_restores_before_the_marker_gate(tmp_path, monkeypatch, offset, admitted):
+    import load_gdf as L
+    p, press, sheet = _s01_with_t_pressed_as_f(tmp_path, "S99.gdf")
+    mm, ss = map(int, sheet.split(":"))
+    t = mm * 60 + ss + offset
+    res = _restore_row(subject=99, sample=press, sheet_time=f"{t // 60}:{t % 60:02d}")
+    reports = []
+
+    class Reached(Exception):
+        pass
+
+    monkeypatch.setattr(mk, "read_resolutions", lambda *a: res)
+    monkeypatch.setattr(L, "_report", lambda path, report: reports.append(dict(report)) or str(p))
+    monkeypatch.setattr(L, "session_task_order", lambda *a, **k: "arith_first")
+    monkeypatch.setattr(L, "phase_table", lambda *a: (_ for _ in ()).throw(Reached()))
+    monkeypatch.setattr(L, "ROOT", str(tmp_path))
+    with pytest.raises(Reached if admitted else L.GDFQualityError) as e:
+        L.load_recording(str(p), 99)
+    r = reports[0]
+    assert r["markers"]["required_missing_raw"] == ["0x8107"]
+    assert r["gates"]["markers"] is admitted and r["gates"]["held"] and r["gates"]["scaling"]
+    assert r["marker_restored"] == (["0x8107"] if admitted else [])
+    if not admitted:
+        assert "marker restoration refused" in str(e.value) and "required markers missing: 0x8107" in str(e.value)
+
+
+def test_no_restoration_before_the_test_set(tmp_path, monkeypatch):
+    """Subject 15 with a restoration row: the gate refuses as before and never reads the rows."""
+    import load_gdf as L
+    p, press, sheet = _s01_with_t_pressed_as_f(tmp_path, "S15.gdf")
+    monkeypatch.setattr(mk, "read_resolutions", lambda *a: pytest.fail("resolutions were read"))
+    monkeypatch.setattr(L, "_report", lambda path, report: str(p))
+    monkeypatch.setattr(L, "ROOT", str(tmp_path))
+    with pytest.raises(L.GDFQualityError, match="required markers missing: 0x8107"):
+        L.load_recording(str(p), 15)
 
 
 def test_resolution_file_is_read():

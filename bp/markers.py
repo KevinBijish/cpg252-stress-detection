@@ -26,6 +26,10 @@ Rules the parser enforces (a session that breaks one is refused, not repaired):
     collapsing (a second press 250 ms or more after the first) is refused, naming the
     code and every onset; neither press is taken, because only the operator's paper
     record says which one was meant
+  - one exception to "not repaired" (2026-11-27, S16 on): a missing required marker may be
+    restored from a wrong key press by a relabel row with a reason and a sheet time within 30 s
+    (RESTORE_FROM_SUBJECT, RESTORE_TOLERANCE_S). load_gdf applies the resolutions before its
+    marker gate for that case only, and flags the participant marker_restored
   - such a repeat is resolved only by a dated, sourced row in bp/marker_resolutions.csv
     (apply_resolutions, applied by phase_table_from_gdf): it names the press that counts,
     and is refused if the file's press count does not match. An event COUNT cannot tell
@@ -275,14 +279,62 @@ RESOLUTIONS_PATH = os.path.join(ROOT, "bp", "marker_resolutions.csv")
 
 KEEP, RELABEL, DISCARD = "keep", "relabel", "discard"
 RESOLUTION_COLUMNS = ["subject", "key", "code", "presses", "keep", "decided", "source",
-                      "action", "sample", "new_code"]
+                      "action", "sample", "new_code", "sheet_time"]
+
+# Missing-marker restoration (decided 2026-11-27, before any S16+ result; README Phase 2 plan).
+# A relabel whose new_code is absent from the raw record restores a missing required marker from a
+# wrong key press. It is allowed only from RESTORE_FROM_SUBJECT on (= evaluation.CONFIRMATION_FROM
+# ["own"]), only from a press that is in the raw record (no chaining), only with a reason (source)
+# and a sheet_time, and only if the press and the sheet agree to within RESTORE_TOLERANCE_S on the
+# sheet clock (0x8001 = 3:00, so 0x8001 itself can never be restored).
+RESTORE_FROM_SUBJECT = 16
+RESTORE_TOLERANCE_S = 30.0
 
 
-def _apply_action(m: pd.DataFrame, r, subject, fs: int):
+def _restoration_check(raw: pd.DataFrame, r, subject, fs: int) -> dict:
+    """Refuses (MarkerError) unless relabel row r may restore its new_code; returns the record's
+    restoration fields. raw: the markers as read from the file, before any resolution."""
+    from .vitals import SHEET_CLOCK_ORIGIN_S, parse_clock
+    where = f"subject {subject}: restoring 0x{r.new_code:04X} from 0x{r.code:04X} at sample {r.sample}"
+    if int(subject) < RESTORE_FROM_SUBJECT:
+        raise MarkerError(f"{where}: restoration applies from S{RESTORE_FROM_SUBJECT:02d} on; refused")
+    if not isinstance(r.source, str) or not r.source.strip():
+        raise MarkerError(f"{where}: no reason in `source`; refused")
+    if not ((raw["sample"] == r.sample) & (raw["code"] == r.code)).any():
+        raise MarkerError(f"{where}: that press is not in the raw record; refused")
+    return _sheet_time_check(raw, r, fs, where, SHEET_CLOCK_ORIGIN_S, parse_clock, required=True)
+
+
+def _sheet_time_check(raw, r, fs, where, origin, parse_clock, required):
+    """{} or the sheet-time fields; refuses a missing (when required) or disagreeing sheet_time."""
+    t = r.sheet_time if isinstance(getattr(r, "sheet_time", None), str) and r.sheet_time.strip() else None
+    if t is None:
+        if required:
+            raise MarkerError(f"{where}: no sheet_time; refused")
+        return {}
+    o = collapse_duplicates(raw[raw["code"] == ANCHOR_CODES[0]], fs=fs)
+    if len(o) != 1:
+        raise MarkerError(f"{where}: needs exactly one raw session-start marker (0x8001), found {len(o)}; refused")
+    press = (int(r.sample) - int(o["sample"].iloc[0])) / fs + origin
+    offset = press - parse_clock(t)
+    if abs(offset) > RESTORE_TOLERANCE_S:
+        raise MarkerError(f"{where}: press at sheet {int(press) // 60}:{int(press) % 60:02d}, sheet says {t}, "
+                          f"{offset:+.1f} s apart (limit {RESTORE_TOLERANCE_S:g} s); refused")
+    return {"sheet_time": t, "press_sheet_s": round(press, 3), "offset_s": round(offset, 3)}
+
+
+def restored_codes(applied) -> list:
+    """The codes restored by apply_resolutions' applied records, as '0xNNNN' strings."""
+    return sorted(a["new_code"] for a in applied if a.get("restored"))
+
+
+def _apply_action(m: pd.DataFrame, r, subject, fs: int, raw: pd.DataFrame | None = None):
     """(markers, record) for one relabel or discard row. The press is the event at r.sample with
     r.code, plus its same-code double-writes within DUPLICATE_WINDOW_S. Refused (MarkerError) unless
     an event of that code sits at exactly that sample and is the press's first event, or if a
-    relabelled event would duplicate an event already there."""
+    relabelled event would duplicate an event already there. With raw (the file's markers before
+    any resolution), a relabel to a code absent from raw is a restoration (_restoration_check), and
+    a filled sheet_time is checked on every relabel."""
     where = f"subject {subject}: {r.action} of 0x{r.code:04X} at sample {r.sample}"
     here = m[m["sample"] == r.sample]
     if here.empty:
@@ -299,6 +351,13 @@ def _apply_action(m: pd.DataFrame, r, subject, fs: int):
               "events": int(hit.sum()), "onsets_s": onsets, "decided": r.decided, "source": r.source}
     if r.action == DISCARD:
         return m[~hit], record
+    if raw is not None:
+        from .vitals import SHEET_CLOCK_ORIGIN_S, parse_clock
+        if r.new_code in set(raw["code"]):
+            record.update(restored=False, **_sheet_time_check(raw, r, fs, where, SHEET_CLOCK_ORIGIN_S,
+                                                              parse_clock, required=False))
+        else:
+            record.update(restored=True, **_restoration_check(raw, r, subject, fs))
     clash = m[(m["code"] == r.new_code) & m["sample"].isin(m.loc[hit, "sample"])]
     if len(clash):
         raise MarkerError(f"{where}: 0x{r.new_code:04X} already exists at sample "
@@ -314,7 +373,10 @@ def describe_resolution(a: dict) -> str:
         return (f"{a['key']} {a['code']} press {a['kept_press']} of {a['presses']} kept at "
                 f"{a['kept_onset_s']:.3f} s; dropped {a['dropped_onsets_s']} - {a['source']}")
     to = f" -> {a['new_code']}" if a["action"] == RELABEL else ""
-    return f"{a['action']} {a['code']}{to} at sample {a['sample']} ({a['events']} events) - {a['source']}"
+    rest = " RESTORED (marker_restored)" if a.get("restored") else ""
+    sheet = f", sheet {a['sheet_time']} ({a['offset_s']:+.1f} s)" if a.get("sheet_time") else ""
+    return (f"{a['action']} {a['code']}{to}{rest} at sample {a['sample']} ({a['events']} events{sheet})"
+            f" - {a['source']}")
 
 
 def read_resolutions(path: str = RESOLUTIONS_PATH) -> pd.DataFrame:
@@ -325,7 +387,11 @@ def read_resolutions(path: str = RESOLUTIONS_PATH) -> pd.DataFrame:
     `action` (2026-11-25) says what a row does. Blank or `keep`: the rule above. `relabel`: the
     press whose first event is at 0-based `sample` and carries `code` becomes `new_code`.
     `discard`: that press is dropped. The last two leave presses and keep blank and match on exact
-    sample AND code. One keep row per subject and code; one action row per subject and sample."""
+    sample AND code. One keep row per subject and code; one action row per subject and sample.
+
+    `sheet_time` (2026-11-27, relabel rows only): the sheet-clock m:ss of the event the press
+    stands for. Required for a restoration (a relabel to a code absent from the raw record;
+    RESTORE_FROM_SUBJECT, RESTORE_TOLERANCE_S), checked whenever filled."""
     if not os.path.exists(path):
         return pd.DataFrame(columns=RESOLUTION_COLUMNS)
     import sys
@@ -336,7 +402,7 @@ def read_resolutions(path: str = RESOLUTIONS_PATH) -> pd.DataFrame:
     r = pd.read_csv(path, dtype=str)
     r["subject"] = [subject_number(s, path) for s in r["subject"]]
     r["code"] = [int(c, 16) for c in r["code"]]
-    for c in ("action", "sample", "new_code"):
+    for c in ("action", "sample", "new_code", "sheet_time"):
         if c not in r:
             r[c] = None
     r["action"] = r["action"].fillna("").str.strip().str.lower().replace("", KEEP)
@@ -348,6 +414,11 @@ def read_resolutions(path: str = RESOLUTIONS_PATH) -> pd.DataFrame:
         if (r[c].notna() != need).any():
             raise ValueError(f"{path}: {c} must be filled for, and only for, the actions that use it: "
                              f"rows {r.index[r[c].notna() != need].tolist()}")
+    if (r["sheet_time"].notna() & (r["action"] != RELABEL)).any():
+        raise ValueError(f"{path}: sheet_time is for relabel rows only")
+    from .vitals import parse_clock
+    for t in r["sheet_time"].dropna():
+        parse_clock(t)                                   # m:ss on the sheet clock, else ValueError
     r["new_code"] = [int(c, 16) if isinstance(c, str) else -1 for c in r["new_code"]]
     for c in ("presses", "keep", "sample"):
         r[c] = r[c].fillna(-1).astype(int)
@@ -380,7 +451,7 @@ def apply_resolutions(markers: pd.DataFrame, subject, fs: int,
     # relabel and discard rows first, so a keep row counts the presses they leave
     act = res[res["action"] != KEEP] if "action" in res else res.iloc[:0]
     for r in act.itertuples():
-        m, record = _apply_action(m, r, subject, fs)
+        m, record = _apply_action(m, r, subject, fs, raw=markers)
         applied.append(record)
     for r in res.drop(act.index).itertuples():
         presses = collapse_duplicates(m[m["code"] == r.code], fs=fs)

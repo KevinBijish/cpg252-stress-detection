@@ -511,7 +511,10 @@ commands for every dataset, including the Nirabi subject list, are in the README
   3. **Marker presence (before MNE, whose reader raises on a missing event table):**
      refused without an event table or without any of the 12 required codes
      (`REQUIRED_MARKERS`); the missing codes are named. 0x8310–0x8312 are reported,
-     never gated.
+     never gated. **Exception (2026-11-27, S16 on):** a missing code may be restored from a
+     wrong key press (`load_gdf.restore_markers`; reason and sheet time within 30 s in
+     `bp/marker_resolutions.csv`). The participant is flagged `marker_restored`, counts in the
+     primary result, and is left out of one sensitivity line (README Phase 2 plan).
   4. **Held samples:** refused above 6% (`inspect_gdf.held_profile`).
   No own recording passes all four yet (README, 2026-10-23); the `--phase` fallback for
   marker-less files is unreachable while the marker gate stands.

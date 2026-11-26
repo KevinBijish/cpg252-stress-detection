@@ -108,6 +108,7 @@
   "window_count": 0,
   "windows_dropped_for_holds": null,
   "cuff_exclusion_applied": false,
+  "marker_restored": [],
   "gates": {
     "scaling": true,
     "signal": true,

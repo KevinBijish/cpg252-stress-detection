@@ -39,6 +39,10 @@ Gates, all run on every file and all reported (a refusal names EVERY failed gate
      missing event table): refused if there is no event table, or if any of the 12
      required scheme codes (REQUIRED_MARKERS) is missing; the message names them.
      0x8310-0x8312 (drift correction) are counted and reported, never gated.
+     One exception (2026-11-27, S16 on): a missing code may be restored from a wrong key press
+     by a relabel row in bp/marker_resolutions.csv (restore_markers; reason and sheet time
+     within 30 s). Resolutions are then applied before this gate, the gate is rerun on the
+     result, and every window carries marker_restored = True.
   4. Held samples (below).
   Report-only, never gated: the header's physical min/max and digital min/max. The
   digital bytes are float64 2.0 written into fields GDF 1.x specifies as int64, so they
@@ -254,6 +258,41 @@ def marker_check(events):
     reasons = (["required markers missing: " + ", ".join(f"0x{c:04X}" for c in missing)]
                if missing else [])
     return reasons, info
+
+
+def restore_markers(raw, subject, marker_info, marker_reasons):
+    """(reasons, restored codes): the missing-marker restoration rule (2026-11-27; bp/markers.py,
+    README Phase 2 plan). Only when the raw marker gate fails on missing codes, only from
+    bp.markers.RESTORE_FROM_SUBJECT on, and only if this subject has a relabel row whose new_code is
+    one of the missing codes: then every resolution row of the subject is applied to the raw
+    events and the gate is run again on the result. Anything else leaves the refusal unchanged.
+    marker_info gains required_missing_raw, restored and restored_by."""
+    from bp import markers as BPM
+    if subject is None or int(subject) < BPM.RESTORE_FROM_SUBJECT:
+        return marker_reasons, []
+    missing = {int(c, 16) for c in marker_info["required_missing"]}
+    res = BPM.read_resolutions()
+    mine = res[(res["subject"] == int(subject)) & (res["action"] == BPM.RELABEL)]
+    if not mine["new_code"].isin(missing).any():
+        return marker_reasons, []
+    ev = raw["events"]
+    m = pd.DataFrame({"sample": ev["sample"], "onset_s": ev["onset_s"], "code": ev["codes"]})
+    marker_info["required_missing_raw"] = marker_info["required_missing"]
+    try:
+        out, applied = BPM.apply_resolutions(m, int(subject), raw["fs"], res)
+    except BPM.MarkerError as e:
+        marker_info.update(restored=[], restored_by=[])
+        return marker_reasons + [f"marker restoration refused: {e}"], []
+    after, info = marker_check({"codes": out["code"].to_numpy(), "n": len(out)})
+    codes = BPM.restored_codes(applied)
+    marker_info.update(required_missing=info["required_missing"],
+                       restored=codes if not after else [],
+                       restored_by=[BPM.describe_resolution(a) for a in applied if a.get("restored")])
+    if after:
+        return [f"{after[0]} (after restoring {', '.join(codes) or 'nothing'})"], []
+    print(f"  marker gate: {', '.join(marker_info['required_missing_raw'])} missing from the raw record, "
+          f"restored ({', '.join(codes)}); participant flagged marker_restored")
+    return [], codes
 
 
 SUBJECT_NAME = re.compile(r"^S(\d+)\.gdf$", re.IGNORECASE)
@@ -638,6 +677,7 @@ def _report(path, report):
         "held_fraction": round(report["held_fraction_overall"], 6),
         "held_threshold": HELD_THRESHOLD, "gate": "pass" if report["passed"] else "fail",
         "gates": report.get("gates"),
+        **({"marker_restored": report["marker_restored"]} if report.get("marker_restored") else {}),
         "quality_report": os.path.relpath(out, ROOT).replace(os.sep, "/")}})
     return out
 
@@ -725,6 +765,9 @@ def load_recording(path, subject, phase=None, ratings_path=None):
                        f"{SIGNAL_MIN_STD_COUNTS:g}), {sig['distinct_values']} distinct values "
                        f"(minimum {SIGNAL_MIN_DISTINCT})")
     marker_reasons, marker_info = marker_check(raw["events"])
+    restored = []
+    if marker_reasons and raw["events"] is not None:
+        marker_reasons, restored = restore_markers(raw, subject, marker_info, marker_reasons)
     reasons += marker_reasons
     # held and rail as before, from MNE's reading, when MNE can read the file (it needs an
     # event table); otherwise from the device counts (held equality is unaffected by scale)
@@ -757,6 +800,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
                      for (a, b, f), (_, _, r) in zip(segments, rail_segs, strict=True)],
         "holds": None, "window_count": 0, "windows_dropped_for_holds": None,
         "cuff_exclusion_applied": False,
+        "marker_restored": restored,                    # codes restored before the marker gate
         "gates": {"scaling": scaling_ok, "signal": bool(signal_ok),
                   "markers": not marker_reasons, "held": held_ok},
         "refusal_reasons": None,
@@ -900,6 +944,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
             "rest_start_s": np.full(n, sec(rest_start)), "rest_end_s": np.full(n, sec(rest_end)),
             "rating_raw": rating_raw, "colour_flag": np.full(n, flag),
             "task_order": np.full(n, task_order),
+            "marker_restored": np.full(n, bool(restored)),
             "provenance": np.full(n, provenance)}
 
 

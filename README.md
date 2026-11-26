@@ -2055,6 +2055,29 @@ Decided before any participant from S16 on was recorded.
     mean confidence, accuracy).
   - **Code-path check:** `--dry-run` runs every stage on the development subjects, with labels
     permuted across blocks. It writes to a temporary folder that is deleted, and prints no metric.
+- **Phase 2 rule: missing-marker restoration (decided 2026-11-27, before any S16+ result; applies to
+  S16 onwards).**
+  - A missing required marker may be restored from a wrong key press only if both hold:
+    - (a) the press and the session sheet agree on the time to within 30 s (sheet clock);
+    - (b) the restoration is written in `bp/marker_resolutions.csv`, with the reason.
+  - A participant with a restored marker is admitted and flagged `marker_restored`. They count in the
+    primary test result. The test report also gives the result once without any `marker_restored`
+    participant, as a sensitivity line.
+  - **Implementation.** Resolutions are applied before the marker gate, for this case only:
+    - `load_gdf.restore_markers` acts only when the raw marker gate fails on missing codes and the
+      subject (S16 on) has a relabel row onto a missing code. Every resolution row of that subject is
+      then applied and the gate is run again. Any other file is gated on its raw events, as before.
+    - A restoration (`bp.markers._restoration_check`) must start from a press in the raw record, so
+      one relabel cannot create the press another restores from. It needs a reason (`source`) and a
+      `sheet_time` (new column, relabel rows only). 0x8001 sets the sheet clock, so it cannot be
+      restored.
+    - The flag: `marker_restored` per window in the npz, in the quality report and in the manifest
+      meta.
+    - `score_test.py` writes every table again without the flagged participants, to
+      `reports/test_set/sensitivity_no_marker_restored/`. The headline, the 27-test family and every
+      primary table include them.
+  - The other gates (scaling, signal, held samples, reader alignment) always read the raw file.
+  - The freeze hash covers the 87 frozen model files only, so this code change does not touch it.
 - **Counterbalancing from S16.** Odd-numbered participants do arithmetic first, even-numbered do
   Stroop first. It is recorded per session in a new column, `task_order` (`arith_first` /
   `stroop_first`), in `data/raw/own/task_a.csv`. S01–S15 are `arith_first`. **Withdrawn 2026-11-25:**

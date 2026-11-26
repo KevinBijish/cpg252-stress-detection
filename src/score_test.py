@@ -13,6 +13,9 @@ window probabilities averaged, evaluation.task_level_table). B is scored on the 
 p-values: subject-level sign-flip test (src/signflip.py), one-sided; Holm across the 27-test family
 (primary set, B1-B2): A, B, C, REVE, EEGNet, Q, L against chance on the three conditions, and C - A,
 Q - A. Subject-bootstrap 95% CIs are descriptive only and possibly too narrow.
+Missing-marker rule (2026-11-27): marker_restored participants count in every result above; every
+table is also written once without them, to reports/test_set/sensitivity_no_marker_restored/
+(score_without), as a sensitivity line beside the primary, never in its place.
 Outside the family: B2-B3, the other subject sets, classical baselines, input-removal tests for C and
 Q (no_bio, no_eeg, mask_d_hr, aged_beyond_limit; model_q.REMOVALS), and calibration (Brier score and
 a 10-bin reliability table of the top-class probability, per model and condition, on the scoring units).
@@ -366,6 +369,24 @@ def score_all(out, removal, out_dir, permute=None):
     return scores, f, rem
 
 
+SENS_DIR = "sensitivity_no_marker_restored"
+
+
+def score_without(out, removal, subjects, out_dir):
+    """The sensitivity line of the missing-marker rule (2026-11-27, README Phase 2 plan): every table
+    of score_all again, without the marker_restored participants, in its own folder. The primary
+    result, the headline and the family are those of score_all on everyone; this never replaces
+    them. Returns score_all's tables, or None when no participant would remain."""
+    os.makedirs(out_dir, exist_ok=True)
+    left = set().union(*(set(f["subject"]) for f in out.values())) - set(subjects)
+    json.dump({"rule": "missing-marker restoration, 2026-11-27", "left_out_marker_restored": [int(s) for s in subjects],
+               "subjects_remaining": len(left)}, open(os.path.join(out_dir, "left_out.json"), "w"), indent=1)
+    if not left:
+        return None
+    drop = lambda frames: {k: f[~f["subject"].isin(subjects)].reset_index(drop=True) for k, f in frames.items()}
+    return score_all(drop(out), drop(removal), out_dir)
+
+
 def permuted(f, rng_seed):
     """Dry run only: labels permuted across blocks (subject, phase), so each block keeps one label."""
     f = f.copy()
@@ -397,6 +418,10 @@ def main():
             print("DRY RUN: development subjects, labels permuted across blocks; no metric is printed")
             out, removal = predict_all("development")
             scores, fam, rem = score_all(out, removal, tmp, permute=252)
+            stand_in = [min(int(s) for s in out[("A", "", FAMILY_RUN, "own_binary")]["subject"])]
+            score_without({k: permuted(f, 252) for k, f in out.items()},
+                          {k: permuted(f, 252) for k, f in removal.items()}, stand_in, os.path.join(tmp, SENS_DIR))
+            print(f"dry run: sensitivity line exercised with S{stand_in[0]:02d} as a stand-in for a marker_restored participant")
             print(f"dry run ok: {len(out)} model/condition frames, {len(scores)} score rows, family {len(fam)} tests, "
                   f"{len(rem)} removal rows; files {sorted(os.listdir(tmp))}; {time.perf_counter() - started:.0f} s")
         finally:
@@ -408,12 +433,15 @@ def main():
     d = E.load_dataset("own", run="sensitivity", part="test")
     if not len(d["subject"]):
         raise SystemExit("score_test refused: no test-set subject (S16 onwards) in own_windows.npz")
+    restored = E.marker_restored_subjects(d)
     os.makedirs(os.path.join(OUT_DIR, "predictions"))
     out, removal = predict_all("test")
     scores, fam, rem = score_all(out, removal, OUT_DIR)
+    score_without(out, removal, restored, os.path.join(OUT_DIR, SENS_DIR))
     info = {"commit": commit, "utc": f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}",
             "headline": headline(out), "own_binary_unit": OWN_BINARY_UNIT, "n_flips": SF.N_FLIPS,
-            "flip_seed": SF.FLIP_SEED, "test_subjects": sorted(int(s) for s in np.unique(d["subject"]))}
+            "flip_seed": SF.FLIP_SEED, "test_subjects": sorted(int(s) for s in np.unique(d["subject"])),
+            "marker_restored": restored, "sensitivity_no_marker_restored": SENS_DIR}
     json.dump(info, open(os.path.join(OUT_DIR, "run.json"), "w"), indent=1)
     print(json.dumps(info))
     print(f"written to {os.path.relpath(OUT_DIR, ROOT)}; {time.perf_counter() - started:.0f} s")

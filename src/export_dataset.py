@@ -9,7 +9,7 @@ and every CSV is cut to it on read. No model, score or frozen file is touched.
   eeg_edf/S<nn>.edf         EDF+C, Fp1 at 512 Hz, written here (no edfio): 62.5 ms data records of
                             32 samples, so every GDF sample is kept, none padded or dropped. Values
                             are the GDF values exactly (12-bit device counts as OpenViBE stores them,
-                            labelled uV in the GDF header): physical = digital, lossless. The
+                            EDF physical dimension "raw"): physical = digital, lossless. The
                             12 scheme markers, after bp/marker_resolutions.csv, are EDF+ annotations.
   eeg_gdf_original/S<nn>.gdf  byte copies of data/raw/own/S<nn>.gdf (headers checked, nothing to blank)
   phases.csv, vitals.csv, ratings.csv, task_performance.csv, screening.csv, README.md, load_example.py
@@ -99,7 +99,7 @@ def write_edf(path, s, counts, markers):
     hdr = (_field("0", 8) + _field(f"{sid(s)} X X X", 80) + _field("Startdate X X X X", 80)
            + _field("01.01.85", 8) + _field("00.00.00", 8) + _field(str(256 * (ns + 1)), 8)
            + _field("EDF+C", 44) + _field(str(n_rec), 8) + _field(f"{REC_S:g}", 8) + _field(str(ns), 4))
-    sig = [("EEG Fp1", "NeuroSky MindWave Mobile, Fp1", "uV", "-2048", "2047", "-2048", "2047", "", REC_SAMPLES),
+    sig = [("EEG Fp1", "NeuroSky MindWave Mobile, Fp1", "raw", "-2048", "2047", "-2048", "2047", "", REC_SAMPLES),
            ("EDF Annotations", "", "", "-1", "1", "-32768", "32767", "", ANN_SAMPLES)]
     for i, w in enumerate((16, 80, 8, 8, 8, 8, 8, 80)):
         hdr += b"".join(_field(str(x[i]), w) for x in sig)
@@ -201,7 +201,7 @@ for a in raw.annotations:
 phases = pd.read_csv("phases.csv")
 row = phases[(phases["subject"] == subject) & (phases["phase"] == "taskA")].iloc[0]
 start, stop = int(row["start_sample"]), int(row["end_sample"])
-task_a = raw.get_data(picks="EEG Fp1", start=start, stop=stop)[0] * 1e6    # back to file units
+task_a = raw.get_data(picks="EEG Fp1", start=start, stop=stop)[0]   # raw device units (unit "raw": no scaling)
 print(f"taskA: {row['start_s']:.3f}-{row['end_s']:.3f} s, {task_a.size} samples "
       f"({task_a.size / raw.info['sfreq']:.1f} s), mean {task_a.mean():.1f}, sd {task_a.std():.1f}")
 '''
@@ -228,9 +228,9 @@ Participants are identified by S-code only. No name, birth date or recording dat
 
 - **EEG:** NeuroSky MindWave Mobile, one dry electrode at **Fp1**, ear-clip reference, **512 Hz**,
   recorded with OpenViBE (Acquisition Server; drift correction disabled, no NaN replacement) into GDF 1.25.
-- **Units:** the values are exactly those in the GDF. They are the headset's 12-bit raw values
-  (range −2048 to +2047), which the GDF header labels µV. Their scale to true microvolts has not been
-  verified, so treat them as raw device units with a µV label.
+- **Units:** values are raw 12-bit device units (−2048 to 2047) as stored by OpenViBE; conversion to µV
+  is not verified. The EDF physical dimension is therefore `raw`. The GDF header's own label (µV) is
+  kept in the original GDF files.
 - **Gaps:** the acquisition software fills a lost reading by repeating the last value. These samples
   are left in the files, and nothing has been filtered, filled or interpolated. Per-participant gap
   figures are in the table below.
@@ -367,7 +367,7 @@ def verify(info):
         ann = raw.annotations
         want = [(round(smp / FS, 6), f"{LABELS[c][0]} ({LABELS[c][1]})") for smp, c in zip(i["markers"]["sample"], i["markers"]["code"])]
         got = [(round(float(o), 6), d) for o, d in zip(ann.onset, ann.description)]
-        x = raw.get_data()[0] * 1e6
+        x = raw.get_data()[0]                    # unit "raw": MNE applies no scaling
         counts = np.round(L.read_gdf_raw(os.path.join(OWN, f"{s}.gdf"))["samples"] / L.COUNT_QUANTUM)
         same = len(x) == len(counts) and np.allclose(x, counts, atol=1e-6)
         ok = raw.info["sfreq"] == FS and abs(dur - i["n"] / FS) < 1 and len(ann) == 12 and got == want and same
@@ -401,7 +401,7 @@ def deid_scan():
                 or g[88:168].rstrip(b" \x00") != b"0x00000000" or g[168:184].strip(b" \x00"):
             bad.append((f"{sid(s)}.gdf", "header", g[8:184]))
         text = re.findall(rb"[A-Za-z]{3,}", g)                         # any word in the GDF header block
-        extra = sorted(set(text) - {b"GDF", b"Electrode"})          # channel label; the unit is "uV"
+        extra = sorted(set(text) - {b"GDF", b"Electrode"})          # channel label; the GDF unit field reads "uV"
         if extra:
             bad.append((f"{sid(s)}.gdf", "header words", extra))
     names = sorted(os.path.relpath(os.path.join(d, f), OUT) for d, _, fs in os.walk(OUT) for f in fs)

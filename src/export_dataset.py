@@ -1,10 +1,15 @@
-"""Shareable EEG dataset package, development set S01-S15 only (2026-11-28).
+"""Shareable dataset packages, development set S01-S15 only (2026-11-28).
 
     python src/export_dataset.py
 
-Writes export/CPG252_EEG_dataset_S01-S15/ and export/CPG252_EEG_dataset_S01-S15.zip (export/ is
-gitignored: participant data never enters git). Reads only S01-S15: the subject list is fixed below
-and every CSV is cut to it on read. No model, score or frozen file is touched.
+Writes two packages under export/ (gitignored: participant data never enters git), each as a folder
+and a .zip:
+  CPG252_multimodal_S01-S15/  EEG plus vitals, ratings, task performance and screening
+  CPG252_EEG_only_S01-S15/    EEG only: EDF, original GDF, phases.csv, README.md, load_example.py
+Both are checked (MNE read-back including unit "raw", their load_example.py run once, the allow-list
+de-identification scan) before either zip is written; then the superseded single package
+(export/CPG252_EEG_dataset_S01-S15/ and its zip) is deleted. Reads only S01-S15: the subject list is
+fixed below and every CSV is cut to it on read. No model, score or frozen file is touched.
 
   eeg_edf/S<nn>.edf         EDF+C, Fp1 at 512 Hz, written here (no edfio): 62.5 ms data records of
                             32 samples, so every GDF sample is kept, none padded or dropped. Values
@@ -12,18 +17,13 @@ and every CSV is cut to it on read. No model, score or frozen file is touched.
                             EDF physical dimension "raw"): physical = digital, lossless. The
                             12 scheme markers, after bp/marker_resolutions.csv, are EDF+ annotations.
   eeg_gdf_original/S<nn>.gdf  byte copies of data/raw/own/S<nn>.gdf (headers checked, nothing to blank)
-  phases.csv, vitals.csv, ratings.csv, task_performance.csv, screening.csv, README.md, load_example.py
-
-Verification (printed): every EDF read back with MNE (rate, duration, annotation count, onsets, and
-every sample against the GDF), and a whitelist scan of every text file and header field: any token
-that is not an S-code, a number, a time, a fixed code word or README prose is reported.
+  phases.csv (both); vitals.csv, ratings.csv, task_performance.csv, screening.csv (multimodal only)
 """
-import hashlib
 import json
 import os
 import re
 import shutil
-import struct
+import subprocess
 import sys
 import zipfile
 
@@ -37,14 +37,16 @@ import load_gdf as L                                    # noqa: E402
 from bp import markers as mk                            # noqa: E402
 
 SUBJECTS = list(range(1, 16))                           # development set only; never S16+
-NAME = "CPG252_EEG_dataset_S01-S15"
-OUT = os.path.join(ROOT, "export", NAME)
+EXPORT = os.path.join(ROOT, "export")
+MULTI, EEG_ONLY = "CPG252_multimodal_S01-S15", "CPG252_EEG_only_S01-S15"
+LEGACY = "CPG252_EEG_dataset_S01-S15"                   # the earlier single package, deleted after the checks
+SHEETS = ("vitals.csv", "ratings.csv", "task_performance.csv", "screening.csv")
 OWN = os.path.join(ROOT, "data", "raw", "own")
 FS = 512
 REC_SAMPLES = 32                                        # one OpenViBE block; GDF lengths are multiples of it
 REC_S = REC_SAMPLES / FS                                # 0.0625 s
 ANN_SAMPLES = 64                                        # 128 bytes of annotation text per record
-GAIN = 1                                                # digital = device count: -2048..2047, lossless
+UNIT = "raw"                                            # EDF physical dimension; conversion to uV not verified
 
 LABELS = {0x8001: ("session_start", "o"), 0x8007: ("rest_start", "q"), 0x8008: ("rest_end", "a"),
           0x8101: ("taskA_start", "w"), 0x8102: ("taskA_end", "s"), 0x8103: ("recA_start", "e"),
@@ -76,12 +78,13 @@ def _field(text, n):
 
 
 def write_edf(path, s, counts, markers):
-    """EDF+C with Fp1 and an annotation signal. counts: integers in -2048..2047."""
+    """EDF+C with Fp1 and an annotation signal. counts: whole device counts in -2048..2047, written
+    as digital = physical (lossless)."""
     n = len(counts)
     if n % REC_SAMPLES:
         raise RuntimeError(f"{sid(s)}: {n} samples is not a whole number of {REC_SAMPLES}-sample records")
-    dig = np.round(counts * GAIN).astype(np.int64)
-    if not np.allclose(dig / GAIN, counts, atol=1e-6) or dig.min() < -2048 or dig.max() > 2047:
+    dig = np.round(counts).astype(np.int64)
+    if not np.allclose(dig, counts, atol=1e-6) or dig.min() < -2048 or dig.max() > 2047:
         raise RuntimeError(f"{sid(s)}: values are not whole counts in -2048..2047")
     n_rec = n // REC_SAMPLES
     # annotation texts per record: a timekeeping TAL, then each marker in its own record (or the next
@@ -99,7 +102,7 @@ def write_edf(path, s, counts, markers):
     hdr = (_field("0", 8) + _field(f"{sid(s)} X X X", 80) + _field("Startdate X X X X", 80)
            + _field("01.01.85", 8) + _field("00.00.00", 8) + _field(str(256 * (ns + 1)), 8)
            + _field("EDF+C", 44) + _field(str(n_rec), 8) + _field(f"{REC_S:g}", 8) + _field(str(ns), 4))
-    sig = [("EEG Fp1", "NeuroSky MindWave Mobile, Fp1", "raw", "-2048", "2047", "-2048", "2047", "", REC_SAMPLES),
+    sig = [("EEG Fp1", "NeuroSky MindWave Mobile, Fp1", UNIT, "-2048", "2047", "-2048", "2047", "", REC_SAMPLES),
            ("EDF Annotations", "", "", "-1", "1", "-32768", "32767", "", ANN_SAMPLES)]
     for i, w in enumerate((16, 80, 8, 8, 8, 8, 8, 80)):
         hdr += b"".join(_field(str(x[i]), w) for x in sig)
@@ -122,13 +125,16 @@ def read_csv(name):
     return d
 
 
-def gaps_text(s, v, r):
+def gaps_text(s, v=None, r=None):
+    """Known gaps for one participant: the EEG signal always; missing vitals and ratings when given."""
     q = json.load(open(os.path.join(ROOT, "reports", "gdf_quality", f"{sid(s)}.json")))
     holds = q.get("holds") or []
     hold_s = sum(h["end_s"] - h["start_s"] for h in holds)
     parts = [f"held samples {q['held_fraction_overall'] * 100:.2f}%",
              f"{len(holds)} near-flat hold(s), {hold_s:.1f} s in total" if holds else "no near-flat holds",
              f"{q['windows_dropped_for_holds']} of {q['windows_dropped_for_holds'] + q['window_count']} grid windows dropped for holds"]
+    if v is None:
+        return "; ".join(parts)
     vs = v[v["subject"] == sid(s)]
     miss = vs.loc[vs["status"].str.upper() == "MISSING", "reading"].tolist()
     if miss:
@@ -141,54 +147,93 @@ def gaps_text(s, v, r):
 
 
 def main():
-    if os.path.exists(OUT):
-        shutil.rmtree(OUT)
-    os.makedirs(os.path.join(OUT, "eeg_edf"))
-    os.makedirs(os.path.join(OUT, "eeg_gdf_original"))
     v, r = read_csv("vitals.csv"), read_csv("ratings.csv")
     ta, tb = read_csv("task_a.csv"), read_csv("task_b.csv")
+    stage = os.path.join(EXPORT, "_staging")
+    if os.path.exists(stage):
+        shutil.rmtree(stage)
+    os.makedirs(os.path.join(stage, "eeg_edf"))
     phases, info, resolutions = [], [], []
     for s in SUBJECTS:
         gdf = os.path.join(OWN, f"{sid(s)}.gdf")
-        raw = L.read_gdf_raw(gdf)
-        counts = raw["samples"] / L.COUNT_QUANTUM
+        counts = L.read_gdf_raw(gdf)["samples"] / L.COUNT_QUANTUM
         if np.abs(counts - np.round(counts)).max() > L.SCALING_TOL:
             raise RuntimeError(f"{sid(s)}: samples are not whole device counts")
         counts = np.round(counts)
         m, applied = resolved_markers(gdf, s)
         resolutions += [(sid(s), mk.describe_resolution(a)) for a in applied]
-        n_rec = write_edf(os.path.join(OUT, "eeg_edf", f"{sid(s)}.edf"), s, counts, m)
-        shutil.copyfile(gdf, os.path.join(OUT, "eeg_gdf_original", f"{sid(s)}.gdf"))
+        write_edf(os.path.join(stage, "eeg_edf", f"{sid(s)}.edf"), s, counts, m)
         ph = mk.phase_table_from_gdf(gdf, s, 1, ta.loc[ta["subject"] == sid(s), "task_order"].iloc[0])
         for p in ph.itertuples():
             phases.append({"subject": sid(s), "phase": PHASE_OUT[p.phase], "start_s": p.start_sample / FS,
                            "end_s": p.end_sample / FS, "start_sample": int(p.start_sample),
                            "end_sample": int(p.end_sample)})
-        info.append({"s": s, "n": len(counts), "markers": m, "records": n_rec, "gaps": gaps_text(s, v, r)})
-    pd.DataFrame(phases).to_csv(os.path.join(OUT, "phases.csv"), index=False)
-    v.to_csv(os.path.join(OUT, "vitals.csv"), index=False)
-    r.to_csv(os.path.join(OUT, "ratings.csv"), index=False)
+        info.append({"s": s, "n": len(counts), "markers": m, "gaps": gaps_text(s, v, r), "gaps_eeg": gaps_text(s)})
     perf = ta[["subject", "task_order", "total_subtractions", "restarts", "restart_steps", "final_step",
                "restart_times"]].merge(tb, on="subject", how="left").fillna("")
-    perf.to_csv(os.path.join(OUT, "task_performance.csv"), index=False)
-    ta[["subject", "caffeine_2h", "caffeine_when", "exercise_2h", "smoker", "last_smoked", "sleep_hours",
-        "colour_difficulty"]].to_csv(os.path.join(OUT, "screening.csv"), index=False)
-    write_example()
-    write_readme(info, resolutions)
-    verify(info)
-    deid_scan()
-    zip_path = os.path.join(ROOT, "export", NAME + ".zip")
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
-        for d, _, files in os.walk(OUT):
-            for f in sorted(files):
-                p = os.path.join(d, f)
-                z.write(p, os.path.relpath(p, os.path.dirname(OUT)))
-    print(f"zip: {os.path.relpath(zip_path, ROOT)} {os.path.getsize(zip_path) / 1e6:.1f} MB; "
-          f"folder {sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(OUT) for f in fs) / 1e6:.1f} MB")
+    screen = ta[["subject", "caffeine_2h", "caffeine_when", "exercise_2h", "smoker", "last_smoked", "sleep_hours",
+                 "colour_difficulty"]]
+    sheets = dict(zip(SHEETS, (v, r, perf, screen)))
+    res = "\n".join(f"- {s}: {t}" for s, t in resolutions) or "- none"
+    for name, multi in ((MULTI, True), (EEG_ONLY, False)):
+        out = os.path.join(EXPORT, name)
+        if os.path.exists(out):
+            shutil.rmtree(out)
+        if os.path.exists(out + ".zip"):
+            os.remove(out + ".zip")
+        shutil.copytree(os.path.join(stage, "eeg_edf"), os.path.join(out, "eeg_edf"))
+        os.makedirs(os.path.join(out, "eeg_gdf_original"))
+        for s in SUBJECTS:
+            shutil.copyfile(os.path.join(OWN, f"{sid(s)}.gdf"), os.path.join(out, "eeg_gdf_original", f"{sid(s)}.gdf"))
+        pd.DataFrame(phases).to_csv(os.path.join(out, "phases.csv"), index=False)
+        if multi:
+            for f, d in sheets.items():
+                d.to_csv(os.path.join(out, f), index=False)
+        rows = "\n".join(f"| {sid(i['s'])} | {i['n']:,} | {i['n'] / FS:.3f} | {i['gaps' if multi else 'gaps_eeg']} |"
+                         for i in info)
+        parts = dict(rows=rows, common=COMMON, markers=MARKERS.replace("{resolutions}", res), other=EEG_ONLY if multi else MULTI)
+        text = (README_MULTI if multi else README_EEG).format(**parts)
+        open(os.path.join(out, "README.md"), "w", encoding="utf-8").write(text)
+        open(os.path.join(out, "load_example.py"), "w", encoding="utf-8").write(EXAMPLE_MULTI if multi else EXAMPLE_EEG)
+    shutil.rmtree(stage)
+    for name, multi in ((MULTI, True), (EEG_ONLY, False)):
+        out = os.path.join(EXPORT, name)
+        print(f"\n=== {name}")
+        verify(info, out)
+        run_example(out)
+        deid_scan(out, multi)
+    print()
+    for name in (MULTI, EEG_ONLY):                       # zips only after both packages passed
+        out = os.path.join(EXPORT, name)
+        zip_path = out + ".zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+            for d, _, files in os.walk(out):
+                for f in sorted(files):
+                    p = os.path.join(d, f)
+                    z.write(p, os.path.relpath(p, EXPORT))
+        size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(out) for f in fs)
+        print(f"{name}: zip {os.path.getsize(zip_path) / 1e6:.1f} MB, folder {size / 1e6:.1f} MB, "
+              f"{len(zipfile.ZipFile(zip_path).namelist())} files")
+    for p in (os.path.join(EXPORT, LEGACY), os.path.join(EXPORT, LEGACY + ".zip")):
+        if os.path.isdir(p):
+            shutil.rmtree(p)
+            print(f"deleted {os.path.relpath(p, ROOT)}")
+        elif os.path.exists(p):
+            os.remove(p)
+            print(f"deleted {os.path.relpath(p, ROOT)}")
 
 
-EXAMPLE = '''"""Open one EDF, list its markers, and cut task A using phases.csv. Needs: pip install mne pandas"""
-import mne
+def run_example(out):
+    p = subprocess.run([sys.executable, "load_example.py"], cwd=out, capture_output=True, text=True)
+    print("load_example.py:\n  " + "\n  ".join((p.stdout + p.stderr).strip().splitlines()))
+    if p.returncode:
+        raise RuntimeError(f"{out}: load_example.py failed")
+    for d, dirs, _ in os.walk(out):                      # a run must leave nothing behind
+        if "__pycache__" in dirs:
+            shutil.rmtree(os.path.join(d, "__pycache__"))
+
+
+_EXAMPLE_BODY = '''import mne
 import pandas as pd
 
 subject = "S01"
@@ -205,39 +250,33 @@ task_a = raw.get_data(picks="EEG Fp1", start=start, stop=stop)[0]   # raw device
 print(f"taskA: {row['start_s']:.3f}-{row['end_s']:.3f} s, {task_a.size} samples "
       f"({task_a.size / raw.info['sfreq']:.1f} s), mean {task_a.mean():.1f}, sd {task_a.std():.1f}")
 '''
+EXAMPLE_EEG = ('"""Open one EDF, list its markers, and cut task A using phases.csv. Needs: pip install mne pandas"""\n'
+               + _EXAMPLE_BODY)
+EXAMPLE_MULTI = ('"""Open one EDF, list its markers, cut task A using phases.csv, and print the same participant\'s '
+                 'vitals and ratings. Needs: pip install mne pandas"""\n' + _EXAMPLE_BODY + '''
+for sheet in ("vitals.csv", "ratings.csv"):
+    rows = pd.read_csv(sheet, dtype=str, keep_default_na=False)
+    print(f"{sheet}:")
+    print(rows[rows["subject"] == subject].to_string(index=False))
+''')
 
 
-def write_example():
-    open(os.path.join(OUT, "load_example.py"), "w", encoding="utf-8").write(EXAMPLE)
+COMMON = """For internal research use by the CPG252 team and supervisor. Do not redistribute. Test-set participants (S16+) are withheld until scoring is complete.
 
+Participants are identified by S-code only. No name, birth date or recording date is in any file."""
 
-def write_readme(info, resolutions):
-    rows = "\n".join(f"| {sid(i['s'])} | {i['n']:,} | {i['n'] / FS:.3f} | {i['gaps']} |" for i in info)
-    res = "\n".join(f"- {s}: {t}" for s, t in resolutions) or "- none"
-    text = README.format(rows=rows, resolutions=res)
-    open(os.path.join(OUT, "README.md"), "w", encoding="utf-8").write(text)
-
-
-README = """# CPG252 EEG dataset, development set S01–S15
-
-For internal research use by the CPG252 team and supervisor. Do not redistribute. Test-set participants (S16+) are withheld until scoring is complete.
-
-Participants are identified by S-code only. No name, birth date or recording date is in any file.
-
-## Device and recording
+DEVICE = """## Device and recording
 
 - **EEG:** NeuroSky MindWave Mobile, one dry electrode at **Fp1**, ear-clip reference, **512 Hz**,
   recorded with OpenViBE (Acquisition Server; drift correction disabled, no NaN replacement) into GDF 1.25.
 - **Units:** values are raw 12-bit device units (−2048 to 2047) as stored by OpenViBE; conversion to µV
-  is not verified. The EDF physical dimension is therefore `raw`. The GDF header's own label (µV) is
-  kept in the original GDF files.
+  is not verified. The EDF physical dimension is therefore `raw`; MNE reads it with no scaling. The
+  original GDF files keep their own header label (µV).
 - **Gaps:** the acquisition software fills a lost reading by repeating the last value. These samples
   are left in the files, and nothing has been filtered, filled or interpolated. Per-participant gap
-  figures are in the table below.
-- **Vitals:** cuff blood pressure (25 s per reading) and a finger pulse oximeter (pulse and SpO₂),
-  read by the experimenter and written on the session sheet.
+  figures are in the table below."""
 
-## Session protocol (sheet clock: B1 = 0:00; the recording starts at 3:00)
+PROTOCOL = """## Session protocol (sheet clock: B1 = 0:00; the recording starts at 3:00)
 
 | Sheet time | Event |
 |---|---|
@@ -251,9 +290,10 @@ Participants are identified by S-code only. No name, birth date or recording dat
 
 Pulse oximeter readings P1–P6 are at 3:25, 5:00, 6:40, 8:45, 12:10 and 14:15, plus alongside BP4 and
 BP5. A stress rating (0–10) is asked after each phase. The task order is the same for every participant:
-Task A, then Task B.
+Task A, then Task B. To place a sheet time on the EDF timeline, take the `session_start` annotation and
+add (sheet time − 180 s)."""
 
-## Markers
+MARKERS = """## Markers
 
 The experimenter pressed one key per event. In each EDF the 12 markers are EDF+ annotations named
 `label (key)`. Times are seconds from the start of the recording. Phase times are also in `phases.csv`.
@@ -280,9 +320,51 @@ and only that press is written to the EDF and `phases.csv`:
 
 {resolutions}
 
-The original GDFs in `eeg_gdf_original/` are unchanged byte copies and still hold every press.
+The original GDFs in `eeg_gdf_original/` are unchanged byte copies and still hold every press."""
 
-## Ratings
+GAPS = """## Known gaps per participant
+
+| S-code | Samples | Duration (s) | Notes |
+|---|---:|---:|---|
+{rows}
+
+"Held samples" are readings the acquisition software repeated. A near-flat hold is a stretch whose
+250 ms standard deviation is below 2 units. In the project, no analysis window crosses a hold."""
+
+FILES_EEG = """| `eeg_edf/S01.edf` … `S15.edf` | EDF+C: `EEG Fp1` at 512 Hz, physical dimension `raw`, all samples of the GDF (62.5 ms data records), plus the 12 marker annotations. Patient field `S<nn> X X X`; start date unknown, so the header date is the EDF+ placeholder 01.01.85 |
+| `eeg_gdf_original/S01.gdf` … `S15.gdf` | the original OpenViBE GDF files, renamed to S-codes only |
+| `phases.csv` | subject, phase (rest / taskA / recoveryA / taskB / recoveryB), start_s, end_s (seconds from recording start), start_sample, end_sample (0-based sample index at 512 Hz; end exclusive) |"""
+
+README_EEG = ("""# CPG252 EEG-only dataset, development set S01–S15
+
+{common}
+
+This package holds the EEG and its phase markers only. The companion package **{other}** holds the
+same EEG files plus the vitals (blood pressure, pulse, SpO₂), stress ratings, task performance and
+screening answers.
+
+""" + DEVICE + "\n\n" + PROTOCOL + "\n\n{markers}\n\n" + GAPS + """
+
+## Files
+
+| File | Contents |
+|---|---|
+""" + FILES_EEG + """
+| `load_example.py` | opens one EDF with MNE, prints its duration and markers, and cuts Task A |
+""")
+
+README_MULTI = ("""# CPG252 multimodal dataset (EEG, vitals, ratings), development set S01–S15
+
+{common}
+
+The companion package **{other}** holds the same EEG files and `phases.csv` without the vitals,
+ratings, task performance and screening files.
+
+""" + DEVICE + """
+- **Vitals:** cuff blood pressure (25 s per reading) and a finger pulse oximeter (pulse and SpO₂),
+  read by the experimenter and written on the session sheet.
+
+""" + PROTOCOL + "\n\n{markers}\n\n" + """## Ratings
 
 After each phase the participant rated their stress as a whole number from 0 to 10. For analysis the
 number is binned as in SAM 40: **0–3 low, 4–5 moderate, 6–10 high**. `y_binary` in the project comes
@@ -299,33 +381,23 @@ from the phase, not the rating (rest 0, task 1). The three-level target uses the
 - **SpO₂ screen:** a reading below 90% marks an unsettled or detached oximeter. That row's pulse is
   not used, and its cuff values are kept.
 
-## Known gaps per participant
-
-| S-code | Samples | Duration (s) | Notes |
-|---|---:|---:|---|
-{rows}
-
-"Held samples" are readings the acquisition software repeated. A near-flat hold is a stretch whose
-250 ms standard deviation is below 2 units. In the project, no analysis window crosses a hold.
+""" + GAPS + """
 
 ## Files
 
 | File | Contents |
 |---|---|
-| `eeg_edf/S01.edf` … `S15.edf` | EDF+C: `EEG Fp1` at 512 Hz, all samples of the GDF (62.5 ms data records), plus the 12 marker annotations. Patient field `S<nn> X X X`; start date unknown, so the header date is the EDF+ placeholder 01.01.85 |
-| `eeg_gdf_original/S01.gdf` … `S15.gdf` | the original OpenViBE GDF files, renamed to S-codes only |
-| `phases.csv` | subject, phase (rest / taskA / recoveryA / taskB / recoveryB), start_s, end_s (seconds from recording start), start_sample, end_sample (0-based sample index at 512 Hz; end exclusive) |
+""" + FILES_EEG + """
 | `vitals.csv` | see the column dictionary |
 | `ratings.csv` | see the column dictionary |
 | `task_performance.csv` | see the column dictionary |
 | `screening.csv` | see the column dictionary |
-| `load_example.py` | opens one EDF with MNE, prints its duration and markers, and cuts Task A |
+| `load_example.py` | opens one EDF with MNE, prints its duration and markers, cuts Task A, and prints that participant's vitals and ratings |
 
 ## Column dictionary
 
-All times are on the sheet clock (m:ss, B1 = 0:00, recording start `o` = 3:00). To place a sheet time
-on the EDF timeline, take the `session_start` annotation and add (sheet time − 180 s). `missing` means
-the item was not collected; an empty cell means nothing was written.
+All times are on the sheet clock (m:ss, B1 = 0:00, recording start `o` = 3:00). `missing` means the
+item was not collected; an empty cell means nothing was written.
 
 **vitals.csv:** one row per reading.
 - `subject`: S-code.
@@ -354,49 +426,52 @@ the item was not collected; an empty cell means nothing was written.
 - `caffeine_2h`, `exercise_2h`, `smoker`, `colour_difficulty`: Y / N / missing.
 - `caffeine_when`, `last_smoked`: time or `missing`.
 - `sleep_hours`: number or `missing`.
-"""
+""")
 
 
-def verify(info):
+def verify(info, out):
     import mne
-    print(f"{'S-code':6s} {'rate':>5s} {'GDF s':>9s} {'EDF s':>9s} {'diff s':>7s} {'annots':>6s} onsets samples")
+    print(f"{'S-code':6s} {'rate':>5s} {'GDF s':>9s} {'EDF s':>9s} {'diff s':>7s} {'annots':>6s} {'unit':>5s} onsets samples")
     for i in info:
         s = sid(i["s"])
-        raw = mne.io.read_raw_edf(os.path.join(OUT, "eeg_edf", f"{s}.edf"), preload=True, verbose="ERROR")
+        path = os.path.join(out, "eeg_edf", f"{s}.edf")
+        raw = mne.io.read_raw_edf(path, preload=True, verbose="ERROR")
         dur = raw.n_times / raw.info["sfreq"]
         ann = raw.annotations
         want = [(round(smp / FS, 6), f"{LABELS[c][0]} ({LABELS[c][1]})") for smp, c in zip(i["markers"]["sample"], i["markers"]["code"])]
         got = [(round(float(o), 6), d) for o, d in zip(ann.onset, ann.description)]
+        unit = open(path, "rb").read(768)[256 + 2 * 96:256 + 2 * 96 + 8].decode().strip()   # Fp1's dimension field
         x = raw.get_data()[0]                    # unit "raw": MNE applies no scaling
         counts = np.round(L.read_gdf_raw(os.path.join(OWN, f"{s}.gdf"))["samples"] / L.COUNT_QUANTUM)
         same = len(x) == len(counts) and np.allclose(x, counts, atol=1e-6)
-        ok = raw.info["sfreq"] == FS and abs(dur - i["n"] / FS) < 1 and len(ann) == 12 and got == want and same
+        ok = (raw.info["sfreq"] == FS and abs(dur - i["n"] / FS) < 1 and len(ann) == 12 and got == want and same
+              and unit == UNIT and raw._orig_units.get("EEG Fp1") == "n/a")   # MNE: unknown unit, no scaling
         print(f"{s:6s} {raw.info['sfreq']:5g} {i['n'] / FS:9.3f} {dur:9.3f} {dur - i['n'] / FS:7.3f} {len(ann):6d} "
-              f"{'match' if got == want else 'DIFFER'} {'identical' if same else 'DIFFER'}")
+              f"{unit:>5s} {'match' if got == want else 'DIFFER'} {'identical' if same else 'DIFFER'}")
         if not ok:
             raise RuntimeError(f"{s}: verification failed")
 
 
-
-def deid_scan():
+def deid_scan(out, multi):
     """Header fields and every CSV cell must be S-codes, numbers, times (including the sheet's partial
-    "10:" and S09's "0:0", copied verbatim) or fixed code words; README and example text is ours. Reports every distinct token that is none of these (none expected)."""
+    "10:" and S09's "0:0", copied verbatim) or fixed code words; README and example text is ours.
+    File names must be the package's own. Reports every distinct token that is none of these."""
     cell = re.compile(r"^(S(0[1-9]|1[0-5])|-?\d+(\.\d+)?|\d{1,2}:\d{1,2}(;\d{1,2}:\d{2})*|\d{1,2}:|\d+(;\d+)*|"
                       r"ok|OK|MISSING|missing|Y|N|arith_first|rest|task_A|recovery_A|task_B|recovery_B|"
                       r"taskA|recoveryA|taskB|recoveryB|B[123]|P[1-6]|BP[45]|)$")
     bad = []
-    for f in ("vitals.csv", "ratings.csv", "task_performance.csv", "screening.csv", "phases.csv"):
-        d = pd.read_csv(os.path.join(OUT, f), dtype=str, keep_default_na=False)
+    for f in ("phases.csv",) + (SHEETS if multi else ()):
+        d = pd.read_csv(os.path.join(out, f), dtype=str, keep_default_na=False)
         for c in d.columns:
             bad += [(f, c, x) for x in sorted(set(d[c])) if not cell.match(x.strip())]
     for s in SUBJECTS:
-        h = open(os.path.join(OUT, "eeg_edf", f"{sid(s)}.edf"), "rb").read(768)
+        h = open(os.path.join(out, "eeg_edf", f"{sid(s)}.edf"), "rb").read(768)
         fields = {"patient": h[8:88].decode().strip(), "recording": h[88:168].decode().strip(),
                   "startdate": h[168:176].decode(), "starttime": h[176:184].decode()}
         if fields != {"patient": f"{sid(s)} X X X", "recording": "Startdate X X X X",
                       "startdate": "01.01.85", "starttime": "00.00.00"}:
             bad.append((f"{sid(s)}.edf", "header", fields))
-        g = open(os.path.join(OUT, "eeg_gdf_original", f"{sid(s)}.gdf"), "rb").read(512)
+        g = open(os.path.join(out, "eeg_gdf_original", f"{sid(s)}.gdf"), "rb").read(512)
         if g[8:88].rstrip(b" \x00") != b"0x00000000       X             ________________________________" \
                 or g[88:168].rstrip(b" \x00") != b"0x00000000" or g[168:184].strip(b" \x00"):
             bad.append((f"{sid(s)}.gdf", "header", g[8:184]))
@@ -404,11 +479,12 @@ def deid_scan():
         extra = sorted(set(text) - {b"GDF", b"Electrode"})          # channel label; the GDF unit field reads "uV"
         if extra:
             bad.append((f"{sid(s)}.gdf", "header words", extra))
-    names = sorted(os.path.relpath(os.path.join(d, f), OUT) for d, _, fs in os.walk(OUT) for f in fs)
-    off = [n for n in names if not re.fullmatch(r"(eeg_edf/S(0[1-9]|1[0-5])\.edf|eeg_gdf_original/S(0[1-9]|1[0-5])\.gdf|"
-                                                r"README\.md|[a-z_]+\.(csv|py))", n.replace(os.sep, "/"))]
-    bad += [("file name", n, "") for n in off]
-    print(f"de-identification scan: {len(names)} files; tokens outside the whitelist: {bad if bad else 'none'}")
+    names = sorted(os.path.relpath(os.path.join(d, f), out).replace(os.sep, "/") for d, _, fs in os.walk(out) for f in fs)
+    allowed = ({f"eeg_edf/{sid(s)}.edf" for s in SUBJECTS} | {f"eeg_gdf_original/{sid(s)}.gdf" for s in SUBJECTS}
+               | {"phases.csv", "README.md", "load_example.py"} | (set(SHEETS) if multi else set()))
+    bad += [("file name", n, "") for n in names if n not in allowed]
+    bad += [("missing file", n, "") for n in sorted(allowed - set(names))]
+    print(f"de-identification scan: {len(names)} files; tokens outside the allow-list: {bad if bad else 'none'}")
     if bad:
         raise RuntimeError("de-identification scan failed")
 

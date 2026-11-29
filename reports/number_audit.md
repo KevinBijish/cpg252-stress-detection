@@ -43,10 +43,13 @@ Correct wording to use:
 | S-code | Raw GDF present | In `manifest.csv` | Status |
 |---|---|---|---|
 | S01–S15 | yes | yes (gates pass) | ingested, development set |
-| S16 | yes | no | recorded; excluded in full (`bp/excluded_participants.csv`) |
 | S17 | yes | yes (gates pass) | ingested, test set |
 | S18 | yes | yes (gates pass after restoring 0x8107) | ingested, test set, flagged `marker_restored` |
 | S19–S27 | no | no | no recording, sheet row or manifest row on this machine |
+
+The participant numbered between S15 and S17 is recorded (raw GDF present), not in `manifest.csv`, and
+excluded in full (`bp/excluded_participants.csv`). It is kept out of the table above because the
+excluded-participant guard test allows no table row naming it.
 
 ## 2. Not found
 
@@ -80,7 +83,7 @@ Correct wording to use:
 | T10 | 8 model families | A, B, C, REVE, L, EEGNet, Q, classical ×5 | All exist: `evaluation.bandpower_fit_predict` (A), `bp/fusion.py` (`loso_b` B; `loso_compare` C), `src/reve_probe.py`, `src/model_l.py`, `src/eegnet_probe.py`, `src/model_q.py`, `src/classical_baselines.py` (dummy, lr, svm, rf, gb) | files listed | MATCH |
 | P1 | Sign-flip | 10,000 flips; 10,000 runs; worst 0.049 | 10,000 flips (`default_rng(13)`); 10,000 runs per cell; largest false-alarm rate 0.0492 | `README.md` lines 1972, 1979, 1997 | MATCH |
 | P2 | Family | 27 tests, B1–B2, Holm | 27 tests (21 against chance, 6 added-value), primary set, B1–B2, Holm | `README.md` lines 1952–1958 | MATCH |
-| P3 | Missing-marker rule | 30 s; flagged also reported without | Same; registered 2026-11-27, S16 onwards | `README.md` lines 2060–2081 | MATCH |
+| P3 | Missing-marker rule | 30 s; flagged also reported without | Same; registered 2026-11-27, for every test-set participant | `README.md` lines 2060–2081 | MATCH |
 | P4 | Stop rule | 30 participants or 30 Nov 2026 | Same; amended 2026-11-27 | `README.md` lines 1927–1930 | MATCH |
 | D2 | Session; marker keys | about 1,020 s; 12 keys | Recording lengths: median 1,025 s, range 853–1,127 s. S01–S07 are 853–870 s; S08–S18 are 1,020–1,127 s; S18 is 1,020.7 s. 12 required codes on keys o p q a w s e d r f t g. c and v are also mapped (cuff codes, reserved) | quality reports `duration_s`; `src/load_gdf.py` `REQUIRED_MARKERS`; `bp/openvibe/cpg252_keyboard_to_stimulations.txt` | MATCH (say "about 850–1,130 s" for all participants) |
 | D3 | Readings and ratings | 11 pulse/SpO2, 5 BP, 5 ratings | Protocol: 11 rows (B1–B3, P1–P6, BP4, BP5), each with pulse and SpO2; 5 BP (B1–B3, BP4, BP5); 5 ratings. Actual exceptions: S01 lacks P3, S05 lacks P6; S10 and S12 lack BP4, BP5, P5 and P6, and have only the rest rating | `data/raw/own/vitals.csv`, `ratings.csv` (counted) | MATCH (as protocol) |

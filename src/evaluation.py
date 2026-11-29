@@ -96,6 +96,9 @@ INTEGRITY_SUBJECTS = {"own": (10, 12)}
 # Collection closed 2026-11-05 with S01-S15. Later participants are the confirmation set:
 # they are scored once by the frozen models and never enter any subject set (README).
 CONFIRMATION_FROM = {"own": 16}
+# Last test-set subject (README Phase 2 plan, 30 Nov 2026: test set S17-S30, S16 excluded in full).
+# A subject above it never enters any analysis set, development or test; later sessions are DEMO-xx.
+CONFIRMATION_LAST = {"own": 30}
 
 
 def participant_excluded(dataset):
@@ -162,6 +165,13 @@ def apply_subject_rule(d, dataset, run="primary", task_a=None, verbose=True, par
         m = ~np.isin(d["subject"], gone)
         if verbose:
             print(f"  excluded participants {dataset}: left out {gone}")
+        d = {k: (v[m] if np.ndim(v) and len(v) == len(m) else v) for k, v in d.items()}
+    last = CONFIRMATION_LAST.get(dataset)
+    if last is not None and (np.asarray(d["subject"]) > last).any():
+        m = np.asarray(d["subject"]) <= last
+        if verbose:
+            print(f"  after the test set (above S{last:02d}) {dataset}: left out "
+                  f"{sorted(set(np.asarray(d['subject'])[~m].tolist()))}")
         d = {k: (v[m] if np.ndim(v) and len(v) == len(m) else v) for k, v in d.items()}
     cut = CONFIRMATION_FROM.get(dataset)
     if part == "test":

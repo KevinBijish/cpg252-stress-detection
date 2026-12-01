@@ -1934,8 +1934,10 @@ Decided before any participant from S16 on was recorded.
     every test fail. Decided with the supervisor before any test-set scoring; no S16+ result had been
     computed or viewed. Sessions after S30 or after 2 Dec are labelled DEMO-xx and never enter any
     analysis set. (The rule this replaces: 30 participants or 30 Nov 2026, whichever comes first.)
-  - 1 Dec 2026: S31 was recorded as a replacement for S16, which was excluded in full before any
-    test-set scoring (`bp/excluded_participants.csv`). The test set is therefore S17–S31. Decided
+  - 1 Dec 2026: S31 was recorded as a replacement for S16. S16 was excluded in full before any
+    test-set scoring for two separate reasons recorded in `bp/excluded_participants.csv`: (1) a
+    project member, so not a naive participant; (2) held-sample fraction 8.21%, over the 6% gate.
+    The test set is therefore S17–S31. Decided
     before any test-set scoring; no S16+ result had been computed or viewed. Sessions after S31 or
     after 2 Dec are labelled DEMO-xx and never enter any analysis set. (The definition this replaces:
     test set S17–S30, stop when S30 is ingested or on 2 Dec 2026.)

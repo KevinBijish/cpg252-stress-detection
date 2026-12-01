@@ -2114,6 +2114,139 @@ Decided before any participant from S16 on was recorded.
   `stroop_first`), in `data/raw/own/task_a.csv`. S01–S15 are `arith_first`. **Withdrawn 2026-11-25:**
   the plan was never run. The order is fixed, arithmetic first (PROTOCOL.md section 1a).
 
+## Phase 2 test results
+
+Copied from `reports/test_set/` (`family_holm.csv`, `per_subject.csv`, `run.json`, and the same files
+under `sensitivity_no_marker_restored/`). Nothing here was computed outside the scorer.
+
+### How it was run
+- **Participants:** S17–S31, n = 15. S16 was excluded in full, and S29's Task B was excluded
+  (`bp/task_b_exclusions.csv`).
+  - All three subject sets (primary, sensitivity, integrity check) hold the same 15, because the
+    exercise and integrity rules remove no test participant.
+  - Scoring units:
+    - Task vs rest (`own_binary`): 527 windows, scored per window.
+    - Three-level (`own_three`) and rated binary (`own_rated_binary`): 29 rated tasks each, scored
+      per task (15 × 2, less S29's Task B).
+- **Models:** the frozen models only, checked against their hashes (87 files, all matching).
+- **One run:** `python src/score_test.py --confirm-collection-closed`, run once on 1 Dec 2026 at
+  commit 73939fd (1657 s).
+  - Settings: subject-level sign-flip test, one-sided, 10,000 flips (seed 13); Holm across the
+    pre-registered 27-test family; primary set; B1–B2 baseline.
+  - The pre-registered headline condition is three-level (`run.json`).
+- **Dry run beforehand:** `score_test.py --dry-run` was run first, on the development subjects only,
+  to rule out a crash. It permutes the labels, prints no metric, and deleted its output; it passed.
+
+### The 27-test family (primary result, n = 15)
+- **Estimate:** balanced accuracy, against chance 0.5 (0.333 for three-level). Difference rows give
+  the paired difference in balanced accuracy.
+- **Favourable:** participants above chance, or above A for a difference; ties are participants
+  exactly at chance or equal to A.
+- **Intervals:** the subject-bootstrap 95% intervals in `family_holm.csv` are descriptive only and
+  possibly too narrow. They are not reported as inference.
+
+| Test | Estimate | Sign-flip p | Holm p | Survives Holm | Favourable |
+|---|---:|---:|---:|---|---|
+| A, task vs rest | 0.705 | 0.0029 | 0.067 | no | 12/15 |
+| B, task vs rest | 0.754 | 0.0001 | 0.0027 | **yes** | 15/15 |
+| C, task vs rest | 0.791 | 0.0003 | 0.0078 | **yes** | 14/15 |
+| REVE, task vs rest | 0.644 | 0.0006 | 0.0144 | **yes** | 13/15 |
+| L, task vs rest | 0.676 | 0.0005 | 0.0125 | **yes** | 14/15 |
+| Q, task vs rest | 0.473 | 0.901 | 1.0 | no | 6/15 |
+| EEGNet, task vs rest | 0.551 | 0.077 | 1.0 | no | 11/15 |
+| A, three-level | 0.389 | 0.315 | 1.0 | no | 7/15 |
+| B, three-level | 0.419 | 0.224 | 1.0 | no | 9/15 |
+| C, three-level | 0.389 | 0.315 | 1.0 | no | 7/15 |
+| REVE, three-level | 0.358 | 0.414 | 1.0 | no | 7/15 |
+| L, three-level | 0.431 | 0.166 | 1.0 | no | 9/15 |
+| Q, three-level | 0.411 | 0.232 | 1.0 | no | 8/15 |
+| EEGNet, three-level | 0.367 | 0.386 | 1.0 | no | 8/15 |
+| A, rated binary | 0.464 | 0.633 | 1.0 | no | 5/15 (3 ties) |
+| B, rated binary | 0.622 | 0.154 | 1.0 | no | 8/15 (5 ties) |
+| C, rated binary | 0.464 | 0.633 | 1.0 | no | 5/15 (3 ties) |
+| REVE, rated binary | 0.583 | 0.263 | 1.0 | no | 8/15 (2 ties) |
+| L, rated binary | 0.616 | 0.126 | 1.0 | no | 8/15 (5 ties) |
+| Q, rated binary | 0.378 | 0.890 | 1.0 | no | 5/15 (3 ties) |
+| EEGNet, rated binary | 0.479 | 0.588 | 1.0 | no | 5/15 (4 ties) |
+| C − A, task vs rest | +0.086 | 0.050 | 1.0 | no | 9/15 (1 tie) |
+| C − A, three-level | 0.000 | 1.0 | 1.0 | no | 0/15 (15 ties) |
+| C − A, rated binary | 0.000 | 1.0 | 1.0 | no | 0/15 (15 ties) |
+| Q − A, task vs rest | −0.232 | 0.997 | 1.0 | no | 3/15 |
+| Q − A, three-level | +0.022 | 0.487 | 1.0 | no | 3/15 (9 ties) |
+| Q − A, rated binary | −0.086 | 0.871 | 1.0 | no | 1/15 (10 ties) |
+
+### Sensitivity result: without marker_restored participants (S18 out, n = 14)
+**This is a sensitivity line beside the primary result above, never in its place.** It is the same
+27-test family with S18, the only marker_restored participant, removed
+(`reports/test_set/sensitivity_no_marker_restored/`). Five tests survive Holm: A on task vs rest
+joins B, C, REVE and L. No other test survives.
+
+| Test | Estimate | Sign-flip p | Holm p | Survives Holm | Favourable |
+|---|---:|---:|---:|---|---|
+| A, task vs rest | 0.736 | 0.0006 | 0.0150 | **yes** | 12/14 |
+| B, task vs rest | 0.753 | 0.0001 | 0.0027 | **yes** | 14/14 |
+| C, task vs rest | 0.801 | 0.0002 | 0.0052 | **yes** | 13/14 |
+| REVE, task vs rest | 0.646 | 0.0008 | 0.0184 | **yes** | 12/14 |
+| L, task vs rest | 0.681 | 0.0006 | 0.0150 | **yes** | 13/14 |
+| Q, task vs rest | 0.463 | 0.969 | 1.0 | no | 5/14 |
+| EEGNet, task vs rest | 0.574 | 0.0106 | 0.233 | no | 11/14 |
+| A, three-level | 0.333 | 0.521 | 1.0 | no | 6/14 |
+| B, three-level | 0.433 | 0.230 | 1.0 | no | 8/14 |
+| C, three-level | 0.333 | 0.521 | 1.0 | no | 6/14 |
+| REVE, three-level | 0.400 | 0.309 | 1.0 | no | 6/14 |
+| L, three-level | 0.389 | 0.317 | 1.0 | no | 6/14 |
+| Q, three-level | 0.356 | 0.423 | 1.0 | no | 7/14 |
+| EEGNet, three-level | 0.367 | 0.394 | 1.0 | no | 7/14 |
+| A, rated binary | 0.381 | 0.830 | 1.0 | no | 4/14 (3 ties) |
+| B, rated binary | 0.643 | 0.188 | 1.0 | no | 8/14 (4 ties) |
+| C, rated binary | 0.381 | 0.830 | 1.0 | no | 4/14 (3 ties) |
+| REVE, rated binary | 0.583 | 0.305 | 1.0 | no | 8/14 (1 tie) |
+| L, rated binary | 0.595 | 0.249 | 1.0 | no | 8/14 (4 ties) |
+| Q, rated binary | 0.357 | 0.873 | 1.0 | no | 5/14 (2 ties) |
+| EEGNet, rated binary | 0.500 | 0.513 | 1.0 | no | 5/14 (3 ties) |
+| C − A, task vs rest | +0.065 | 0.099 | 1.0 | no | 8/14 (1 tie) |
+| C − A, three-level | 0.000 | 1.0 | 1.0 | no | 0/14 (14 ties) |
+| C − A, rated binary | 0.000 | 1.0 | 1.0 | no | 0/14 (14 ties) |
+| Q − A, task vs rest | −0.273 | 1.0 | 1.0 | no | 2/14 |
+| Q − A, three-level | +0.022 | 0.479 | 1.0 | no | 3/14 (8 ties) |
+| Q − A, rated binary | −0.024 | 0.750 | 1.0 | no | 1/14 (10 ties) |
+
+### Findings
+- **Task vs rest is confirmed for B, C, REVE and L.** Each is above chance after Holm correction:
+  - B: heart-rate change from baseline alone; above chance for 15 of 15.
+  - C: EEG and heart rate fused; above chance for 14 of 15.
+  - REVE: the frozen encoder with a linear probe; above chance for 13 of 15.
+  - L: REVE fine-tuned with LoRA; above chance for 14 of 15.
+- **A (band power) falls just short on the primary set** (Holm p 0.067, above chance for 12 of 15).
+  It passes only in the sensitivity set without S18 (Holm p 0.0150).
+- **Q (quality-aware fusion) is below chance** on task vs rest (0.473; 6 of 15 above chance).
+  **EEGNet is not significant** (sign-flip p 0.077, Holm p 1.0).
+- **No self-rated stress test beats chance.** No model predicts the three-level self-rating or the
+  rated binary split above chance, including the pre-registered headline (three-level).
+- **Heart rate's added value over EEG (C − A) is not confirmed.** On task vs rest the difference is
+  +0.086 (sign-flip p 0.050, Holm p 1.0).
+  - On both rating conditions C's predictions equal A's, so the difference there is 0 for every
+    participant.
+
+### Known limits for reading these results
+- **Rest always comes first**, and Task A always precedes Task B. Task vs rest is therefore also
+  first versus later in the session (time-on-task, habituation and electrode drift are not separated
+  from the task).
+- **Both tasks are spoken aloud** (serial subtraction and Stroop colour naming), so speech-related
+  muscle activity at Fp1 is present in task windows and absent at rest.
+- **Blood pressure is measured only outside the tasks:** B1–B3 before the recording, BP4 and BP5 in
+  the recoveries after each task. No cuff reading is contemporaneous with a task window, so blood
+  pressure enters no model; heart rate (`d_hr`) is the only vitals feature.
+- **Screening is incomplete in the test set** (`task_a.csv`):
+  - S17 and S22–S26: nothing recorded (caffeine, exercise, smoker, sleep, colour difficulty all
+    `missing`).
+  - S19–S21 and S27–S31: caffeine and exercise recorded (N); smoker, sleep hours and colour
+    difficulty `missing`.
+  - S18: all recorded except sleep hours.
+  - The exercise rule therefore could not remove a participant who was not asked.
+- **Q's failure is not analysed here.** Any analysis of why Q failed is future, exploratory work,
+  and must not change these results.
+
 ## Own data: pilot recordings
 
 ### Loader: `src/load_gdf.py` (held-sample gate)

@@ -1,0 +1,29 @@
+{
+ "commit": "73939fd",
+ "utc": "2026-12-01 15:31:12",
+ "headline": "own_three",
+ "own_binary_unit": "window",
+ "n_flips": 10000,
+ "flip_seed": 13,
+ "test_subjects": [
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  26,
+  27,
+  28,
+  29,
+  30,
+  31
+ ],
+ "marker_restored": [
+  18
+ ],
+ "sensitivity_no_marker_restored": "sensitivity_no_marker_restored"
+}

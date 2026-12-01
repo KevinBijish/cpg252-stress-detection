@@ -1,0 +1,871 @@
+model,baseline,subject_set,condition,in_family,bin,n_units,mean_confidence,accuracy
+A,,integrity_check,own_binary,False,0.0-0.1,0,,
+A,,integrity_check,own_binary,False,0.1-0.2,0,,
+A,,integrity_check,own_binary,False,0.2-0.3,0,,
+A,,integrity_check,own_binary,False,0.3-0.4,0,,
+A,,integrity_check,own_binary,False,0.4-0.5,0,,
+A,,integrity_check,own_binary,False,0.5-0.6,126,0.5517789281082139,0.5873015873015873
+A,,integrity_check,own_binary,False,0.6-0.7,114,0.6485202771833309,0.6491228070175439
+A,,integrity_check,own_binary,False,0.7-0.8,113,0.7504307908762458,0.7610619469026548
+A,,integrity_check,own_binary,False,0.8-0.9,64,0.8396372851726454,0.828125
+A,,integrity_check,own_binary,False,0.9-1.0,110,0.9549394045779794,0.7363636363636363
+A,,integrity_check,own_rated_binary,False,0.0-0.1,0,,
+A,,integrity_check,own_rated_binary,False,0.1-0.2,0,,
+A,,integrity_check,own_rated_binary,False,0.2-0.3,0,,
+A,,integrity_check,own_rated_binary,False,0.3-0.4,0,,
+A,,integrity_check,own_rated_binary,False,0.4-0.5,0,,
+A,,integrity_check,own_rated_binary,False,0.5-0.6,7,0.5588210093578672,0.5714285714285714
+A,,integrity_check,own_rated_binary,False,0.6-0.7,6,0.6390415827132238,0.6666666666666666
+A,,integrity_check,own_rated_binary,False,0.7-0.8,8,0.746362369200955,0.5
+A,,integrity_check,own_rated_binary,False,0.8-0.9,4,0.8327414590362582,0.25
+A,,integrity_check,own_rated_binary,False,0.9-1.0,4,0.9746585457822173,0.0
+A,,integrity_check,own_three,False,0.0-0.1,0,,
+A,,integrity_check,own_three,False,0.1-0.2,0,,
+A,,integrity_check,own_three,False,0.2-0.3,0,,
+A,,integrity_check,own_three,False,0.3-0.4,3,0.3802108225520164,1.0
+A,,integrity_check,own_three,False,0.4-0.5,9,0.43842075150597026,0.4444444444444444
+A,,integrity_check,own_three,False,0.5-0.6,5,0.5564922766024567,0.4
+A,,integrity_check,own_three,False,0.6-0.7,4,0.6367585353071695,0.25
+A,,integrity_check,own_three,False,0.7-0.8,3,0.7461600485881664,0.3333333333333333
+A,,integrity_check,own_three,False,0.8-0.9,3,0.8517944670962868,0.0
+A,,integrity_check,own_three,False,0.9-1.0,2,0.9508654468216486,0.0
+A,,primary,own_binary,True,0.0-0.1,0,,
+A,,primary,own_binary,True,0.1-0.2,0,,
+A,,primary,own_binary,True,0.2-0.3,0,,
+A,,primary,own_binary,True,0.3-0.4,0,,
+A,,primary,own_binary,True,0.4-0.5,0,,
+A,,primary,own_binary,True,0.5-0.6,106,0.5504171996320244,0.6415094339622641
+A,,primary,own_binary,True,0.6-0.7,103,0.6482068407975748,0.5436893203883495
+A,,primary,own_binary,True,0.7-0.8,118,0.7507635253405794,0.7288135593220338
+A,,primary,own_binary,True,0.8-0.9,83,0.8447555752760362,0.8433734939759037
+A,,primary,own_binary,True,0.9-1.0,117,0.9580196809037018,0.7606837606837606
+A,,primary,own_rated_binary,True,0.0-0.1,0,,
+A,,primary,own_rated_binary,True,0.1-0.2,0,,
+A,,primary,own_rated_binary,True,0.2-0.3,0,,
+A,,primary,own_rated_binary,True,0.3-0.4,0,,
+A,,primary,own_rated_binary,True,0.4-0.5,0,,
+A,,primary,own_rated_binary,True,0.5-0.6,7,0.5588210093578672,0.5714285714285714
+A,,primary,own_rated_binary,True,0.6-0.7,6,0.6390415827132238,0.6666666666666666
+A,,primary,own_rated_binary,True,0.7-0.8,8,0.746362369200955,0.5
+A,,primary,own_rated_binary,True,0.8-0.9,4,0.8327414590362582,0.25
+A,,primary,own_rated_binary,True,0.9-1.0,4,0.9746585457822173,0.0
+A,,primary,own_three,True,0.0-0.1,0,,
+A,,primary,own_three,True,0.1-0.2,0,,
+A,,primary,own_three,True,0.2-0.3,0,,
+A,,primary,own_three,True,0.3-0.4,3,0.3802108225520164,1.0
+A,,primary,own_three,True,0.4-0.5,9,0.43842075150597026,0.4444444444444444
+A,,primary,own_three,True,0.5-0.6,5,0.5564922766024567,0.4
+A,,primary,own_three,True,0.6-0.7,4,0.6367585353071695,0.25
+A,,primary,own_three,True,0.7-0.8,3,0.7461600485881664,0.3333333333333333
+A,,primary,own_three,True,0.8-0.9,3,0.8517944670962868,0.0
+A,,primary,own_three,True,0.9-1.0,2,0.9508654468216486,0.0
+A,,sensitivity,own_binary,False,0.0-0.1,0,,
+A,,sensitivity,own_binary,False,0.1-0.2,0,,
+A,,sensitivity,own_binary,False,0.2-0.3,0,,
+A,,sensitivity,own_binary,False,0.3-0.4,0,,
+A,,sensitivity,own_binary,False,0.4-0.5,0,,
+A,,sensitivity,own_binary,False,0.5-0.6,100,0.551080020998437,0.66
+A,,sensitivity,own_binary,False,0.6-0.7,96,0.6481667996445537,0.5208333333333334
+A,,sensitivity,own_binary,False,0.7-0.8,112,0.7523016749406537,0.6875
+A,,sensitivity,own_binary,False,0.8-0.9,92,0.8443517079039159,0.8369565217391305
+A,,sensitivity,own_binary,False,0.9-1.0,127,0.9673325459767386,0.7716535433070866
+A,,sensitivity,own_rated_binary,False,0.0-0.1,0,,
+A,,sensitivity,own_rated_binary,False,0.1-0.2,0,,
+A,,sensitivity,own_rated_binary,False,0.2-0.3,0,,
+A,,sensitivity,own_rated_binary,False,0.3-0.4,0,,
+A,,sensitivity,own_rated_binary,False,0.4-0.5,0,,
+A,,sensitivity,own_rated_binary,False,0.5-0.6,7,0.5493324311834019,0.5714285714285714
+A,,sensitivity,own_rated_binary,False,0.6-0.7,8,0.655401400831398,0.5
+A,,sensitivity,own_rated_binary,False,0.7-0.8,3,0.7818221745774592,1.0
+A,,sensitivity,own_rated_binary,False,0.8-0.9,5,0.8401559415880719,0.2
+A,,sensitivity,own_rated_binary,False,0.9-1.0,6,0.9589760238055646,0.0
+A,,sensitivity,own_three,False,0.0-0.1,0,,
+A,,sensitivity,own_three,False,0.1-0.2,0,,
+A,,sensitivity,own_three,False,0.2-0.3,0,,
+A,,sensitivity,own_three,False,0.3-0.4,5,0.39003050385204735,0.4
+A,,sensitivity,own_three,False,0.4-0.5,8,0.464201187875148,0.625
+A,,sensitivity,own_three,False,0.5-0.6,2,0.5252983735118046,0.5
+A,,sensitivity,own_three,False,0.6-0.7,5,0.6746100150716435,0.4
+A,,sensitivity,own_three,False,0.7-0.8,1,0.7074764125112664,0.0
+A,,sensitivity,own_three,False,0.8-0.9,5,0.8414404822373376,0.0
+A,,sensitivity,own_three,False,0.9-1.0,3,0.9699726021105124,0.0
+B,b12,integrity_check,own_binary,False,0.0-0.1,0,,
+B,b12,integrity_check,own_binary,False,0.1-0.2,0,,
+B,b12,integrity_check,own_binary,False,0.2-0.3,0,,
+B,b12,integrity_check,own_binary,False,0.3-0.4,0,,
+B,b12,integrity_check,own_binary,False,0.4-0.5,0,,
+B,b12,integrity_check,own_binary,False,0.5-0.6,210,0.5511932011573573,0.5238095238095238
+B,b12,integrity_check,own_binary,False,0.6-0.7,141,0.6539144424812012,0.7659574468085106
+B,b12,integrity_check,own_binary,False,0.7-0.8,132,0.7382768778439768,0.8939393939393939
+B,b12,integrity_check,own_binary,False,0.8-0.9,25,0.8714382185315401,1.0
+B,b12,integrity_check,own_binary,False,0.9-1.0,19,0.934241370464334,1.0
+B,b12,integrity_check,own_rated_binary,False,0.0-0.1,0,,
+B,b12,integrity_check,own_rated_binary,False,0.1-0.2,0,,
+B,b12,integrity_check,own_rated_binary,False,0.2-0.3,0,,
+B,b12,integrity_check,own_rated_binary,False,0.3-0.4,0,,
+B,b12,integrity_check,own_rated_binary,False,0.4-0.5,0,,
+B,b12,integrity_check,own_rated_binary,False,0.5-0.6,27,0.5303981538441035,0.5925925925925926
+B,b12,integrity_check,own_rated_binary,False,0.6-0.7,2,0.6069877149984417,1.0
+B,b12,integrity_check,own_rated_binary,False,0.7-0.8,0,,
+B,b12,integrity_check,own_rated_binary,False,0.8-0.9,0,,
+B,b12,integrity_check,own_rated_binary,False,0.9-1.0,0,,
+B,b12,integrity_check,own_three,False,0.0-0.1,0,,
+B,b12,integrity_check,own_three,False,0.1-0.2,0,,
+B,b12,integrity_check,own_three,False,0.2-0.3,0,,
+B,b12,integrity_check,own_three,False,0.3-0.4,25,0.35948340292701986,0.48
+B,b12,integrity_check,own_three,False,0.4-0.5,4,0.4733224323091177,0.25
+B,b12,integrity_check,own_three,False,0.5-0.6,0,,
+B,b12,integrity_check,own_three,False,0.6-0.7,0,,
+B,b12,integrity_check,own_three,False,0.7-0.8,0,,
+B,b12,integrity_check,own_three,False,0.8-0.9,0,,
+B,b12,integrity_check,own_three,False,0.9-1.0,0,,
+B,b12,primary,own_binary,True,0.0-0.1,0,,
+B,b12,primary,own_binary,True,0.1-0.2,0,,
+B,b12,primary,own_binary,True,0.2-0.3,0,,
+B,b12,primary,own_binary,True,0.3-0.4,0,,
+B,b12,primary,own_binary,True,0.4-0.5,0,,
+B,b12,primary,own_binary,True,0.5-0.6,186,0.5502495664711031,0.5
+B,b12,primary,own_binary,True,0.6-0.7,138,0.6498267103889137,0.7101449275362319
+B,b12,primary,own_binary,True,0.7-0.8,149,0.7440968883266658,0.9328859060402684
+B,b12,primary,own_binary,True,0.8-0.9,25,0.8468532670949358,0.84
+B,b12,primary,own_binary,True,0.9-1.0,29,0.9341257450856808,1.0
+B,b12,primary,own_rated_binary,True,0.0-0.1,0,,
+B,b12,primary,own_rated_binary,True,0.1-0.2,0,,
+B,b12,primary,own_rated_binary,True,0.2-0.3,0,,
+B,b12,primary,own_rated_binary,True,0.3-0.4,0,,
+B,b12,primary,own_rated_binary,True,0.4-0.5,0,,
+B,b12,primary,own_rated_binary,True,0.5-0.6,27,0.5303981538441035,0.5925925925925926
+B,b12,primary,own_rated_binary,True,0.6-0.7,2,0.6069877149984417,1.0
+B,b12,primary,own_rated_binary,True,0.7-0.8,0,,
+B,b12,primary,own_rated_binary,True,0.8-0.9,0,,
+B,b12,primary,own_rated_binary,True,0.9-1.0,0,,
+B,b12,primary,own_three,True,0.0-0.1,0,,
+B,b12,primary,own_three,True,0.1-0.2,0,,
+B,b12,primary,own_three,True,0.2-0.3,0,,
+B,b12,primary,own_three,True,0.3-0.4,25,0.35948340292701986,0.48
+B,b12,primary,own_three,True,0.4-0.5,4,0.4733224323091177,0.25
+B,b12,primary,own_three,True,0.5-0.6,0,,
+B,b12,primary,own_three,True,0.6-0.7,0,,
+B,b12,primary,own_three,True,0.7-0.8,0,,
+B,b12,primary,own_three,True,0.8-0.9,0,,
+B,b12,primary,own_three,True,0.9-1.0,0,,
+B,b12,sensitivity,own_binary,False,0.0-0.1,0,,
+B,b12,sensitivity,own_binary,False,0.1-0.2,0,,
+B,b12,sensitivity,own_binary,False,0.2-0.3,0,,
+B,b12,sensitivity,own_binary,False,0.3-0.4,0,,
+B,b12,sensitivity,own_binary,False,0.4-0.5,0,,
+B,b12,sensitivity,own_binary,False,0.5-0.6,216,0.5445621657811068,0.5509259259259259
+B,b12,sensitivity,own_binary,False,0.6-0.7,182,0.6464685800659378,0.7692307692307693
+B,b12,sensitivity,own_binary,False,0.7-0.8,85,0.73189980075219,0.9411764705882353
+B,b12,sensitivity,own_binary,False,0.8-0.9,25,0.8470018803744869,1.0
+B,b12,sensitivity,own_binary,False,0.9-1.0,19,0.9133417982975133,1.0
+B,b12,sensitivity,own_rated_binary,False,0.0-0.1,0,,
+B,b12,sensitivity,own_rated_binary,False,0.1-0.2,0,,
+B,b12,sensitivity,own_rated_binary,False,0.2-0.3,0,,
+B,b12,sensitivity,own_rated_binary,False,0.3-0.4,0,,
+B,b12,sensitivity,own_rated_binary,False,0.4-0.5,0,,
+B,b12,sensitivity,own_rated_binary,False,0.5-0.6,29,0.5298938599076938,0.6551724137931034
+B,b12,sensitivity,own_rated_binary,False,0.6-0.7,0,,
+B,b12,sensitivity,own_rated_binary,False,0.7-0.8,0,,
+B,b12,sensitivity,own_rated_binary,False,0.8-0.9,0,,
+B,b12,sensitivity,own_rated_binary,False,0.9-1.0,0,,
+B,b12,sensitivity,own_three,False,0.0-0.1,0,,
+B,b12,sensitivity,own_three,False,0.1-0.2,0,,
+B,b12,sensitivity,own_three,False,0.2-0.3,0,,
+B,b12,sensitivity,own_three,False,0.3-0.4,26,0.3538684610514649,0.5384615384615384
+B,b12,sensitivity,own_three,False,0.4-0.5,3,0.41801330360532146,0.3333333333333333
+B,b12,sensitivity,own_three,False,0.5-0.6,0,,
+B,b12,sensitivity,own_three,False,0.6-0.7,0,,
+B,b12,sensitivity,own_three,False,0.7-0.8,0,,
+B,b12,sensitivity,own_three,False,0.8-0.9,0,,
+B,b12,sensitivity,own_three,False,0.9-1.0,0,,
+B,b23,integrity_check,own_binary,False,0.0-0.1,0,,
+B,b23,integrity_check,own_binary,False,0.1-0.2,0,,
+B,b23,integrity_check,own_binary,False,0.2-0.3,0,,
+B,b23,integrity_check,own_binary,False,0.3-0.4,0,,
+B,b23,integrity_check,own_binary,False,0.4-0.5,0,,
+B,b23,integrity_check,own_binary,False,0.5-0.6,287,0.5438610726088451,0.6132404181184669
+B,b23,integrity_check,own_binary,False,0.6-0.7,76,0.6460523464091207,0.881578947368421
+B,b23,integrity_check,own_binary,False,0.7-0.8,100,0.7447287014885698,1.0
+B,b23,integrity_check,own_binary,False,0.8-0.9,45,0.8470381136248332,0.9111111111111111
+B,b23,integrity_check,own_binary,False,0.9-1.0,19,0.9154912393015164,1.0
+B,b23,integrity_check,own_rated_binary,False,0.0-0.1,0,,
+B,b23,integrity_check,own_rated_binary,False,0.1-0.2,0,,
+B,b23,integrity_check,own_rated_binary,False,0.2-0.3,0,,
+B,b23,integrity_check,own_rated_binary,False,0.3-0.4,0,,
+B,b23,integrity_check,own_rated_binary,False,0.4-0.5,0,,
+B,b23,integrity_check,own_rated_binary,False,0.5-0.6,25,0.5296460582408227,0.64
+B,b23,integrity_check,own_rated_binary,False,0.6-0.7,4,0.6231801250248633,0.75
+B,b23,integrity_check,own_rated_binary,False,0.7-0.8,0,,
+B,b23,integrity_check,own_rated_binary,False,0.8-0.9,0,,
+B,b23,integrity_check,own_rated_binary,False,0.9-1.0,0,,
+B,b23,integrity_check,own_three,False,0.0-0.1,0,,
+B,b23,integrity_check,own_three,False,0.1-0.2,0,,
+B,b23,integrity_check,own_three,False,0.2-0.3,0,,
+B,b23,integrity_check,own_three,False,0.3-0.4,25,0.3555285320438464,0.56
+B,b23,integrity_check,own_three,False,0.4-0.5,4,0.4099781620860782,0.25
+B,b23,integrity_check,own_three,False,0.5-0.6,0,,
+B,b23,integrity_check,own_three,False,0.6-0.7,0,,
+B,b23,integrity_check,own_three,False,0.7-0.8,0,,
+B,b23,integrity_check,own_three,False,0.8-0.9,0,,
+B,b23,integrity_check,own_three,False,0.9-1.0,0,,
+B,b23,primary,own_binary,False,0.0-0.1,0,,
+B,b23,primary,own_binary,False,0.1-0.2,0,,
+B,b23,primary,own_binary,False,0.2-0.3,0,,
+B,b23,primary,own_binary,False,0.3-0.4,0,,
+B,b23,primary,own_binary,False,0.4-0.5,0,,
+B,b23,primary,own_binary,False,0.5-0.6,261,0.5432317438430828,0.5977011494252874
+B,b23,primary,own_binary,False,0.6-0.7,95,0.6426671151491999,0.8526315789473684
+B,b23,primary,own_binary,False,0.7-0.8,89,0.7532883347216334,0.9887640449438202
+B,b23,primary,own_binary,False,0.8-0.9,43,0.8237570678365133,0.9069767441860465
+B,b23,primary,own_binary,False,0.9-1.0,39,0.9230572442374295,1.0
+B,b23,primary,own_rated_binary,False,0.0-0.1,0,,
+B,b23,primary,own_rated_binary,False,0.1-0.2,0,,
+B,b23,primary,own_rated_binary,False,0.2-0.3,0,,
+B,b23,primary,own_rated_binary,False,0.3-0.4,0,,
+B,b23,primary,own_rated_binary,False,0.4-0.5,0,,
+B,b23,primary,own_rated_binary,False,0.5-0.6,25,0.5296460582408227,0.64
+B,b23,primary,own_rated_binary,False,0.6-0.7,4,0.6231801250248633,0.75
+B,b23,primary,own_rated_binary,False,0.7-0.8,0,,
+B,b23,primary,own_rated_binary,False,0.8-0.9,0,,
+B,b23,primary,own_rated_binary,False,0.9-1.0,0,,
+B,b23,primary,own_three,False,0.0-0.1,0,,
+B,b23,primary,own_three,False,0.1-0.2,0,,
+B,b23,primary,own_three,False,0.2-0.3,0,,
+B,b23,primary,own_three,False,0.3-0.4,25,0.3555285320438464,0.56
+B,b23,primary,own_three,False,0.4-0.5,4,0.4099781620860782,0.25
+B,b23,primary,own_three,False,0.5-0.6,0,,
+B,b23,primary,own_three,False,0.6-0.7,0,,
+B,b23,primary,own_three,False,0.7-0.8,0,,
+B,b23,primary,own_three,False,0.8-0.9,0,,
+B,b23,primary,own_three,False,0.9-1.0,0,,
+B,b23,sensitivity,own_binary,False,0.0-0.1,0,,
+B,b23,sensitivity,own_binary,False,0.1-0.2,0,,
+B,b23,sensitivity,own_binary,False,0.2-0.3,0,,
+B,b23,sensitivity,own_binary,False,0.3-0.4,0,,
+B,b23,sensitivity,own_binary,False,0.4-0.5,0,,
+B,b23,sensitivity,own_binary,False,0.5-0.6,297,0.5398744651215199,0.7037037037037037
+B,b23,sensitivity,own_binary,False,0.6-0.7,73,0.6430829004282199,0.8356164383561644
+B,b23,sensitivity,own_binary,False,0.7-0.8,116,0.7475670299807983,0.9655172413793104
+B,b23,sensitivity,own_binary,False,0.8-0.9,32,0.874640358549693,1.0
+B,b23,sensitivity,own_binary,False,0.9-1.0,9,0.914055545573339,1.0
+B,b23,sensitivity,own_rated_binary,False,0.0-0.1,0,,
+B,b23,sensitivity,own_rated_binary,False,0.1-0.2,0,,
+B,b23,sensitivity,own_rated_binary,False,0.2-0.3,0,,
+B,b23,sensitivity,own_rated_binary,False,0.3-0.4,0,,
+B,b23,sensitivity,own_rated_binary,False,0.4-0.5,0,,
+B,b23,sensitivity,own_rated_binary,False,0.5-0.6,27,0.5278050255008623,0.7037037037037037
+B,b23,sensitivity,own_rated_binary,False,0.6-0.7,2,0.6025142746784238,1.0
+B,b23,sensitivity,own_rated_binary,False,0.7-0.8,0,,
+B,b23,sensitivity,own_rated_binary,False,0.8-0.9,0,,
+B,b23,sensitivity,own_rated_binary,False,0.9-1.0,0,,
+B,b23,sensitivity,own_three,False,0.0-0.1,0,,
+B,b23,sensitivity,own_three,False,0.1-0.2,0,,
+B,b23,sensitivity,own_three,False,0.2-0.3,0,,
+B,b23,sensitivity,own_three,False,0.3-0.4,22,0.3567251135541492,0.3181818181818182
+B,b23,sensitivity,own_three,False,0.4-0.5,7,0.4402639301748991,0.42857142857142855
+B,b23,sensitivity,own_three,False,0.5-0.6,0,,
+B,b23,sensitivity,own_three,False,0.6-0.7,0,,
+B,b23,sensitivity,own_three,False,0.7-0.8,0,,
+B,b23,sensitivity,own_three,False,0.8-0.9,0,,
+B,b23,sensitivity,own_three,False,0.9-1.0,0,,
+C,b12,integrity_check,own_binary,False,0.0-0.1,0,,
+C,b12,integrity_check,own_binary,False,0.1-0.2,0,,
+C,b12,integrity_check,own_binary,False,0.2-0.3,0,,
+C,b12,integrity_check,own_binary,False,0.3-0.4,0,,
+C,b12,integrity_check,own_binary,False,0.4-0.5,0,,
+C,b12,integrity_check,own_binary,False,0.5-0.6,180,0.5501890044154654,0.6388888888888888
+C,b12,integrity_check,own_binary,False,0.6-0.7,142,0.6493427162289025,0.8028169014084507
+C,b12,integrity_check,own_binary,False,0.7-0.8,100,0.740864030970215,0.96
+C,b12,integrity_check,own_binary,False,0.8-0.9,81,0.844037768690184,0.7530864197530864
+C,b12,integrity_check,own_binary,False,0.9-1.0,24,0.9300403751625677,0.7916666666666666
+C,b12,integrity_check,own_rated_binary,False,0.0-0.1,0,,
+C,b12,integrity_check,own_rated_binary,False,0.1-0.2,0,,
+C,b12,integrity_check,own_rated_binary,False,0.2-0.3,0,,
+C,b12,integrity_check,own_rated_binary,False,0.3-0.4,0,,
+C,b12,integrity_check,own_rated_binary,False,0.4-0.5,0,,
+C,b12,integrity_check,own_rated_binary,False,0.5-0.6,7,0.5588210092402253,0.5714285714285714
+C,b12,integrity_check,own_rated_binary,False,0.6-0.7,6,0.6390415824351405,0.6666666666666666
+C,b12,integrity_check,own_rated_binary,False,0.7-0.8,8,0.7463623687082304,0.5
+C,b12,integrity_check,own_rated_binary,False,0.8-0.9,4,0.8327414583707752,0.25
+C,b12,integrity_check,own_rated_binary,False,0.9-1.0,4,0.9746585448329002,0.0
+C,b12,integrity_check,own_three,False,0.0-0.1,0,,
+C,b12,integrity_check,own_three,False,0.1-0.2,0,,
+C,b12,integrity_check,own_three,False,0.2-0.3,0,,
+C,b12,integrity_check,own_three,False,0.3-0.4,3,0.3802108224113839,1.0
+C,b12,integrity_check,own_three,False,0.4-0.5,9,0.438420751190708,0.4444444444444444
+C,b12,integrity_check,own_three,False,0.5-0.6,5,0.5564922759329799,0.4
+C,b12,integrity_check,own_three,False,0.6-0.7,4,0.636758534396894,0.25
+C,b12,integrity_check,own_three,False,0.7-0.8,3,0.7461600473496862,0.3333333333333333
+C,b12,integrity_check,own_three,False,0.8-0.9,3,0.8517944655409034,0.0
+C,b12,integrity_check,own_three,False,0.9-1.0,2,0.9508654449690521,0.0
+C,b12,primary,own_binary,True,0.0-0.1,0,,
+C,b12,primary,own_binary,True,0.1-0.2,0,,
+C,b12,primary,own_binary,True,0.2-0.3,0,,
+C,b12,primary,own_binary,True,0.3-0.4,0,,
+C,b12,primary,own_binary,True,0.4-0.5,0,,
+C,b12,primary,own_binary,True,0.5-0.6,151,0.5496243376167459,0.6490066225165563
+C,b12,primary,own_binary,True,0.6-0.7,141,0.6459208311614247,0.7659574468085106
+C,b12,primary,own_binary,True,0.7-0.8,131,0.744110778534276,0.8473282442748091
+C,b12,primary,own_binary,True,0.8-0.9,84,0.8556172365379415,0.8452380952380952
+C,b12,primary,own_binary,True,0.9-1.0,20,0.9410413455148812,0.95
+C,b12,primary,own_rated_binary,True,0.0-0.1,0,,
+C,b12,primary,own_rated_binary,True,0.1-0.2,0,,
+C,b12,primary,own_rated_binary,True,0.2-0.3,0,,
+C,b12,primary,own_rated_binary,True,0.3-0.4,0,,
+C,b12,primary,own_rated_binary,True,0.4-0.5,0,,
+C,b12,primary,own_rated_binary,True,0.5-0.6,7,0.5588210092402253,0.5714285714285714
+C,b12,primary,own_rated_binary,True,0.6-0.7,6,0.6390415824351405,0.6666666666666666
+C,b12,primary,own_rated_binary,True,0.7-0.8,8,0.7463623687082304,0.5
+C,b12,primary,own_rated_binary,True,0.8-0.9,4,0.8327414583707752,0.25
+C,b12,primary,own_rated_binary,True,0.9-1.0,4,0.9746585448329002,0.0
+C,b12,primary,own_three,True,0.0-0.1,0,,
+C,b12,primary,own_three,True,0.1-0.2,0,,
+C,b12,primary,own_three,True,0.2-0.3,0,,
+C,b12,primary,own_three,True,0.3-0.4,3,0.3802108224113839,1.0
+C,b12,primary,own_three,True,0.4-0.5,9,0.438420751190708,0.4444444444444444
+C,b12,primary,own_three,True,0.5-0.6,5,0.5564922759329799,0.4
+C,b12,primary,own_three,True,0.6-0.7,4,0.636758534396894,0.25
+C,b12,primary,own_three,True,0.7-0.8,3,0.7461600473496862,0.3333333333333333
+C,b12,primary,own_three,True,0.8-0.9,3,0.8517944655409034,0.0
+C,b12,primary,own_three,True,0.9-1.0,2,0.9508654449690521,0.0
+C,b12,sensitivity,own_binary,False,0.0-0.1,0,,
+C,b12,sensitivity,own_binary,False,0.1-0.2,0,,
+C,b12,sensitivity,own_binary,False,0.2-0.3,0,,
+C,b12,sensitivity,own_binary,False,0.3-0.4,0,,
+C,b12,sensitivity,own_binary,False,0.4-0.5,0,,
+C,b12,sensitivity,own_binary,False,0.5-0.6,183,0.5525264704601203,0.6666666666666666
+C,b12,sensitivity,own_binary,False,0.6-0.7,144,0.6499744888578606,0.8541666666666666
+C,b12,sensitivity,own_binary,False,0.7-0.8,116,0.7439682708375343,0.8189655172413793
+C,b12,sensitivity,own_binary,False,0.8-0.9,67,0.847934937583075,0.8656716417910447
+C,b12,sensitivity,own_binary,False,0.9-1.0,17,0.9356036241173886,0.9411764705882353
+C,b12,sensitivity,own_rated_binary,False,0.0-0.1,0,,
+C,b12,sensitivity,own_rated_binary,False,0.1-0.2,0,,
+C,b12,sensitivity,own_rated_binary,False,0.2-0.3,0,,
+C,b12,sensitivity,own_rated_binary,False,0.3-0.4,0,,
+C,b12,sensitivity,own_rated_binary,False,0.4-0.5,0,,
+C,b12,sensitivity,own_rated_binary,False,0.5-0.6,14,0.5496132395319938,0.5
+C,b12,sensitivity,own_rated_binary,False,0.6-0.7,5,0.668148061185863,0.6
+C,b12,sensitivity,own_rated_binary,False,0.7-0.8,5,0.7336165002988115,0.4
+C,b12,sensitivity,own_rated_binary,False,0.8-0.9,2,0.8285834593358194,0.0
+C,b12,sensitivity,own_rated_binary,False,0.9-1.0,3,0.9878460470168783,0.0
+C,b12,sensitivity,own_three,False,0.0-0.1,0,,
+C,b12,sensitivity,own_three,False,0.1-0.2,0,,
+C,b12,sensitivity,own_three,False,0.2-0.3,0,,
+C,b12,sensitivity,own_three,False,0.3-0.4,8,0.37478304080619573,0.375
+C,b12,sensitivity,own_three,False,0.4-0.5,7,0.4302910211845144,0.7142857142857143
+C,b12,sensitivity,own_three,False,0.5-0.6,5,0.5483526421330135,0.4
+C,b12,sensitivity,own_three,False,0.6-0.7,2,0.6682542419637446,0.0
+C,b12,sensitivity,own_three,False,0.7-0.8,5,0.747375625663264,0.0
+C,b12,sensitivity,own_three,False,0.8-0.9,0,,
+C,b12,sensitivity,own_three,False,0.9-1.0,2,0.9747361893780344,0.0
+C,b23,integrity_check,own_binary,False,0.0-0.1,0,,
+C,b23,integrity_check,own_binary,False,0.1-0.2,0,,
+C,b23,integrity_check,own_binary,False,0.2-0.3,0,,
+C,b23,integrity_check,own_binary,False,0.3-0.4,0,,
+C,b23,integrity_check,own_binary,False,0.4-0.5,0,,
+C,b23,integrity_check,own_binary,False,0.5-0.6,232,0.5483706123084316,0.646551724137931
+C,b23,integrity_check,own_binary,False,0.6-0.7,151,0.6442630969239542,0.8940397350993378
+C,b23,integrity_check,own_binary,False,0.7-0.8,74,0.7484286214549712,0.918918918918919
+C,b23,integrity_check,own_binary,False,0.8-0.9,56,0.8403904605506222,0.9821428571428571
+C,b23,integrity_check,own_binary,False,0.9-1.0,14,0.9229641890894914,1.0
+C,b23,integrity_check,own_rated_binary,False,0.0-0.1,0,,
+C,b23,integrity_check,own_rated_binary,False,0.1-0.2,0,,
+C,b23,integrity_check,own_rated_binary,False,0.2-0.3,0,,
+C,b23,integrity_check,own_rated_binary,False,0.3-0.4,0,,
+C,b23,integrity_check,own_rated_binary,False,0.4-0.5,0,,
+C,b23,integrity_check,own_rated_binary,False,0.5-0.6,15,0.5324878022761729,0.5333333333333333
+C,b23,integrity_check,own_rated_binary,False,0.6-0.7,8,0.6474877212919428,0.5
+C,b23,integrity_check,own_rated_binary,False,0.7-0.8,4,0.73502169655095,0.25
+C,b23,integrity_check,own_rated_binary,False,0.8-0.9,0,,
+C,b23,integrity_check,own_rated_binary,False,0.9-1.0,2,0.9467741042208682,0.0
+C,b23,integrity_check,own_three,False,0.0-0.1,0,,
+C,b23,integrity_check,own_three,False,0.1-0.2,0,,
+C,b23,integrity_check,own_three,False,0.2-0.3,0,,
+C,b23,integrity_check,own_three,False,0.3-0.4,7,0.38304936996909983,0.7142857142857143
+C,b23,integrity_check,own_three,False,0.4-0.5,7,0.4316609497043114,0.42857142857142855
+C,b23,integrity_check,own_three,False,0.5-0.6,7,0.5333864473830833,0.2857142857142857
+C,b23,integrity_check,own_three,False,0.6-0.7,4,0.680827986350444,0.25
+C,b23,integrity_check,own_three,False,0.7-0.8,1,0.7799584811460112,0.0
+C,b23,integrity_check,own_three,False,0.8-0.9,3,0.8498137677575733,0.0
+C,b23,integrity_check,own_three,False,0.9-1.0,0,,
+C,b23,primary,own_binary,False,0.0-0.1,0,,
+C,b23,primary,own_binary,False,0.1-0.2,0,,
+C,b23,primary,own_binary,False,0.2-0.3,0,,
+C,b23,primary,own_binary,False,0.3-0.4,0,,
+C,b23,primary,own_binary,False,0.4-0.5,0,,
+C,b23,primary,own_binary,False,0.5-0.6,209,0.5501307986501743,0.6602870813397129
+C,b23,primary,own_binary,False,0.6-0.7,148,0.6392111082206248,0.8851351351351351
+C,b23,primary,own_binary,False,0.7-0.8,84,0.7424348306548628,0.9166666666666666
+C,b23,primary,own_binary,False,0.8-0.9,67,0.8460192670139546,0.9850746268656716
+C,b23,primary,own_binary,False,0.9-1.0,19,0.9304932758736133,1.0
+C,b23,primary,own_rated_binary,False,0.0-0.1,0,,
+C,b23,primary,own_rated_binary,False,0.1-0.2,0,,
+C,b23,primary,own_rated_binary,False,0.2-0.3,0,,
+C,b23,primary,own_rated_binary,False,0.3-0.4,0,,
+C,b23,primary,own_rated_binary,False,0.4-0.5,0,,
+C,b23,primary,own_rated_binary,False,0.5-0.6,15,0.5324878022761729,0.5333333333333333
+C,b23,primary,own_rated_binary,False,0.6-0.7,8,0.6474877212919428,0.5
+C,b23,primary,own_rated_binary,False,0.7-0.8,4,0.73502169655095,0.25
+C,b23,primary,own_rated_binary,False,0.8-0.9,0,,
+C,b23,primary,own_rated_binary,False,0.9-1.0,2,0.9467741042208682,0.0
+C,b23,primary,own_three,False,0.0-0.1,0,,
+C,b23,primary,own_three,False,0.1-0.2,0,,
+C,b23,primary,own_three,False,0.2-0.3,0,,
+C,b23,primary,own_three,False,0.3-0.4,7,0.38304936996909983,0.7142857142857143
+C,b23,primary,own_three,False,0.4-0.5,7,0.4316609497043114,0.42857142857142855
+C,b23,primary,own_three,False,0.5-0.6,7,0.5333864473830833,0.2857142857142857
+C,b23,primary,own_three,False,0.6-0.7,4,0.680827986350444,0.25
+C,b23,primary,own_three,False,0.7-0.8,1,0.7799584811460112,0.0
+C,b23,primary,own_three,False,0.8-0.9,3,0.8498137677575733,0.0
+C,b23,primary,own_three,False,0.9-1.0,0,,
+C,b23,sensitivity,own_binary,False,0.0-0.1,0,,
+C,b23,sensitivity,own_binary,False,0.1-0.2,0,,
+C,b23,sensitivity,own_binary,False,0.2-0.3,0,,
+C,b23,sensitivity,own_binary,False,0.3-0.4,0,,
+C,b23,sensitivity,own_binary,False,0.4-0.5,0,,
+C,b23,sensitivity,own_binary,False,0.5-0.6,158,0.55500398113979,0.4936708860759494
+C,b23,sensitivity,own_binary,False,0.6-0.7,125,0.6480809802288421,0.76
+C,b23,sensitivity,own_binary,False,0.7-0.8,90,0.7438215487403792,0.9111111111111111
+C,b23,sensitivity,own_binary,False,0.8-0.9,82,0.8580186534659732,0.9512195121951219
+C,b23,sensitivity,own_binary,False,0.9-1.0,72,0.9457092455025481,0.6805555555555556
+C,b23,sensitivity,own_rated_binary,False,0.0-0.1,0,,
+C,b23,sensitivity,own_rated_binary,False,0.1-0.2,0,,
+C,b23,sensitivity,own_rated_binary,False,0.2-0.3,0,,
+C,b23,sensitivity,own_rated_binary,False,0.3-0.4,0,,
+C,b23,sensitivity,own_rated_binary,False,0.4-0.5,0,,
+C,b23,sensitivity,own_rated_binary,False,0.5-0.6,13,0.540417162063089,0.46153846153846156
+C,b23,sensitivity,own_rated_binary,False,0.6-0.7,5,0.6554025852415094,0.6
+C,b23,sensitivity,own_rated_binary,False,0.7-0.8,7,0.737855920772313,0.42857142857142855
+C,b23,sensitivity,own_rated_binary,False,0.8-0.9,1,0.8470477235036322,0.0
+C,b23,sensitivity,own_rated_binary,False,0.9-1.0,3,0.9877517447788353,0.0
+C,b23,sensitivity,own_three,False,0.0-0.1,0,,
+C,b23,sensitivity,own_three,False,0.1-0.2,0,,
+C,b23,sensitivity,own_three,False,0.2-0.3,0,,
+C,b23,sensitivity,own_three,False,0.3-0.4,8,0.381280574851061,0.375
+C,b23,sensitivity,own_three,False,0.4-0.5,7,0.44672083746841285,0.7142857142857143
+C,b23,sensitivity,own_three,False,0.5-0.6,4,0.568862030743809,0.25
+C,b23,sensitivity,own_three,False,0.6-0.7,2,0.6476972390145239,0.5
+C,b23,sensitivity,own_three,False,0.7-0.8,5,0.7576537075306644,0.0
+C,b23,sensitivity,own_three,False,0.8-0.9,1,0.8443156256662853,0.0
+C,b23,sensitivity,own_three,False,0.9-1.0,2,0.9867751407780021,0.0
+EEGNet,,integrity_check,own_binary,False,0.0-0.1,0,,
+EEGNet,,integrity_check,own_binary,False,0.1-0.2,0,,
+EEGNet,,integrity_check,own_binary,False,0.2-0.3,0,,
+EEGNet,,integrity_check,own_binary,False,0.3-0.4,0,,
+EEGNet,,integrity_check,own_binary,False,0.4-0.5,0,,
+EEGNet,,integrity_check,own_binary,False,0.5-0.6,68,0.5489631295204163,0.4264705882352941
+EEGNet,,integrity_check,own_binary,False,0.6-0.7,60,0.6524514555931091,0.6
+EEGNet,,integrity_check,own_binary,False,0.7-0.8,56,0.7483649849891663,0.4642857142857143
+EEGNet,,integrity_check,own_binary,False,0.8-0.9,65,0.8566515445709229,0.47692307692307695
+EEGNet,,integrity_check,own_binary,False,0.9-1.0,278,0.9759188890457153,0.6726618705035972
+EEGNet,,integrity_check,own_rated_binary,False,0.0-0.1,0,,
+EEGNet,,integrity_check,own_rated_binary,False,0.1-0.2,0,,
+EEGNet,,integrity_check,own_rated_binary,False,0.2-0.3,0,,
+EEGNet,,integrity_check,own_rated_binary,False,0.3-0.4,0,,
+EEGNet,,integrity_check,own_rated_binary,False,0.4-0.5,0,,
+EEGNet,,integrity_check,own_rated_binary,False,0.5-0.6,16,0.5486823164692121,0.375
+EEGNet,,integrity_check,own_rated_binary,False,0.6-0.7,9,0.6393184576530482,0.6666666666666666
+EEGNet,,integrity_check,own_rated_binary,False,0.7-0.8,4,0.7580570919463077,0.0
+EEGNet,,integrity_check,own_rated_binary,False,0.8-0.9,0,,
+EEGNet,,integrity_check,own_rated_binary,False,0.9-1.0,0,,
+EEGNet,,integrity_check,own_three,False,0.0-0.1,0,,
+EEGNet,,integrity_check,own_three,False,0.1-0.2,0,,
+EEGNet,,integrity_check,own_three,False,0.2-0.3,0,,
+EEGNet,,integrity_check,own_three,False,0.3-0.4,9,0.3760591452691402,0.2222222222222222
+EEGNet,,integrity_check,own_three,False,0.4-0.5,13,0.44283635332263044,0.38461538461538464
+EEGNet,,integrity_check,own_three,False,0.5-0.6,6,0.5350472889213752,0.5
+EEGNet,,integrity_check,own_three,False,0.6-0.7,1,0.6172718834848359,0.0
+EEGNet,,integrity_check,own_three,False,0.7-0.8,0,,
+EEGNet,,integrity_check,own_three,False,0.8-0.9,0,,
+EEGNet,,integrity_check,own_three,False,0.9-1.0,0,,
+EEGNet,,primary,own_binary,True,0.0-0.1,0,,
+EEGNet,,primary,own_binary,True,0.1-0.2,0,,
+EEGNet,,primary,own_binary,True,0.2-0.3,0,,
+EEGNet,,primary,own_binary,True,0.3-0.4,0,,
+EEGNet,,primary,own_binary,True,0.4-0.5,0,,
+EEGNet,,primary,own_binary,True,0.5-0.6,44,0.5462526679039001,0.4318181818181818
+EEGNet,,primary,own_binary,True,0.6-0.7,54,0.6516709327697754,0.6111111111111112
+EEGNet,,primary,own_binary,True,0.7-0.8,60,0.7458909153938293,0.4
+EEGNet,,primary,own_binary,True,0.8-0.9,70,0.8496063947677612,0.4857142857142857
+EEGNet,,primary,own_binary,True,0.9-1.0,299,0.9780669212341309,0.7290969899665551
+EEGNet,,primary,own_rated_binary,True,0.0-0.1,0,,
+EEGNet,,primary,own_rated_binary,True,0.1-0.2,0,,
+EEGNet,,primary,own_rated_binary,True,0.2-0.3,0,,
+EEGNet,,primary,own_rated_binary,True,0.3-0.4,0,,
+EEGNet,,primary,own_rated_binary,True,0.4-0.5,0,,
+EEGNet,,primary,own_rated_binary,True,0.5-0.6,16,0.5486823164692121,0.375
+EEGNet,,primary,own_rated_binary,True,0.6-0.7,9,0.6393184576530482,0.6666666666666666
+EEGNet,,primary,own_rated_binary,True,0.7-0.8,4,0.7580570919463077,0.0
+EEGNet,,primary,own_rated_binary,True,0.8-0.9,0,,
+EEGNet,,primary,own_rated_binary,True,0.9-1.0,0,,
+EEGNet,,primary,own_three,True,0.0-0.1,0,,
+EEGNet,,primary,own_three,True,0.1-0.2,0,,
+EEGNet,,primary,own_three,True,0.2-0.3,0,,
+EEGNet,,primary,own_three,True,0.3-0.4,9,0.3760591452691402,0.2222222222222222
+EEGNet,,primary,own_three,True,0.4-0.5,13,0.44283635332263044,0.38461538461538464
+EEGNet,,primary,own_three,True,0.5-0.6,6,0.5350472889213752,0.5
+EEGNet,,primary,own_three,True,0.6-0.7,1,0.6172718834848359,0.0
+EEGNet,,primary,own_three,True,0.7-0.8,0,,
+EEGNet,,primary,own_three,True,0.8-0.9,0,,
+EEGNet,,primary,own_three,True,0.9-1.0,0,,
+EEGNet,,sensitivity,own_binary,False,0.0-0.1,0,,
+EEGNet,,sensitivity,own_binary,False,0.1-0.2,0,,
+EEGNet,,sensitivity,own_binary,False,0.2-0.3,0,,
+EEGNet,,sensitivity,own_binary,False,0.3-0.4,0,,
+EEGNet,,sensitivity,own_binary,False,0.4-0.5,0,,
+EEGNet,,sensitivity,own_binary,False,0.5-0.6,46,0.5519523024559021,0.41304347826086957
+EEGNet,,sensitivity,own_binary,False,0.6-0.7,50,0.6526564955711365,0.44
+EEGNet,,sensitivity,own_binary,False,0.7-0.8,57,0.7547650337219238,0.47368421052631576
+EEGNet,,sensitivity,own_binary,False,0.8-0.9,76,0.8507888913154602,0.5263157894736842
+EEGNet,,sensitivity,own_binary,False,0.9-1.0,298,0.9792155027389526,0.7449664429530202
+EEGNet,,sensitivity,own_rated_binary,False,0.0-0.1,0,,
+EEGNet,,sensitivity,own_rated_binary,False,0.1-0.2,0,,
+EEGNet,,sensitivity,own_rated_binary,False,0.2-0.3,0,,
+EEGNet,,sensitivity,own_rated_binary,False,0.3-0.4,0,,
+EEGNet,,sensitivity,own_rated_binary,False,0.4-0.5,0,,
+EEGNet,,sensitivity,own_rated_binary,False,0.5-0.6,12,0.5457106894673648,0.3333333333333333
+EEGNet,,sensitivity,own_rated_binary,False,0.6-0.7,11,0.6464782180842142,0.36363636363636365
+EEGNet,,sensitivity,own_rated_binary,False,0.7-0.8,3,0.7498661765179987,0.6666666666666666
+EEGNet,,sensitivity,own_rated_binary,False,0.8-0.9,3,0.8920395899659548,0.6666666666666666
+EEGNet,,sensitivity,own_rated_binary,False,0.9-1.0,0,,
+EEGNet,,sensitivity,own_three,False,0.0-0.1,0,,
+EEGNet,,sensitivity,own_three,False,0.1-0.2,0,,
+EEGNet,,sensitivity,own_three,False,0.2-0.3,0,,
+EEGNet,,sensitivity,own_three,False,0.3-0.4,3,0.3940925689965873,0.3333333333333333
+EEGNet,,sensitivity,own_three,False,0.4-0.5,10,0.4676026921414655,0.5
+EEGNet,,sensitivity,own_three,False,0.5-0.6,7,0.5412556059648292,0.14285714285714285
+EEGNet,,sensitivity,own_three,False,0.6-0.7,6,0.6461289087179015,0.16666666666666666
+EEGNet,,sensitivity,own_three,False,0.7-0.8,3,0.7293271816168457,0.3333333333333333
+EEGNet,,sensitivity,own_three,False,0.8-0.9,0,,
+EEGNet,,sensitivity,own_three,False,0.9-1.0,0,,
+L,,primary,own_binary,True,0.0-0.1,0,,
+L,,primary,own_binary,True,0.1-0.2,0,,
+L,,primary,own_binary,True,0.2-0.3,0,,
+L,,primary,own_binary,True,0.3-0.4,0,,
+L,,primary,own_binary,True,0.4-0.5,0,,
+L,,primary,own_binary,True,0.5-0.6,151,0.5492494106292725,0.5496688741721855
+L,,primary,own_binary,True,0.6-0.7,137,0.6506670713424683,0.656934306569343
+L,,primary,own_binary,True,0.7-0.8,126,0.7450011968612671,0.7063492063492064
+L,,primary,own_binary,True,0.8-0.9,91,0.8451804518699646,0.8351648351648352
+L,,primary,own_binary,True,0.9-1.0,22,0.938568115234375,0.5454545454545454
+L,,primary,own_rated_binary,True,0.0-0.1,0,,
+L,,primary,own_rated_binary,True,0.1-0.2,0,,
+L,,primary,own_rated_binary,True,0.2-0.3,0,,
+L,,primary,own_rated_binary,True,0.3-0.4,0,,
+L,,primary,own_rated_binary,True,0.4-0.5,0,,
+L,,primary,own_rated_binary,True,0.5-0.6,16,0.5424688390145698,0.625
+L,,primary,own_rated_binary,True,0.6-0.7,6,0.6458537772579871,0.8333333333333334
+L,,primary,own_rated_binary,True,0.7-0.8,5,0.7444186389967278,0.8
+L,,primary,own_rated_binary,True,0.8-0.9,2,0.8206687286878243,1.0
+L,,primary,own_rated_binary,True,0.9-1.0,0,,
+L,,primary,own_three,True,0.0-0.1,0,,
+L,,primary,own_three,True,0.1-0.2,0,,
+L,,primary,own_three,True,0.2-0.3,0,,
+L,,primary,own_three,True,0.3-0.4,9,0.37387723319581745,0.7777777777777778
+L,,primary,own_three,True,0.4-0.5,11,0.444031802931806,0.5454545454545454
+L,,primary,own_three,True,0.5-0.6,9,0.5242760054703451,0.4444444444444444
+L,,primary,own_three,True,0.6-0.7,0,,
+L,,primary,own_three,True,0.7-0.8,0,,
+L,,primary,own_three,True,0.8-0.9,0,,
+L,,primary,own_three,True,0.9-1.0,0,,
+Q,b12,primary,own_binary,True,0.0-0.1,0,,
+Q,b12,primary,own_binary,True,0.1-0.2,0,,
+Q,b12,primary,own_binary,True,0.2-0.3,0,,
+Q,b12,primary,own_binary,True,0.3-0.4,0,,
+Q,b12,primary,own_binary,True,0.4-0.5,0,,
+Q,b12,primary,own_binary,True,0.5-0.6,144,0.5586440563201904,0.4305555555555556
+Q,b12,primary,own_binary,True,0.6-0.7,270,0.643527090549469,0.337037037037037
+Q,b12,primary,own_binary,True,0.7-0.8,93,0.741300106048584,0.0967741935483871
+Q,b12,primary,own_binary,True,0.8-0.9,20,0.8352382779121399,0.05
+Q,b12,primary,own_binary,True,0.9-1.0,0,,
+Q,b12,primary,own_rated_binary,True,0.0-0.1,0,,
+Q,b12,primary,own_rated_binary,True,0.1-0.2,0,,
+Q,b12,primary,own_rated_binary,True,0.2-0.3,0,,
+Q,b12,primary,own_rated_binary,True,0.3-0.4,0,,
+Q,b12,primary,own_rated_binary,True,0.4-0.5,0,,
+Q,b12,primary,own_rated_binary,True,0.5-0.6,5,0.5532645427263699,0.2
+Q,b12,primary,own_rated_binary,True,0.6-0.7,11,0.6547827436094725,0.45454545454545453
+Q,b12,primary,own_rated_binary,True,0.7-0.8,5,0.7345446722178192,0.4
+Q,b12,primary,own_rated_binary,True,0.8-0.9,4,0.8507621650321362,0.5
+Q,b12,primary,own_rated_binary,True,0.9-1.0,4,0.9738568708491631,0.25
+Q,b12,primary,own_three,True,0.0-0.1,0,,
+Q,b12,primary,own_three,True,0.1-0.2,0,,
+Q,b12,primary,own_three,True,0.2-0.3,0,,
+Q,b12,primary,own_three,True,0.3-0.4,3,0.3679782517381713,1.0
+Q,b12,primary,own_three,True,0.4-0.5,11,0.4455605326676286,0.45454545454545453
+Q,b12,primary,own_three,True,0.5-0.6,7,0.5293764850689775,0.14285714285714285
+Q,b12,primary,own_three,True,0.6-0.7,4,0.6363468165799375,0.5
+Q,b12,primary,own_three,True,0.7-0.8,2,0.7406666749754013,0.5
+Q,b12,primary,own_three,True,0.8-0.9,2,0.8252116029079144,0.0
+Q,b12,primary,own_three,True,0.9-1.0,0,,
+Q,b23,primary,own_binary,False,0.0-0.1,0,,
+Q,b23,primary,own_binary,False,0.1-0.2,0,,
+Q,b23,primary,own_binary,False,0.2-0.3,0,,
+Q,b23,primary,own_binary,False,0.3-0.4,0,,
+Q,b23,primary,own_binary,False,0.4-0.5,0,,
+Q,b23,primary,own_binary,False,0.5-0.6,35,0.5615707039833069,0.5714285714285714
+Q,b23,primary,own_binary,False,0.6-0.7,285,0.6558271646499634,0.43157894736842106
+Q,b23,primary,own_binary,False,0.7-0.8,190,0.7375814318656921,0.1
+Q,b23,primary,own_binary,False,0.8-0.9,17,0.8244522213935852,0.0
+Q,b23,primary,own_binary,False,0.9-1.0,0,,
+Q,b23,primary,own_rated_binary,False,0.0-0.1,0,,
+Q,b23,primary,own_rated_binary,False,0.1-0.2,0,,
+Q,b23,primary,own_rated_binary,False,0.2-0.3,0,,
+Q,b23,primary,own_rated_binary,False,0.3-0.4,0,,
+Q,b23,primary,own_rated_binary,False,0.4-0.5,0,,
+Q,b23,primary,own_rated_binary,False,0.5-0.6,6,0.545624156251677,0.5
+Q,b23,primary,own_rated_binary,False,0.6-0.7,7,0.6447303667391614,0.42857142857142855
+Q,b23,primary,own_rated_binary,False,0.7-0.8,3,0.774517737981728,0.6666666666666666
+Q,b23,primary,own_rated_binary,False,0.8-0.9,9,0.8591730980858379,0.6666666666666666
+Q,b23,primary,own_rated_binary,False,0.9-1.0,4,0.9751777442602011,0.0
+Q,b23,primary,own_three,False,0.0-0.1,0,,
+Q,b23,primary,own_three,False,0.1-0.2,0,,
+Q,b23,primary,own_three,False,0.2-0.3,0,,
+Q,b23,primary,own_three,False,0.3-0.4,7,0.3631655452670632,0.2857142857142857
+Q,b23,primary,own_three,False,0.4-0.5,10,0.43449564753816683,0.3
+Q,b23,primary,own_three,False,0.5-0.6,7,0.5679302976846095,0.2857142857142857
+Q,b23,primary,own_three,False,0.6-0.7,2,0.6549022815739498,1.0
+Q,b23,primary,own_three,False,0.7-0.8,3,0.7497107676970654,0.0
+Q,b23,primary,own_three,False,0.8-0.9,0,,
+Q,b23,primary,own_three,False,0.9-1.0,0,,
+REVE,,integrity_check,own_binary,False,0.0-0.1,0,,
+REVE,,integrity_check,own_binary,False,0.1-0.2,0,,
+REVE,,integrity_check,own_binary,False,0.2-0.3,0,,
+REVE,,integrity_check,own_binary,False,0.3-0.4,0,,
+REVE,,integrity_check,own_binary,False,0.4-0.5,0,,
+REVE,,integrity_check,own_binary,False,0.5-0.6,40,0.5424260914325714,0.675
+REVE,,integrity_check,own_binary,False,0.6-0.7,43,0.6528910190560097,0.627906976744186
+REVE,,integrity_check,own_binary,False,0.7-0.8,49,0.7516674399375916,0.46938775510204084
+REVE,,integrity_check,own_binary,False,0.8-0.9,56,0.8540077230760029,0.5714285714285714
+REVE,,integrity_check,own_binary,False,0.9-1.0,339,0.9816332419010039,0.7876106194690266
+REVE,,integrity_check,own_rated_binary,False,0.0-0.1,0,,
+REVE,,integrity_check,own_rated_binary,False,0.1-0.2,0,,
+REVE,,integrity_check,own_rated_binary,False,0.2-0.3,0,,
+REVE,,integrity_check,own_rated_binary,False,0.3-0.4,0,,
+REVE,,integrity_check,own_rated_binary,False,0.4-0.5,0,,
+REVE,,integrity_check,own_rated_binary,False,0.5-0.6,8,0.5498954132512713,0.75
+REVE,,integrity_check,own_rated_binary,False,0.6-0.7,5,0.6658126247113032,0.2
+REVE,,integrity_check,own_rated_binary,False,0.7-0.8,2,0.7725992398810166,0.0
+REVE,,integrity_check,own_rated_binary,False,0.8-0.9,6,0.827637551928344,0.6666666666666666
+REVE,,integrity_check,own_rated_binary,False,0.9-1.0,8,0.9647080901801794,0.875
+REVE,,integrity_check,own_three,False,0.0-0.1,0,,
+REVE,,integrity_check,own_three,False,0.1-0.2,0,,
+REVE,,integrity_check,own_three,False,0.2-0.3,0,,
+REVE,,integrity_check,own_three,False,0.3-0.4,0,,
+REVE,,integrity_check,own_three,False,0.4-0.5,4,0.4884721738156399,0.25
+REVE,,integrity_check,own_three,False,0.5-0.6,10,0.5356889190775042,0.6
+REVE,,integrity_check,own_three,False,0.6-0.7,5,0.6282048887026697,0.2
+REVE,,integrity_check,own_three,False,0.7-0.8,4,0.7686107550942145,0.25
+REVE,,integrity_check,own_three,False,0.8-0.9,6,0.8216920397413544,0.5
+REVE,,integrity_check,own_three,False,0.9-1.0,0,,
+REVE,,primary,own_binary,True,0.0-0.1,0,,
+REVE,,primary,own_binary,True,0.1-0.2,0,,
+REVE,,primary,own_binary,True,0.2-0.3,0,,
+REVE,,primary,own_binary,True,0.3-0.4,0,,
+REVE,,primary,own_binary,True,0.4-0.5,0,,
+REVE,,primary,own_binary,True,0.5-0.6,43,0.5505185376766116,0.5581395348837209
+REVE,,primary,own_binary,True,0.6-0.7,41,0.6592376755505074,0.5365853658536586
+REVE,,primary,own_binary,True,0.7-0.8,40,0.7574322491884231,0.575
+REVE,,primary,own_binary,True,0.8-0.9,59,0.8548117290108891,0.5932203389830508
+REVE,,primary,own_binary,True,0.9-1.0,344,0.9810012667331585,0.7587209302325582
+REVE,,primary,own_rated_binary,True,0.0-0.1,0,,
+REVE,,primary,own_rated_binary,True,0.1-0.2,0,,
+REVE,,primary,own_rated_binary,True,0.2-0.3,0,,
+REVE,,primary,own_rated_binary,True,0.3-0.4,0,,
+REVE,,primary,own_rated_binary,True,0.4-0.5,0,,
+REVE,,primary,own_rated_binary,True,0.5-0.6,8,0.5498954132512713,0.75
+REVE,,primary,own_rated_binary,True,0.6-0.7,5,0.6658126247113032,0.2
+REVE,,primary,own_rated_binary,True,0.7-0.8,2,0.7725992398810166,0.0
+REVE,,primary,own_rated_binary,True,0.8-0.9,6,0.827637551928344,0.6666666666666666
+REVE,,primary,own_rated_binary,True,0.9-1.0,8,0.9647080901801794,0.875
+REVE,,primary,own_three,True,0.0-0.1,0,,
+REVE,,primary,own_three,True,0.1-0.2,0,,
+REVE,,primary,own_three,True,0.2-0.3,0,,
+REVE,,primary,own_three,True,0.3-0.4,0,,
+REVE,,primary,own_three,True,0.4-0.5,4,0.4884721738156399,0.25
+REVE,,primary,own_three,True,0.5-0.6,10,0.5356889190775042,0.6
+REVE,,primary,own_three,True,0.6-0.7,5,0.6282048887026697,0.2
+REVE,,primary,own_three,True,0.7-0.8,4,0.7686107550942145,0.25
+REVE,,primary,own_three,True,0.8-0.9,6,0.8216920397413544,0.5
+REVE,,primary,own_three,True,0.9-1.0,0,,
+REVE,,sensitivity,own_binary,False,0.0-0.1,0,,
+REVE,,sensitivity,own_binary,False,0.1-0.2,0,,
+REVE,,sensitivity,own_binary,False,0.2-0.3,0,,
+REVE,,sensitivity,own_binary,False,0.3-0.4,0,,
+REVE,,sensitivity,own_binary,False,0.4-0.5,0,,
+REVE,,sensitivity,own_binary,False,0.5-0.6,40,0.555817386507988,0.475
+REVE,,sensitivity,own_binary,False,0.6-0.7,38,0.6503171999203531,0.42105263157894735
+REVE,,sensitivity,own_binary,False,0.7-0.8,44,0.7460703213106502,0.5227272727272727
+REVE,,sensitivity,own_binary,False,0.8-0.9,63,0.8589973544317578,0.6031746031746031
+REVE,,sensitivity,own_binary,False,0.9-1.0,342,0.9814442437991762,0.783625730994152
+REVE,,sensitivity,own_rated_binary,False,0.0-0.1,0,,
+REVE,,sensitivity,own_rated_binary,False,0.1-0.2,0,,
+REVE,,sensitivity,own_rated_binary,False,0.2-0.3,0,,
+REVE,,sensitivity,own_rated_binary,False,0.3-0.4,0,,
+REVE,,sensitivity,own_rated_binary,False,0.4-0.5,0,,
+REVE,,sensitivity,own_rated_binary,False,0.5-0.6,4,0.5468288998663178,0.75
+REVE,,sensitivity,own_rated_binary,False,0.6-0.7,9,0.6421768736453474,0.5555555555555556
+REVE,,sensitivity,own_rated_binary,False,0.7-0.8,3,0.7560128397160462,1.0
+REVE,,sensitivity,own_rated_binary,False,0.8-0.9,8,0.861047482646573,0.625
+REVE,,sensitivity,own_rated_binary,False,0.9-1.0,5,0.9596081912517548,1.0
+REVE,,sensitivity,own_three,False,0.0-0.1,0,,
+REVE,,sensitivity,own_three,False,0.1-0.2,0,,
+REVE,,sensitivity,own_three,False,0.2-0.3,0,,
+REVE,,sensitivity,own_three,False,0.3-0.4,1,0.3687834638729747,1.0
+REVE,,sensitivity,own_three,False,0.4-0.5,5,0.4681342800484867,0.4
+REVE,,sensitivity,own_three,False,0.5-0.6,6,0.5451760261925039,0.16666666666666666
+REVE,,sensitivity,own_three,False,0.6-0.7,9,0.6453696642948673,0.6666666666666666
+REVE,,sensitivity,own_three,False,0.7-0.8,3,0.7383134291192883,1.0
+REVE,,sensitivity,own_three,False,0.8-0.9,5,0.8486670956875269,0.4
+REVE,,sensitivity,own_three,False,0.9-1.0,0,,
+classical dummy,,primary,own_binary,False,0.0-0.1,0,,
+classical dummy,,primary,own_binary,False,0.1-0.2,0,,
+classical dummy,,primary,own_binary,False,0.2-0.3,0,,
+classical dummy,,primary,own_binary,False,0.3-0.4,0,,
+classical dummy,,primary,own_binary,False,0.4-0.5,0,,
+classical dummy,,primary,own_binary,False,0.5-0.6,0,,
+classical dummy,,primary,own_binary,False,0.6-0.7,0,,
+classical dummy,,primary,own_binary,False,0.7-0.8,0,,
+classical dummy,,primary,own_binary,False,0.8-0.9,0,,
+classical dummy,,primary,own_binary,False,0.9-1.0,527,1.0,0.698292220113852
+classical dummy,,primary,own_rated_binary,False,0.0-0.1,0,,
+classical dummy,,primary,own_rated_binary,False,0.1-0.2,0,,
+classical dummy,,primary,own_rated_binary,False,0.2-0.3,0,,
+classical dummy,,primary,own_rated_binary,False,0.3-0.4,0,,
+classical dummy,,primary,own_rated_binary,False,0.4-0.5,0,,
+classical dummy,,primary,own_rated_binary,False,0.5-0.6,0,,
+classical dummy,,primary,own_rated_binary,False,0.6-0.7,0,,
+classical dummy,,primary,own_rated_binary,False,0.7-0.8,0,,
+classical dummy,,primary,own_rated_binary,False,0.8-0.9,0,,
+classical dummy,,primary,own_rated_binary,False,0.9-1.0,29,1.0,0.7241379310344828
+classical dummy,,primary,own_three,False,0.0-0.1,0,,
+classical dummy,,primary,own_three,False,0.1-0.2,0,,
+classical dummy,,primary,own_three,False,0.2-0.3,0,,
+classical dummy,,primary,own_three,False,0.3-0.4,0,,
+classical dummy,,primary,own_three,False,0.4-0.5,0,,
+classical dummy,,primary,own_three,False,0.5-0.6,0,,
+classical dummy,,primary,own_three,False,0.6-0.7,0,,
+classical dummy,,primary,own_three,False,0.7-0.8,0,,
+classical dummy,,primary,own_three,False,0.8-0.9,0,,
+classical dummy,,primary,own_three,False,0.9-1.0,29,1.0,0.5172413793103449
+classical gb,,primary,own_binary,False,0.0-0.1,0,,
+classical gb,,primary,own_binary,False,0.1-0.2,0,,
+classical gb,,primary,own_binary,False,0.2-0.3,0,,
+classical gb,,primary,own_binary,False,0.3-0.4,0,,
+classical gb,,primary,own_binary,False,0.4-0.5,0,,
+classical gb,,primary,own_binary,False,0.5-0.6,20,0.5591176124506784,0.5
+classical gb,,primary,own_binary,False,0.6-0.7,27,0.6623221172218726,0.5185185185185185
+classical gb,,primary,own_binary,False,0.7-0.8,41,0.7482589953134057,0.4878048780487805
+classical gb,,primary,own_binary,False,0.8-0.9,97,0.8552229704269751,0.7010309278350515
+classical gb,,primary,own_binary,False,0.9-1.0,342,0.9599757177753601,0.8245614035087719
+classical gb,,primary,own_rated_binary,False,0.0-0.1,0,,
+classical gb,,primary,own_rated_binary,False,0.1-0.2,0,,
+classical gb,,primary,own_rated_binary,False,0.2-0.3,0,,
+classical gb,,primary,own_rated_binary,False,0.3-0.4,0,,
+classical gb,,primary,own_rated_binary,False,0.4-0.5,0,,
+classical gb,,primary,own_rated_binary,False,0.5-0.6,10,0.5460251618689466,0.5
+classical gb,,primary,own_rated_binary,False,0.6-0.7,4,0.6214203597861023,0.75
+classical gb,,primary,own_rated_binary,False,0.7-0.8,3,0.7654809847966383,1.0
+classical gb,,primary,own_rated_binary,False,0.8-0.9,2,0.8356544663279738,1.0
+classical gb,,primary,own_rated_binary,False,0.9-1.0,10,0.9706993198808916,0.6
+classical gb,,primary,own_three,False,0.0-0.1,0,,
+classical gb,,primary,own_three,False,0.1-0.2,0,,
+classical gb,,primary,own_three,False,0.2-0.3,0,,
+classical gb,,primary,own_three,False,0.3-0.4,0,,
+classical gb,,primary,own_three,False,0.4-0.5,4,0.4535564314373645,0.25
+classical gb,,primary,own_three,False,0.5-0.6,11,0.557601122022039,0.36363636363636365
+classical gb,,primary,own_three,False,0.6-0.7,4,0.6498476176237324,0.25
+classical gb,,primary,own_three,False,0.7-0.8,6,0.7500036806676564,0.3333333333333333
+classical gb,,primary,own_three,False,0.8-0.9,3,0.8601118046829135,0.3333333333333333
+classical gb,,primary,own_three,False,0.9-1.0,1,0.9704864685670439,1.0
+classical lr,,primary,own_binary,False,0.0-0.1,0,,
+classical lr,,primary,own_binary,False,0.1-0.2,0,,
+classical lr,,primary,own_binary,False,0.2-0.3,0,,
+classical lr,,primary,own_binary,False,0.3-0.4,0,,
+classical lr,,primary,own_binary,False,0.4-0.5,0,,
+classical lr,,primary,own_binary,False,0.5-0.6,91,0.560680259519513,0.5164835164835165
+classical lr,,primary,own_binary,False,0.6-0.7,78,0.6457022527119713,0.6153846153846154
+classical lr,,primary,own_binary,False,0.7-0.8,91,0.7531514697766113,0.7692307692307693
+classical lr,,primary,own_binary,False,0.8-0.9,105,0.8548834040918456,0.7619047619047619
+classical lr,,primary,own_binary,False,0.9-1.0,162,0.961181315470846,0.8271604938271605
+classical lr,,primary,own_rated_binary,False,0.0-0.1,0,,
+classical lr,,primary,own_rated_binary,False,0.1-0.2,0,,
+classical lr,,primary,own_rated_binary,False,0.2-0.3,0,,
+classical lr,,primary,own_rated_binary,False,0.3-0.4,0,,
+classical lr,,primary,own_rated_binary,False,0.4-0.5,0,,
+classical lr,,primary,own_rated_binary,False,0.5-0.6,6,0.5445291327822962,0.8333333333333334
+classical lr,,primary,own_rated_binary,False,0.6-0.7,7,0.6593428404537817,0.7142857142857143
+classical lr,,primary,own_rated_binary,False,0.7-0.8,5,0.7340768083982011,0.6
+classical lr,,primary,own_rated_binary,False,0.8-0.9,8,0.8347905968077601,0.875
+classical lr,,primary,own_rated_binary,False,0.9-1.0,3,0.969318514738128,0.0
+classical lr,,primary,own_three,False,0.0-0.1,0,,
+classical lr,,primary,own_three,False,0.1-0.2,0,,
+classical lr,,primary,own_three,False,0.2-0.3,0,,
+classical lr,,primary,own_three,False,0.3-0.4,0,,
+classical lr,,primary,own_three,False,0.4-0.5,6,0.43568826821640205,0.6666666666666666
+classical lr,,primary,own_three,False,0.5-0.6,11,0.5457240030066051,0.09090909090909091
+classical lr,,primary,own_three,False,0.6-0.7,8,0.6343525664710342,0.5
+classical lr,,primary,own_three,False,0.7-0.8,2,0.7404554262415304,0.5
+classical lr,,primary,own_three,False,0.8-0.9,1,0.8303586667206415,0.0
+classical lr,,primary,own_three,False,0.9-1.0,1,0.957522448032631,0.0
+classical rf,,primary,own_binary,False,0.0-0.1,0,,
+classical rf,,primary,own_binary,False,0.1-0.2,0,,
+classical rf,,primary,own_binary,False,0.2-0.3,0,,
+classical rf,,primary,own_binary,False,0.3-0.4,0,,
+classical rf,,primary,own_binary,False,0.4-0.5,0,,
+classical rf,,primary,own_binary,False,0.5-0.6,51,0.5507843137254903,0.5294117647058824
+classical rf,,primary,own_binary,False,0.6-0.7,76,0.6596052631578947,0.7368421052631579
+classical rf,,primary,own_binary,False,0.7-0.8,111,0.7524324324324324,0.7747747747747747
+classical rf,,primary,own_binary,False,0.8-0.9,150,0.8471333333333333,0.7933333333333333
+classical rf,,primary,own_binary,False,0.9-1.0,139,0.946474820143885,0.8489208633093526
+classical rf,,primary,own_rated_binary,False,0.0-0.1,0,,
+classical rf,,primary,own_rated_binary,False,0.1-0.2,0,,
+classical rf,,primary,own_rated_binary,False,0.2-0.3,0,,
+classical rf,,primary,own_rated_binary,False,0.3-0.4,0,,
+classical rf,,primary,own_rated_binary,False,0.4-0.5,0,,
+classical rf,,primary,own_rated_binary,False,0.5-0.6,6,0.5636577311577312,0.6666666666666666
+classical rf,,primary,own_rated_binary,False,0.6-0.7,6,0.6686111111111112,0.8333333333333334
+classical rf,,primary,own_rated_binary,False,0.7-0.8,5,0.7493736263736264,0.8
+classical rf,,primary,own_rated_binary,False,0.8-0.9,6,0.8522115384615385,1.0
+classical rf,,primary,own_rated_binary,False,0.9-1.0,6,0.9446901709401709,0.5
+classical rf,,primary,own_three,False,0.0-0.1,0,,
+classical rf,,primary,own_three,False,0.1-0.2,0,,
+classical rf,,primary,own_three,False,0.2-0.3,0,,
+classical rf,,primary,own_three,False,0.3-0.4,4,0.37219551282051283,0.25
+classical rf,,primary,own_three,False,0.4-0.5,11,0.45602564102564097,0.09090909090909091
+classical rf,,primary,own_three,False,0.5-0.6,10,0.549686063936064,0.4
+classical rf,,primary,own_three,False,0.6-0.7,2,0.6287179487179486,1.0
+classical rf,,primary,own_three,False,0.7-0.8,1,0.7033333333333335,0.0
+classical rf,,primary,own_three,False,0.8-0.9,0,,
+classical rf,,primary,own_three,False,0.9-1.0,1,0.946923076923077,1.0
+classical svm,,primary,own_binary,False,0.0-0.1,0,,
+classical svm,,primary,own_binary,False,0.1-0.2,0,,
+classical svm,,primary,own_binary,False,0.2-0.3,0,,
+classical svm,,primary,own_binary,False,0.3-0.4,0,,
+classical svm,,primary,own_binary,False,0.4-0.5,0,,
+classical svm,,primary,own_binary,False,0.5-0.6,38,0.5433535395645771,0.5526315789473685
+classical svm,,primary,own_binary,False,0.6-0.7,45,0.6519134774873488,0.5777777777777777
+classical svm,,primary,own_binary,False,0.7-0.8,52,0.7535327394024649,0.7115384615384616
+classical svm,,primary,own_binary,False,0.8-0.9,186,0.8532086271758244,0.7903225806451613
+classical svm,,primary,own_binary,False,0.9-1.0,206,0.948079374442795,0.8883495145631068
+classical svm,,primary,own_rated_binary,False,0.0-0.1,0,,
+classical svm,,primary,own_rated_binary,False,0.1-0.2,0,,
+classical svm,,primary,own_rated_binary,False,0.2-0.3,0,,
+classical svm,,primary,own_rated_binary,False,0.3-0.4,0,,
+classical svm,,primary,own_rated_binary,False,0.4-0.5,0,,
+classical svm,,primary,own_rated_binary,False,0.5-0.6,4,0.5659157165599266,0.5
+classical svm,,primary,own_rated_binary,False,0.6-0.7,5,0.6442602978328595,0.2
+classical svm,,primary,own_rated_binary,False,0.7-0.8,6,0.7556131665268304,0.6666666666666666
+classical svm,,primary,own_rated_binary,False,0.8-0.9,5,0.8418520365012967,0.8
+classical svm,,primary,own_rated_binary,False,0.9-1.0,9,0.9267324161449222,0.5555555555555556
+classical svm,,primary,own_three,False,0.0-0.1,0,,
+classical svm,,primary,own_three,False,0.1-0.2,0,,
+classical svm,,primary,own_three,False,0.2-0.3,0,,
+classical svm,,primary,own_three,False,0.3-0.4,1,0.3827709153643522,1.0
+classical svm,,primary,own_three,False,0.4-0.5,4,0.43355744887172376,0.0
+classical svm,,primary,own_three,False,0.5-0.6,3,0.5507434190953663,0.3333333333333333
+classical svm,,primary,own_three,False,0.6-0.7,5,0.6442514033639476,0.2
+classical svm,,primary,own_three,False,0.7-0.8,10,0.7443103037681208,0.4
+classical svm,,primary,own_three,False,0.8-0.9,3,0.8501958594438266,0.0
+classical svm,,primary,own_three,False,0.9-1.0,3,0.9142987472188256,1.0

@@ -1,0 +1,1486 @@
+subject,d_s,model,baseline,subject_set,condition,in_family,test
+17,0.0266312893081761,A,,integrity_check,own_binary,False,against chance
+18,-0.009045153130981677,A,,integrity_check,own_binary,False,against chance
+19,0.032027618266338535,A,,integrity_check,own_binary,False,against chance
+20,0.017838221219578888,A,,integrity_check,own_binary,False,against chance
+21,0.03045529122231337,A,,integrity_check,own_binary,False,against chance
+22,-0.008442712605961168,A,,integrity_check,own_binary,False,against chance
+23,0.015257554006015861,A,,integrity_check,own_binary,False,against chance
+24,0.021448591741864916,A,,integrity_check,own_binary,False,against chance
+25,0.018654293136450645,A,,integrity_check,own_binary,False,against chance
+26,0.022303117309269895,A,,integrity_check,own_binary,False,against chance
+27,0.014518389390210553,A,,integrity_check,own_binary,False,against chance
+28,0.0066567541700847666,A,,integrity_check,own_binary,False,against chance
+29,7.690730106644714e-05,A,,integrity_check,own_binary,False,against chance
+30,0.01797494531036369,A,,integrity_check,own_binary,False,against chance
+31,0.004387988788624559,A,,integrity_check,own_binary,False,against chance
+17,0.023809523809523808,A,,integrity_check,own_rated_binary,False,against chance
+18,0.0625,A,,integrity_check,own_rated_binary,False,against chance
+19,0.0,A,,integrity_check,own_rated_binary,False,against chance
+20,-0.023809523809523808,A,,integrity_check,own_rated_binary,False,against chance
+21,0.0,A,,integrity_check,own_rated_binary,False,against chance
+22,-0.023809523809523808,A,,integrity_check,own_rated_binary,False,against chance
+23,-0.019345238095238096,A,,integrity_check,own_rated_binary,False,against chance
+24,0.043154761904761904,A,,integrity_check,own_rated_binary,False,against chance
+25,0.023809523809523808,A,,integrity_check,own_rated_binary,False,against chance
+26,-0.023809523809523808,A,,integrity_check,own_rated_binary,False,against chance
+27,-0.0625,A,,integrity_check,own_rated_binary,False,against chance
+28,0.0,A,,integrity_check,own_rated_binary,False,against chance
+29,0.011904761904761904,A,,integrity_check,own_rated_binary,False,against chance
+30,-0.023809523809523808,A,,integrity_check,own_rated_binary,False,against chance
+31,-0.023809523809523808,A,,integrity_check,own_rated_binary,False,against chance
+17,0.029629629629629634,A,,integrity_check,own_three,False,against chance
+18,0.05555555555555556,A,,integrity_check,own_three,False,against chance
+19,0.007407407407407409,A,,integrity_check,own_three,False,against chance
+20,0.029629629629629634,A,,integrity_check,own_three,False,against chance
+21,0.013888888888888892,A,,integrity_check,own_three,False,against chance
+22,-0.014814814814814815,A,,integrity_check,own_three,False,against chance
+23,-0.021296296296296296,A,,integrity_check,own_three,False,against chance
+24,0.0425925925925926,A,,integrity_check,own_three,False,against chance
+25,0.029629629629629634,A,,integrity_check,own_three,False,against chance
+26,-0.025925925925925925,A,,integrity_check,own_three,False,against chance
+27,-0.027777777777777776,A,,integrity_check,own_three,False,against chance
+28,-0.0037037037037037004,A,,integrity_check,own_three,False,against chance
+29,-0.007407407407407408,A,,integrity_check,own_three,False,against chance
+30,-0.014814814814814815,A,,integrity_check,own_three,False,against chance
+31,-0.037037037037037035,A,,integrity_check,own_three,False,against chance
+17,0.0266312893081761,A,,primary,own_binary,True,against chance
+18,-0.01447993573967733,A,,primary,own_binary,True,against chance
+19,0.032027618266338535,A,,primary,own_binary,True,against chance
+20,0.020555612523926712,A,,primary,own_binary,True,against chance
+21,0.027310637134263058,A,,primary,own_binary,True,against chance
+22,-0.008442712605961168,A,,primary,own_binary,True,against chance
+23,0.013898858353841949,A,,primary,own_binary,True,against chance
+24,0.02280728739403883,A,,primary,own_binary,True,against chance
+25,0.018654293136450645,A,,primary,own_binary,True,against chance
+26,0.027737899917965544,A,,primary,own_binary,True,against chance
+27,0.008229081214109923,A,,primary,own_binary,True,against chance
+28,0.0066567541700847666,A,,primary,own_binary,True,against chance
+29,-0.0030677467869838675,A,,primary,own_binary,True,against chance
+30,0.01797494531036369,A,,primary,own_binary,True,against chance
+31,0.008464075745146297,A,,primary,own_binary,True,against chance
+17,0.023809523809523808,A,,primary,own_rated_binary,True,against chance
+18,0.0625,A,,primary,own_rated_binary,True,against chance
+19,0.0,A,,primary,own_rated_binary,True,against chance
+20,-0.023809523809523808,A,,primary,own_rated_binary,True,against chance
+21,0.0,A,,primary,own_rated_binary,True,against chance
+22,-0.023809523809523808,A,,primary,own_rated_binary,True,against chance
+23,-0.019345238095238096,A,,primary,own_rated_binary,True,against chance
+24,0.043154761904761904,A,,primary,own_rated_binary,True,against chance
+25,0.023809523809523808,A,,primary,own_rated_binary,True,against chance
+26,-0.023809523809523808,A,,primary,own_rated_binary,True,against chance
+27,-0.0625,A,,primary,own_rated_binary,True,against chance
+28,0.0,A,,primary,own_rated_binary,True,against chance
+29,0.011904761904761904,A,,primary,own_rated_binary,True,against chance
+30,-0.023809523809523808,A,,primary,own_rated_binary,True,against chance
+31,-0.023809523809523808,A,,primary,own_rated_binary,True,against chance
+17,0.029629629629629634,A,,primary,own_three,True,against chance
+18,0.05555555555555556,A,,primary,own_three,True,against chance
+19,0.007407407407407409,A,,primary,own_three,True,against chance
+20,0.029629629629629634,A,,primary,own_three,True,against chance
+21,0.013888888888888892,A,,primary,own_three,True,against chance
+22,-0.014814814814814815,A,,primary,own_three,True,against chance
+23,-0.021296296296296296,A,,primary,own_three,True,against chance
+24,0.0425925925925926,A,,primary,own_three,True,against chance
+25,0.029629629629629634,A,,primary,own_three,True,against chance
+26,-0.025925925925925925,A,,primary,own_three,True,against chance
+27,-0.027777777777777776,A,,primary,own_three,True,against chance
+28,-0.0037037037037037004,A,,primary,own_three,True,against chance
+29,-0.007407407407407408,A,,primary,own_three,True,against chance
+30,-0.014814814814814815,A,,primary,own_three,True,against chance
+31,-0.037037037037037035,A,,primary,own_three,True,against chance
+17,0.029775943396226415,A,,sensitivity,own_binary,False,against chance
+18,-0.017197327044025157,A,,sensitivity,own_binary,False,against chance
+19,0.028882964178288215,A,,sensitivity,own_binary,False,against chance
+20,0.025058962264150945,A,,sensitivity,own_binary,False,against chance
+21,0.027310637134263058,A,,sensitivity,own_binary,False,against chance
+22,-0.008442712605961168,A,,sensitivity,own_binary,False,against chance
+23,0.016616249658189773,A,,sensitivity,own_binary,False,against chance
+24,0.021448591741864916,A,,sensitivity,own_binary,False,against chance
+25,0.01729559748427673,A,,sensitivity,own_binary,False,against chance
+26,0.027737899917965544,A,,sensitivity,own_binary,False,against chance
+27,0.008229081214109923,A,,sensitivity,own_binary,False,against chance
+28,0.0066567541700847666,A,,sensitivity,own_binary,False,against chance
+29,-0.0030677467869838675,A,,sensitivity,own_binary,False,against chance
+30,0.01797494531036369,A,,sensitivity,own_binary,False,against chance
+31,0.007105380092972385,A,,sensitivity,own_binary,False,against chance
+17,0.023809523809523808,A,,sensitivity,own_rated_binary,False,against chance
+18,0.0625,A,,sensitivity,own_rated_binary,False,against chance
+19,0.0,A,,sensitivity,own_rated_binary,False,against chance
+20,-0.023809523809523808,A,,sensitivity,own_rated_binary,False,against chance
+21,0.0,A,,sensitivity,own_rated_binary,False,against chance
+22,-0.023809523809523808,A,,sensitivity,own_rated_binary,False,against chance
+23,-0.043154761904761904,A,,sensitivity,own_rated_binary,False,against chance
+24,0.019345238095238096,A,,sensitivity,own_rated_binary,False,against chance
+25,0.023809523809523808,A,,sensitivity,own_rated_binary,False,against chance
+26,-0.023809523809523808,A,,sensitivity,own_rated_binary,False,against chance
+27,-0.0625,A,,sensitivity,own_rated_binary,False,against chance
+28,0.023809523809523808,A,,sensitivity,own_rated_binary,False,against chance
+29,0.011904761904761904,A,,sensitivity,own_rated_binary,False,against chance
+30,-0.023809523809523808,A,,sensitivity,own_rated_binary,False,against chance
+31,-0.023809523809523808,A,,sensitivity,own_rated_binary,False,against chance
+17,0.029629629629629634,A,,sensitivity,own_three,False,against chance
+18,0.05555555555555556,A,,sensitivity,own_three,False,against chance
+19,0.007407407407407409,A,,sensitivity,own_three,False,against chance
+20,0.029629629629629634,A,,sensitivity,own_three,False,against chance
+21,0.013888888888888892,A,,sensitivity,own_three,False,against chance
+22,-0.014814814814814815,A,,sensitivity,own_three,False,against chance
+23,-0.021296296296296296,A,,sensitivity,own_three,False,against chance
+24,0.020370370370370372,A,,sensitivity,own_three,False,against chance
+25,0.029629629629629634,A,,sensitivity,own_three,False,against chance
+26,-0.025925925925925925,A,,sensitivity,own_three,False,against chance
+27,-0.027777777777777776,A,,sensitivity,own_three,False,against chance
+28,-0.0037037037037037004,A,,sensitivity,own_three,False,against chance
+29,-0.007407407407407408,A,,sensitivity,own_three,False,against chance
+30,-0.014814814814814815,A,,sensitivity,own_three,False,against chance
+31,-0.037037037037037035,A,,sensitivity,own_three,False,against chance
+17,0.015838631391851245,B,b12,integrity_check,own_binary,False,against chance
+18,0.01797494531036369,B,b12,integrity_check,own_binary,False,against chance
+19,0.013586956521739132,B,b12,integrity_check,own_binary,False,against chance
+20,0.016402618266338532,B,b12,integrity_check,own_binary,False,against chance
+21,0.014732020782061797,B,b12,integrity_check,own_binary,False,against chance
+22,0.017295597484276733,B,b12,integrity_check,own_binary,False,against chance
+23,0.0003119018321028179,B,b12,integrity_check,own_binary,False,against chance
+24,0.005067336614711513,B,b12,integrity_check,own_binary,False,against chance
+25,0.017295597484276733,B,b12,integrity_check,own_binary,False,against chance
+26,0.0003674459939841386,B,b12,integrity_check,own_binary,False,against chance
+27,0.015723270440251572,B,b12,integrity_check,own_binary,False,against chance
+28,0.03495864096253762,B,b12,integrity_check,own_binary,False,against chance
+29,0.019799357396773312,B,b12,integrity_check,own_binary,False,against chance
+30,0.03427929313645066,B,b12,integrity_check,own_binary,False,against chance
+31,0.03020320617992891,B,b12,integrity_check,own_binary,False,against chance
+17,0.023809523809523808,B,b12,integrity_check,own_rated_binary,False,against chance
+18,0.0,B,b12,integrity_check,own_rated_binary,False,against chance
+19,0.0,B,b12,integrity_check,own_rated_binary,False,against chance
+20,-0.023809523809523808,B,b12,integrity_check,own_rated_binary,False,against chance
+21,-0.0625,B,b12,integrity_check,own_rated_binary,False,against chance
+22,0.0,B,b12,integrity_check,own_rated_binary,False,against chance
+23,0.019345238095238096,B,b12,integrity_check,own_rated_binary,False,against chance
+24,0.019345238095238096,B,b12,integrity_check,own_rated_binary,False,against chance
+25,0.0,B,b12,integrity_check,own_rated_binary,False,against chance
+26,0.023809523809523808,B,b12,integrity_check,own_rated_binary,False,against chance
+27,0.0625,B,b12,integrity_check,own_rated_binary,False,against chance
+28,0.0,B,b12,integrity_check,own_rated_binary,False,against chance
+29,0.011904761904761904,B,b12,integrity_check,own_rated_binary,False,against chance
+30,0.023809523809523808,B,b12,integrity_check,own_rated_binary,False,against chance
+31,0.023809523809523808,B,b12,integrity_check,own_rated_binary,False,against chance
+17,-0.0037037037037037004,B,b12,integrity_check,own_three,False,against chance
+18,0.013888888888888892,B,b12,integrity_check,own_three,False,against chance
+19,0.007407407407407409,B,b12,integrity_check,own_three,False,against chance
+20,-0.025925925925925925,B,b12,integrity_check,own_three,False,against chance
+21,-0.027777777777777776,B,b12,integrity_check,own_three,False,against chance
+22,0.007407407407407409,B,b12,integrity_check,own_three,False,against chance
+23,0.020370370370370372,B,b12,integrity_check,own_three,False,against chance
+24,0.020370370370370372,B,b12,integrity_check,own_three,False,against chance
+25,0.007407407407407409,B,b12,integrity_check,own_three,False,against chance
+26,-0.025925925925925925,B,b12,integrity_check,own_three,False,against chance
+27,0.05555555555555556,B,b12,integrity_check,own_three,False,against chance
+28,0.05185185185185186,B,b12,integrity_check,own_three,False,against chance
+29,-0.007407407407407408,B,b12,integrity_check,own_three,False,against chance
+30,0.029629629629629634,B,b12,integrity_check,own_three,False,against chance
+31,-0.037037037037037035,B,b12,integrity_check,own_three,False,against chance
+17,0.015838631391851245,B,b12,primary,own_binary,True,against chance
+18,0.01797494531036369,B,b12,primary,own_binary,True,against chance
+19,0.013586956521739132,B,b12,primary,own_binary,True,against chance
+20,0.016402618266338532,B,b12,primary,own_binary,True,against chance
+21,0.014732020782061797,B,b12,primary,own_binary,True,against chance
+22,0.017295597484276733,B,b12,primary,own_binary,True,against chance
+23,0.0003119018321028179,B,b12,primary,own_binary,True,against chance
+24,0.005067336614711513,B,b12,primary,own_binary,True,against chance
+25,0.017295597484276733,B,b12,primary,own_binary,True,against chance
+26,0.0003674459939841386,B,b12,primary,own_binary,True,against chance
+27,0.015723270440251572,B,b12,primary,own_binary,True,against chance
+28,0.03495864096253762,B,b12,primary,own_binary,True,against chance
+29,0.019799357396773312,B,b12,primary,own_binary,True,against chance
+30,0.03427929313645066,B,b12,primary,own_binary,True,against chance
+31,0.03020320617992891,B,b12,primary,own_binary,True,against chance
+17,0.023809523809523808,B,b12,primary,own_rated_binary,True,against chance
+18,0.0,B,b12,primary,own_rated_binary,True,against chance
+19,0.0,B,b12,primary,own_rated_binary,True,against chance
+20,-0.023809523809523808,B,b12,primary,own_rated_binary,True,against chance
+21,-0.0625,B,b12,primary,own_rated_binary,True,against chance
+22,0.0,B,b12,primary,own_rated_binary,True,against chance
+23,0.019345238095238096,B,b12,primary,own_rated_binary,True,against chance
+24,0.019345238095238096,B,b12,primary,own_rated_binary,True,against chance
+25,0.0,B,b12,primary,own_rated_binary,True,against chance
+26,0.023809523809523808,B,b12,primary,own_rated_binary,True,against chance
+27,0.0625,B,b12,primary,own_rated_binary,True,against chance
+28,0.0,B,b12,primary,own_rated_binary,True,against chance
+29,0.011904761904761904,B,b12,primary,own_rated_binary,True,against chance
+30,0.023809523809523808,B,b12,primary,own_rated_binary,True,against chance
+31,0.023809523809523808,B,b12,primary,own_rated_binary,True,against chance
+17,-0.0037037037037037004,B,b12,primary,own_three,True,against chance
+18,0.013888888888888892,B,b12,primary,own_three,True,against chance
+19,0.007407407407407409,B,b12,primary,own_three,True,against chance
+20,-0.025925925925925925,B,b12,primary,own_three,True,against chance
+21,-0.027777777777777776,B,b12,primary,own_three,True,against chance
+22,0.007407407407407409,B,b12,primary,own_three,True,against chance
+23,0.020370370370370372,B,b12,primary,own_three,True,against chance
+24,0.020370370370370372,B,b12,primary,own_three,True,against chance
+25,0.007407407407407409,B,b12,primary,own_three,True,against chance
+26,-0.025925925925925925,B,b12,primary,own_three,True,against chance
+27,0.05555555555555556,B,b12,primary,own_three,True,against chance
+28,0.05185185185185186,B,b12,primary,own_three,True,against chance
+29,-0.007407407407407408,B,b12,primary,own_three,True,against chance
+30,0.029629629629629634,B,b12,primary,own_three,True,against chance
+31,-0.037037037037037035,B,b12,primary,own_three,True,against chance
+17,0.015838631391851245,B,b12,sensitivity,own_binary,False,against chance
+18,0.022051032266885425,B,b12,sensitivity,own_binary,False,against chance
+19,0.013586956521739132,B,b12,sensitivity,own_binary,False,against chance
+20,0.016402618266338532,B,b12,sensitivity,own_binary,False,against chance
+21,0.014732020782061797,B,b12,sensitivity,own_binary,False,against chance
+22,0.017295597484276733,B,b12,sensitivity,own_binary,False,against chance
+23,0.0003119018321028179,B,b12,sensitivity,own_binary,False,against chance
+24,0.005067336614711513,B,b12,sensitivity,own_binary,False,against chance
+25,0.017295597484276733,B,b12,sensitivity,own_binary,False,against chance
+26,0.0003674459939841386,B,b12,sensitivity,own_binary,False,against chance
+27,0.015723270440251572,B,b12,sensitivity,own_binary,False,against chance
+28,0.03495864096253762,B,b12,sensitivity,own_binary,False,against chance
+29,0.019799357396773312,B,b12,sensitivity,own_binary,False,against chance
+30,0.03427929313645066,B,b12,sensitivity,own_binary,False,against chance
+31,0.03020320617992891,B,b12,sensitivity,own_binary,False,against chance
+17,0.023809523809523808,B,b12,sensitivity,own_rated_binary,False,against chance
+18,0.0,B,b12,sensitivity,own_rated_binary,False,against chance
+19,0.0,B,b12,sensitivity,own_rated_binary,False,against chance
+20,-0.023809523809523808,B,b12,sensitivity,own_rated_binary,False,against chance
+21,-0.0625,B,b12,sensitivity,own_rated_binary,False,against chance
+22,0.0,B,b12,sensitivity,own_rated_binary,False,against chance
+23,0.019345238095238096,B,b12,sensitivity,own_rated_binary,False,against chance
+24,0.019345238095238096,B,b12,sensitivity,own_rated_binary,False,against chance
+25,0.0,B,b12,sensitivity,own_rated_binary,False,against chance
+26,0.023809523809523808,B,b12,sensitivity,own_rated_binary,False,against chance
+27,0.0625,B,b12,sensitivity,own_rated_binary,False,against chance
+28,0.023809523809523808,B,b12,sensitivity,own_rated_binary,False,against chance
+29,0.011904761904761904,B,b12,sensitivity,own_rated_binary,False,against chance
+30,0.023809523809523808,B,b12,sensitivity,own_rated_binary,False,against chance
+31,0.023809523809523808,B,b12,sensitivity,own_rated_binary,False,against chance
+17,-0.0037037037037037004,B,b12,sensitivity,own_three,False,against chance
+18,0.013888888888888892,B,b12,sensitivity,own_three,False,against chance
+19,0.007407407407407409,B,b12,sensitivity,own_three,False,against chance
+20,-0.025925925925925925,B,b12,sensitivity,own_three,False,against chance
+21,-0.027777777777777776,B,b12,sensitivity,own_three,False,against chance
+22,0.007407407407407409,B,b12,sensitivity,own_three,False,against chance
+23,0.020370370370370372,B,b12,sensitivity,own_three,False,against chance
+24,0.020370370370370372,B,b12,sensitivity,own_three,False,against chance
+25,0.007407407407407409,B,b12,sensitivity,own_three,False,against chance
+26,-0.0037037037037037004,B,b12,sensitivity,own_three,False,against chance
+27,0.05555555555555556,B,b12,sensitivity,own_three,False,against chance
+28,0.05185185185185186,B,b12,sensitivity,own_three,False,against chance
+29,0.014814814814814817,B,b12,sensitivity,own_three,False,against chance
+30,0.029629629629629634,B,b12,sensitivity,own_three,False,against chance
+31,-0.037037037037037035,B,b12,sensitivity,own_three,False,against chance
+17,0.0001153609515996707,B,b23,integrity_check,own_binary,False,against chance
+18,0.022051032266885425,B,b23,integrity_check,own_binary,False,against chance
+19,0.017663043478260868,B,b23,integrity_check,own_binary,False,against chance
+20,0.0006793478260869565,B,b23,integrity_check,own_binary,False,against chance
+21,0.0025037599124965817,B,b23,integrity_check,own_binary,False,against chance
+22,0.03495864096253762,B,b23,integrity_check,own_binary,False,against chance
+23,0.004387988788624559,B,b23,integrity_check,own_binary,False,against chance
+24,0.019235370522286025,B,b23,integrity_check,own_binary,False,against chance
+25,0.017295597484276733,B,b23,integrity_check,own_binary,False,against chance
+26,0.0038624555646704947,B,b23,integrity_check,own_binary,False,against chance
+27,0.015723270440251572,B,b23,integrity_check,own_binary,False,against chance
+28,0.03495864096253762,B,b23,integrity_check,own_binary,False,against chance
+29,0.025234140005468964,B,b23,integrity_check,own_binary,False,against chance
+30,0.03427929313645066,B,b23,integrity_check,own_binary,False,against chance
+31,0.03427929313645066,B,b23,integrity_check,own_binary,False,against chance
+17,0.023809523809523808,B,b23,integrity_check,own_rated_binary,False,against chance
+18,0.0,B,b23,integrity_check,own_rated_binary,False,against chance
+19,0.023809523809523808,B,b23,integrity_check,own_rated_binary,False,against chance
+20,-0.023809523809523808,B,b23,integrity_check,own_rated_binary,False,against chance
+21,-0.0625,B,b23,integrity_check,own_rated_binary,False,against chance
+22,0.0,B,b23,integrity_check,own_rated_binary,False,against chance
+23,0.019345238095238096,B,b23,integrity_check,own_rated_binary,False,against chance
+24,0.043154761904761904,B,b23,integrity_check,own_rated_binary,False,against chance
+25,0.0,B,b23,integrity_check,own_rated_binary,False,against chance
+26,0.0,B,b23,integrity_check,own_rated_binary,False,against chance
+27,0.0625,B,b23,integrity_check,own_rated_binary,False,against chance
+28,0.0,B,b23,integrity_check,own_rated_binary,False,against chance
+29,0.011904761904761904,B,b23,integrity_check,own_rated_binary,False,against chance
+30,0.023809523809523808,B,b23,integrity_check,own_rated_binary,False,against chance
+31,0.023809523809523808,B,b23,integrity_check,own_rated_binary,False,against chance
+17,-0.0037037037037037004,B,b23,integrity_check,own_three,False,against chance
+18,0.013888888888888892,B,b23,integrity_check,own_three,False,against chance
+19,0.029629629629629634,B,b23,integrity_check,own_three,False,against chance
+20,-0.025925925925925925,B,b23,integrity_check,own_three,False,against chance
+21,0.013888888888888892,B,b23,integrity_check,own_three,False,against chance
+22,0.007407407407407409,B,b23,integrity_check,own_three,False,against chance
+23,0.020370370370370372,B,b23,integrity_check,own_three,False,against chance
+24,0.020370370370370372,B,b23,integrity_check,own_three,False,against chance
+25,0.007407407407407409,B,b23,integrity_check,own_three,False,against chance
+26,-0.025925925925925925,B,b23,integrity_check,own_three,False,against chance
+27,0.05555555555555556,B,b23,integrity_check,own_three,False,against chance
+28,-0.0037037037037037004,B,b23,integrity_check,own_three,False,against chance
+29,0.014814814814814817,B,b23,integrity_check,own_three,False,against chance
+30,0.029629629629629634,B,b23,integrity_check,own_three,False,against chance
+31,-0.037037037037037035,B,b23,integrity_check,own_three,False,against chance
+17,0.0001153609515996707,B,b23,primary,own_binary,False,against chance
+18,0.022051032266885425,B,b23,primary,own_binary,False,against chance
+19,0.017663043478260868,B,b23,primary,own_binary,False,against chance
+20,0.0006793478260869565,B,b23,primary,own_binary,False,against chance
+21,0.0025037599124965817,B,b23,primary,own_binary,False,against chance
+22,0.03495864096253762,B,b23,primary,own_binary,False,against chance
+23,0.004387988788624559,B,b23,primary,own_binary,False,against chance
+24,0.019235370522286025,B,b23,primary,own_binary,False,against chance
+25,0.017295597484276733,B,b23,primary,own_binary,False,against chance
+26,0.0038624555646704947,B,b23,primary,own_binary,False,against chance
+27,0.015723270440251572,B,b23,primary,own_binary,False,against chance
+28,0.03495864096253762,B,b23,primary,own_binary,False,against chance
+29,0.025234140005468964,B,b23,primary,own_binary,False,against chance
+30,0.03427929313645066,B,b23,primary,own_binary,False,against chance
+31,0.03427929313645066,B,b23,primary,own_binary,False,against chance
+17,0.023809523809523808,B,b23,primary,own_rated_binary,False,against chance
+18,0.0,B,b23,primary,own_rated_binary,False,against chance
+19,0.023809523809523808,B,b23,primary,own_rated_binary,False,against chance
+20,-0.023809523809523808,B,b23,primary,own_rated_binary,False,against chance
+21,-0.0625,B,b23,primary,own_rated_binary,False,against chance
+22,0.0,B,b23,primary,own_rated_binary,False,against chance
+23,0.019345238095238096,B,b23,primary,own_rated_binary,False,against chance
+24,0.043154761904761904,B,b23,primary,own_rated_binary,False,against chance
+25,0.0,B,b23,primary,own_rated_binary,False,against chance
+26,0.0,B,b23,primary,own_rated_binary,False,against chance
+27,0.0625,B,b23,primary,own_rated_binary,False,against chance
+28,0.0,B,b23,primary,own_rated_binary,False,against chance
+29,0.011904761904761904,B,b23,primary,own_rated_binary,False,against chance
+30,0.023809523809523808,B,b23,primary,own_rated_binary,False,against chance
+31,0.023809523809523808,B,b23,primary,own_rated_binary,False,against chance
+17,-0.0037037037037037004,B,b23,primary,own_three,False,against chance
+18,0.013888888888888892,B,b23,primary,own_three,False,against chance
+19,0.029629629629629634,B,b23,primary,own_three,False,against chance
+20,-0.025925925925925925,B,b23,primary,own_three,False,against chance
+21,0.013888888888888892,B,b23,primary,own_three,False,against chance
+22,0.007407407407407409,B,b23,primary,own_three,False,against chance
+23,0.020370370370370372,B,b23,primary,own_three,False,against chance
+24,0.020370370370370372,B,b23,primary,own_three,False,against chance
+25,0.007407407407407409,B,b23,primary,own_three,False,against chance
+26,-0.025925925925925925,B,b23,primary,own_three,False,against chance
+27,0.05555555555555556,B,b23,primary,own_three,False,against chance
+28,-0.0037037037037037004,B,b23,primary,own_three,False,against chance
+29,0.014814814814814817,B,b23,primary,own_three,False,against chance
+30,0.029629629629629634,B,b23,primary,own_three,False,against chance
+31,-0.037037037037037035,B,b23,primary,own_three,False,against chance
+17,0.0001153609515996707,B,b23,sensitivity,own_binary,False,against chance
+18,0.003183107738583538,B,b23,sensitivity,own_binary,False,against chance
+19,0.017663043478260868,B,b23,sensitivity,own_binary,False,against chance
+20,0.0006793478260869565,B,b23,sensitivity,own_binary,False,against chance
+21,0.014732020782061797,B,b23,sensitivity,own_binary,False,against chance
+22,0.03495864096253762,B,b23,sensitivity,own_binary,False,against chance
+23,0.009822771397320207,B,b23,sensitivity,own_binary,False,against chance
+24,0.019235370522286025,B,b23,sensitivity,own_binary,False,against chance
+25,0.017295597484276733,B,b23,sensitivity,own_binary,False,against chance
+26,0.01609071643423571,B,b23,sensitivity,own_binary,False,against chance
+27,0.021158053048947224,B,b23,sensitivity,own_binary,False,against chance
+28,0.03495864096253762,B,b23,sensitivity,own_binary,False,against chance
+29,0.025234140005468964,B,b23,sensitivity,own_binary,False,against chance
+30,0.03427929313645066,B,b23,sensitivity,own_binary,False,against chance
+31,0.03427929313645066,B,b23,sensitivity,own_binary,False,against chance
+17,0.023809523809523808,B,b23,sensitivity,own_rated_binary,False,against chance
+18,0.0,B,b23,sensitivity,own_rated_binary,False,against chance
+19,0.023809523809523808,B,b23,sensitivity,own_rated_binary,False,against chance
+20,-0.023809523809523808,B,b23,sensitivity,own_rated_binary,False,against chance
+21,-0.0625,B,b23,sensitivity,own_rated_binary,False,against chance
+22,0.023809523809523808,B,b23,sensitivity,own_rated_binary,False,against chance
+23,0.019345238095238096,B,b23,sensitivity,own_rated_binary,False,against chance
+24,-0.019345238095238096,B,b23,sensitivity,own_rated_binary,False,against chance
+25,0.0,B,b23,sensitivity,own_rated_binary,False,against chance
+26,0.023809523809523808,B,b23,sensitivity,own_rated_binary,False,against chance
+27,0.0625,B,b23,sensitivity,own_rated_binary,False,against chance
+28,0.023809523809523808,B,b23,sensitivity,own_rated_binary,False,against chance
+29,0.011904761904761904,B,b23,sensitivity,own_rated_binary,False,against chance
+30,0.023809523809523808,B,b23,sensitivity,own_rated_binary,False,against chance
+31,0.023809523809523808,B,b23,sensitivity,own_rated_binary,False,against chance
+17,0.029629629629629634,B,b23,sensitivity,own_three,False,against chance
+18,0.013888888888888892,B,b23,sensitivity,own_three,False,against chance
+19,-0.014814814814814815,B,b23,sensitivity,own_three,False,against chance
+20,-0.025925925925925925,B,b23,sensitivity,own_three,False,against chance
+21,-0.027777777777777776,B,b23,sensitivity,own_three,False,against chance
+22,0.007407407407407409,B,b23,sensitivity,own_three,False,against chance
+23,0.020370370370370372,B,b23,sensitivity,own_three,False,against chance
+24,0.000925925925925929,B,b23,sensitivity,own_three,False,against chance
+25,-0.014814814814814815,B,b23,sensitivity,own_three,False,against chance
+26,0.05185185185185186,B,b23,sensitivity,own_three,False,against chance
+27,0.013888888888888892,B,b23,sensitivity,own_three,False,against chance
+28,-0.025925925925925925,B,b23,sensitivity,own_three,False,against chance
+29,-0.007407407407407408,B,b23,sensitivity,own_three,False,against chance
+30,-0.014814814814814815,B,b23,sensitivity,own_three,False,against chance
+31,0.07407407407407408,B,b23,sensitivity,own_three,False,against chance
+17,0.017197327044025157,C,b12,integrity_check,own_binary,False,against chance
+18,0.011685637134263061,C,b12,integrity_check,own_binary,False,against chance
+19,0.02616557287394039,C,b12,integrity_check,own_binary,False,against chance
+20,0.022768833743505607,C,b12,integrity_check,own_binary,False,against chance
+21,0.017876674870112113,C,b12,integrity_check,own_binary,False,against chance
+22,-0.008442712605961168,C,b12,integrity_check,own_binary,False,against chance
+23,0.007105380092972385,C,b12,integrity_check,own_binary,False,against chance
+24,0.02637920426579163,C,b12,integrity_check,own_binary,False,against chance
+25,0.018654293136450645,C,b12,integrity_check,own_binary,False,against chance
+26,0.02459324582991523,C,b12,integrity_check,own_binary,False,against chance
+27,0.0239523516543615,C,b12,integrity_check,own_binary,False,against chance
+28,0.028669332786436966,C,b12,integrity_check,own_binary,False,against chance
+29,0.025234140005468964,C,b12,integrity_check,own_binary,False,against chance
+30,0.03020320617992891,C,b12,integrity_check,own_binary,False,against chance
+31,0.0193336409625376,C,b12,integrity_check,own_binary,False,against chance
+17,0.023809523809523808,C,b12,integrity_check,own_rated_binary,False,against chance
+18,0.0625,C,b12,integrity_check,own_rated_binary,False,against chance
+19,0.0,C,b12,integrity_check,own_rated_binary,False,against chance
+20,-0.023809523809523808,C,b12,integrity_check,own_rated_binary,False,against chance
+21,0.0,C,b12,integrity_check,own_rated_binary,False,against chance
+22,-0.023809523809523808,C,b12,integrity_check,own_rated_binary,False,against chance
+23,-0.019345238095238096,C,b12,integrity_check,own_rated_binary,False,against chance
+24,0.043154761904761904,C,b12,integrity_check,own_rated_binary,False,against chance
+25,0.023809523809523808,C,b12,integrity_check,own_rated_binary,False,against chance
+26,-0.023809523809523808,C,b12,integrity_check,own_rated_binary,False,against chance
+27,-0.0625,C,b12,integrity_check,own_rated_binary,False,against chance
+28,0.0,C,b12,integrity_check,own_rated_binary,False,against chance
+29,0.011904761904761904,C,b12,integrity_check,own_rated_binary,False,against chance
+30,-0.023809523809523808,C,b12,integrity_check,own_rated_binary,False,against chance
+31,-0.023809523809523808,C,b12,integrity_check,own_rated_binary,False,against chance
+17,0.029629629629629634,C,b12,integrity_check,own_three,False,against chance
+18,0.05555555555555556,C,b12,integrity_check,own_three,False,against chance
+19,0.007407407407407409,C,b12,integrity_check,own_three,False,against chance
+20,0.029629629629629634,C,b12,integrity_check,own_three,False,against chance
+21,0.013888888888888892,C,b12,integrity_check,own_three,False,against chance
+22,-0.014814814814814815,C,b12,integrity_check,own_three,False,against chance
+23,-0.021296296296296296,C,b12,integrity_check,own_three,False,against chance
+24,0.0425925925925926,C,b12,integrity_check,own_three,False,against chance
+25,0.029629629629629634,C,b12,integrity_check,own_three,False,against chance
+26,-0.025925925925925925,C,b12,integrity_check,own_three,False,against chance
+27,-0.027777777777777776,C,b12,integrity_check,own_three,False,against chance
+28,-0.0037037037037037004,C,b12,integrity_check,own_three,False,against chance
+29,-0.007407407407407408,C,b12,integrity_check,own_three,False,against chance
+30,-0.014814814814814815,C,b12,integrity_check,own_three,False,against chance
+31,-0.037037037037037035,C,b12,integrity_check,own_three,False,against chance
+17,0.017197327044025157,C,b12,primary,own_binary,True,against chance
+18,0.010326941482089147,C,b12,primary,own_binary,True,against chance
+19,0.02616557287394039,C,b12,primary,own_binary,True,against chance
+20,0.02276883374350561,C,b12,primary,own_binary,True,against chance
+21,0.017876674870112113,C,b12,primary,own_binary,True,against chance
+22,-0.008442712605961168,C,b12,primary,own_binary,True,against chance
+23,0.007105380092972385,C,b12,primary,own_binary,True,against chance
+24,0.023234550177741318,C,b12,primary,own_binary,True,against chance
+25,0.01593690183210282,C,b12,primary,own_binary,True,against chance
+26,0.030455291222313368,C,b12,primary,own_binary,True,against chance
+27,0.0239523516543615,C,b12,primary,own_binary,True,against chance
+28,0.02238002461033634,C,b12,primary,own_binary,True,against chance
+29,0.025234140005468964,C,b12,primary,own_binary,True,against chance
+30,0.03020320617992891,C,b12,primary,own_binary,True,against chance
+31,0.026127119223407165,C,b12,primary,own_binary,True,against chance
+17,0.023809523809523808,C,b12,primary,own_rated_binary,True,against chance
+18,0.0625,C,b12,primary,own_rated_binary,True,against chance
+19,0.0,C,b12,primary,own_rated_binary,True,against chance
+20,-0.023809523809523808,C,b12,primary,own_rated_binary,True,against chance
+21,0.0,C,b12,primary,own_rated_binary,True,against chance
+22,-0.023809523809523808,C,b12,primary,own_rated_binary,True,against chance
+23,-0.019345238095238096,C,b12,primary,own_rated_binary,True,against chance
+24,0.043154761904761904,C,b12,primary,own_rated_binary,True,against chance
+25,0.023809523809523808,C,b12,primary,own_rated_binary,True,against chance
+26,-0.023809523809523808,C,b12,primary,own_rated_binary,True,against chance
+27,-0.0625,C,b12,primary,own_rated_binary,True,against chance
+28,0.0,C,b12,primary,own_rated_binary,True,against chance
+29,0.011904761904761904,C,b12,primary,own_rated_binary,True,against chance
+30,-0.023809523809523808,C,b12,primary,own_rated_binary,True,against chance
+31,-0.023809523809523808,C,b12,primary,own_rated_binary,True,against chance
+17,0.029629629629629634,C,b12,primary,own_three,True,against chance
+18,0.05555555555555556,C,b12,primary,own_three,True,against chance
+19,0.007407407407407409,C,b12,primary,own_three,True,against chance
+20,0.029629629629629634,C,b12,primary,own_three,True,against chance
+21,0.013888888888888892,C,b12,primary,own_three,True,against chance
+22,-0.014814814814814815,C,b12,primary,own_three,True,against chance
+23,-0.021296296296296296,C,b12,primary,own_three,True,against chance
+24,0.0425925925925926,C,b12,primary,own_three,True,against chance
+25,0.029629629629629634,C,b12,primary,own_three,True,against chance
+26,-0.025925925925925925,C,b12,primary,own_three,True,against chance
+27,-0.027777777777777776,C,b12,primary,own_three,True,against chance
+28,-0.0037037037037037004,C,b12,primary,own_three,True,against chance
+29,-0.007407407407407408,C,b12,primary,own_three,True,against chance
+30,-0.014814814814814815,C,b12,primary,own_three,True,against chance
+31,-0.037037037037037035,C,b12,primary,own_three,True,against chance
+17,0.017197327044025157,C,b12,sensitivity,own_binary,False,against chance
+18,0.010326941482089147,C,b12,sensitivity,own_binary,False,against chance
+19,0.02616557287394039,C,b12,sensitivity,own_binary,False,against chance
+20,0.026844920700027346,C,b12,sensitivity,own_binary,False,against chance
+21,0.014732020782061797,C,b12,sensitivity,own_binary,False,against chance
+22,-0.008442712605961168,C,b12,sensitivity,own_binary,False,against chance
+23,0.007105380092972385,C,b12,sensitivity,own_binary,False,against chance
+24,0.02459324582991523,C,b12,sensitivity,own_binary,False,against chance
+25,0.017295597484276733,C,b12,sensitivity,own_binary,False,against chance
+26,0.030455291222313368,C,b12,sensitivity,own_binary,False,against chance
+27,0.020807697566311182,C,b12,sensitivity,own_binary,False,against chance
+28,0.025524678698386653,C,b12,sensitivity,own_binary,False,against chance
+29,0.025234140005468964,C,b12,sensitivity,own_binary,False,against chance
+30,0.03156190183210282,C,b12,sensitivity,own_binary,False,against chance
+31,0.028844510527754993,C,b12,sensitivity,own_binary,False,against chance
+17,0.023809523809523808,C,b12,sensitivity,own_rated_binary,False,against chance
+18,0.0625,C,b12,sensitivity,own_rated_binary,False,against chance
+19,0.0,C,b12,sensitivity,own_rated_binary,False,against chance
+20,-0.023809523809523808,C,b12,sensitivity,own_rated_binary,False,against chance
+21,0.0,C,b12,sensitivity,own_rated_binary,False,against chance
+22,-0.023809523809523808,C,b12,sensitivity,own_rated_binary,False,against chance
+23,-0.043154761904761904,C,b12,sensitivity,own_rated_binary,False,against chance
+24,0.019345238095238096,C,b12,sensitivity,own_rated_binary,False,against chance
+25,0.023809523809523808,C,b12,sensitivity,own_rated_binary,False,against chance
+26,-0.023809523809523808,C,b12,sensitivity,own_rated_binary,False,against chance
+27,-0.0625,C,b12,sensitivity,own_rated_binary,False,against chance
+28,0.023809523809523808,C,b12,sensitivity,own_rated_binary,False,against chance
+29,0.011904761904761904,C,b12,sensitivity,own_rated_binary,False,against chance
+30,-0.023809523809523808,C,b12,sensitivity,own_rated_binary,False,against chance
+31,-0.023809523809523808,C,b12,sensitivity,own_rated_binary,False,against chance
+17,0.029629629629629634,C,b12,sensitivity,own_three,False,against chance
+18,0.05555555555555556,C,b12,sensitivity,own_three,False,against chance
+19,0.007407407407407409,C,b12,sensitivity,own_three,False,against chance
+20,0.029629629629629634,C,b12,sensitivity,own_three,False,against chance
+21,0.013888888888888892,C,b12,sensitivity,own_three,False,against chance
+22,-0.014814814814814815,C,b12,sensitivity,own_three,False,against chance
+23,-0.021296296296296296,C,b12,sensitivity,own_three,False,against chance
+24,0.020370370370370372,C,b12,sensitivity,own_three,False,against chance
+25,0.029629629629629634,C,b12,sensitivity,own_three,False,against chance
+26,-0.025925925925925925,C,b12,sensitivity,own_three,False,against chance
+27,-0.027777777777777776,C,b12,sensitivity,own_three,False,against chance
+28,-0.0037037037037037004,C,b12,sensitivity,own_three,False,against chance
+29,-0.007407407407407408,C,b12,sensitivity,own_three,False,against chance
+30,-0.014814814814814815,C,b12,sensitivity,own_three,False,against chance
+31,-0.037037037037037035,C,b12,sensitivity,own_three,False,against chance
+17,0.012693977303800931,C,b23,integrity_check,own_binary,False,against chance
+18,0.018479115395132622,C,b23,integrity_check,own_binary,False,against chance
+19,0.017663043478260868,C,b23,integrity_check,own_binary,False,against chance
+20,0.01647952556740498,C,b23,integrity_check,own_binary,False,against chance
+21,0.027310637134263058,C,b23,integrity_check,own_binary,False,against chance
+22,-0.008442712605961168,C,b23,integrity_check,own_binary,False,against chance
+23,0.011181467049494125,C,b23,integrity_check,own_binary,False,against chance
+24,0.025524678698386653,C,b23,integrity_check,own_binary,False,against chance
+25,0.017295597484276733,C,b23,integrity_check,own_binary,False,against chance
+26,0.009297238173366145,C,b23,integrity_check,own_binary,False,against chance
+27,0.030241659830462127,C,b23,integrity_check,own_binary,False,against chance
+28,0.03495864096253762,C,b23,integrity_check,own_binary,False,against chance
+29,0.025234140005468964,C,b23,integrity_check,own_binary,False,against chance
+30,0.03156190183210282,C,b23,integrity_check,own_binary,False,against chance
+31,0.03427929313645066,C,b23,integrity_check,own_binary,False,against chance
+17,0.023809523809523808,C,b23,integrity_check,own_rated_binary,False,against chance
+18,0.0,C,b23,integrity_check,own_rated_binary,False,against chance
+19,0.023809523809523808,C,b23,integrity_check,own_rated_binary,False,against chance
+20,-0.023809523809523808,C,b23,integrity_check,own_rated_binary,False,against chance
+21,0.0,C,b23,integrity_check,own_rated_binary,False,against chance
+22,-0.023809523809523808,C,b23,integrity_check,own_rated_binary,False,against chance
+23,-0.043154761904761904,C,b23,integrity_check,own_rated_binary,False,against chance
+24,0.043154761904761904,C,b23,integrity_check,own_rated_binary,False,against chance
+25,0.023809523809523808,C,b23,integrity_check,own_rated_binary,False,against chance
+26,-0.023809523809523808,C,b23,integrity_check,own_rated_binary,False,against chance
+27,-0.0625,C,b23,integrity_check,own_rated_binary,False,against chance
+28,0.023809523809523808,C,b23,integrity_check,own_rated_binary,False,against chance
+29,0.011904761904761904,C,b23,integrity_check,own_rated_binary,False,against chance
+30,-0.023809523809523808,C,b23,integrity_check,own_rated_binary,False,against chance
+31,-0.023809523809523808,C,b23,integrity_check,own_rated_binary,False,against chance
+17,0.029629629629629634,C,b23,integrity_check,own_three,False,against chance
+18,0.05555555555555556,C,b23,integrity_check,own_three,False,against chance
+19,0.007407407407407409,C,b23,integrity_check,own_three,False,against chance
+20,0.029629629629629634,C,b23,integrity_check,own_three,False,against chance
+21,0.013888888888888892,C,b23,integrity_check,own_three,False,against chance
+22,-0.014814814814814815,C,b23,integrity_check,own_three,False,against chance
+23,-0.021296296296296296,C,b23,integrity_check,own_three,False,against chance
+24,0.0425925925925926,C,b23,integrity_check,own_three,False,against chance
+25,0.029629629629629634,C,b23,integrity_check,own_three,False,against chance
+26,-0.025925925925925925,C,b23,integrity_check,own_three,False,against chance
+27,-0.027777777777777776,C,b23,integrity_check,own_three,False,against chance
+28,-0.0037037037037037004,C,b23,integrity_check,own_three,False,against chance
+29,-0.007407407407407408,C,b23,integrity_check,own_three,False,against chance
+30,-0.014814814814814815,C,b23,integrity_check,own_three,False,against chance
+31,-0.037037037037037035,C,b23,integrity_check,own_three,False,against chance
+17,0.012693977303800931,C,b23,primary,own_binary,False,against chance
+18,0.015761724090784798,C,b23,primary,own_binary,False,against chance
+19,0.017663043478260868,C,b23,primary,own_binary,False,against chance
+20,0.014693567131528577,C,b23,primary,own_binary,False,against chance
+21,0.027310637134263058,C,b23,primary,own_binary,False,against chance
+22,0.008288898003828277,C,b23,primary,own_binary,False,against chance
+23,0.008464075745146297,C,b23,primary,own_binary,False,against chance
+24,0.02238002461033634,C,b23,primary,own_binary,False,against chance
+25,0.017295597484276733,C,b23,primary,own_binary,False,against chance
+26,0.012014629477713971,C,b23,primary,own_binary,False,against chance
+27,0.033386313918512454,C,b23,primary,own_binary,False,against chance
+28,0.03495864096253762,C,b23,primary,own_binary,False,against chance
+29,0.025234140005468964,C,b23,primary,own_binary,False,against chance
+30,0.03156190183210282,C,b23,primary,own_binary,False,against chance
+31,0.03427929313645066,C,b23,primary,own_binary,False,against chance
+17,0.023809523809523808,C,b23,primary,own_rated_binary,False,against chance
+18,0.0,C,b23,primary,own_rated_binary,False,against chance
+19,0.023809523809523808,C,b23,primary,own_rated_binary,False,against chance
+20,-0.023809523809523808,C,b23,primary,own_rated_binary,False,against chance
+21,0.0,C,b23,primary,own_rated_binary,False,against chance
+22,-0.023809523809523808,C,b23,primary,own_rated_binary,False,against chance
+23,-0.043154761904761904,C,b23,primary,own_rated_binary,False,against chance
+24,0.043154761904761904,C,b23,primary,own_rated_binary,False,against chance
+25,0.023809523809523808,C,b23,primary,own_rated_binary,False,against chance
+26,-0.023809523809523808,C,b23,primary,own_rated_binary,False,against chance
+27,-0.0625,C,b23,primary,own_rated_binary,False,against chance
+28,0.023809523809523808,C,b23,primary,own_rated_binary,False,against chance
+29,0.011904761904761904,C,b23,primary,own_rated_binary,False,against chance
+30,-0.023809523809523808,C,b23,primary,own_rated_binary,False,against chance
+31,-0.023809523809523808,C,b23,primary,own_rated_binary,False,against chance
+17,0.029629629629629634,C,b23,primary,own_three,False,against chance
+18,0.05555555555555556,C,b23,primary,own_three,False,against chance
+19,0.007407407407407409,C,b23,primary,own_three,False,against chance
+20,0.029629629629629634,C,b23,primary,own_three,False,against chance
+21,0.013888888888888892,C,b23,primary,own_three,False,against chance
+22,-0.014814814814814815,C,b23,primary,own_three,False,against chance
+23,-0.021296296296296296,C,b23,primary,own_three,False,against chance
+24,0.0425925925925926,C,b23,primary,own_three,False,against chance
+25,0.029629629629629634,C,b23,primary,own_three,False,against chance
+26,-0.025925925925925925,C,b23,primary,own_three,False,against chance
+27,-0.027777777777777776,C,b23,primary,own_three,False,against chance
+28,-0.0037037037037037004,C,b23,primary,own_three,False,against chance
+29,-0.007407407407407408,C,b23,primary,own_three,False,against chance
+30,-0.014814814814814815,C,b23,primary,own_three,False,against chance
+31,-0.037037037037037035,C,b23,primary,own_three,False,against chance
+17,0.017197327044025157,C,b23,sensitivity,own_binary,False,against chance
+18,-0.009045153130981677,C,b23,sensitivity,own_binary,False,against chance
+19,0.030241659830462127,C,b23,sensitivity,own_binary,False,against chance
+20,0.023273003828274543,C,b23,sensitivity,own_binary,False,against chance
+21,0.027310637134263058,C,b23,sensitivity,own_binary,False,against chance
+22,-0.008442712605961168,C,b23,sensitivity,own_binary,False,against chance
+23,0.015257554006015861,C,b23,sensitivity,own_binary,False,against chance
+24,0.02416598304621274,C,b23,sensitivity,own_binary,False,against chance
+25,0.020012988788624557,C,b23,sensitivity,own_binary,False,against chance
+26,0.027737899917965544,C,b23,sensitivity,own_binary,False,against chance
+27,0.008229081214109923,C,b23,sensitivity,own_binary,False,against chance
+28,0.0066567541700847666,C,b23,sensitivity,own_binary,False,against chance
+29,7.690730106644714e-05,C,b23,sensitivity,own_binary,False,against chance
+30,0.022051032266885425,C,b23,sensitivity,own_binary,False,against chance
+31,0.012540162701668037,C,b23,sensitivity,own_binary,False,against chance
+17,0.023809523809523808,C,b23,sensitivity,own_rated_binary,False,against chance
+18,0.0625,C,b23,sensitivity,own_rated_binary,False,against chance
+19,0.0,C,b23,sensitivity,own_rated_binary,False,against chance
+20,-0.023809523809523808,C,b23,sensitivity,own_rated_binary,False,against chance
+21,0.0,C,b23,sensitivity,own_rated_binary,False,against chance
+22,-0.023809523809523808,C,b23,sensitivity,own_rated_binary,False,against chance
+23,-0.043154761904761904,C,b23,sensitivity,own_rated_binary,False,against chance
+24,0.019345238095238096,C,b23,sensitivity,own_rated_binary,False,against chance
+25,0.023809523809523808,C,b23,sensitivity,own_rated_binary,False,against chance
+26,-0.023809523809523808,C,b23,sensitivity,own_rated_binary,False,against chance
+27,-0.0625,C,b23,sensitivity,own_rated_binary,False,against chance
+28,0.023809523809523808,C,b23,sensitivity,own_rated_binary,False,against chance
+29,0.011904761904761904,C,b23,sensitivity,own_rated_binary,False,against chance
+30,-0.023809523809523808,C,b23,sensitivity,own_rated_binary,False,against chance
+31,-0.023809523809523808,C,b23,sensitivity,own_rated_binary,False,against chance
+17,0.029629629629629634,C,b23,sensitivity,own_three,False,against chance
+18,0.05555555555555556,C,b23,sensitivity,own_three,False,against chance
+19,0.007407407407407409,C,b23,sensitivity,own_three,False,against chance
+20,0.029629629629629634,C,b23,sensitivity,own_three,False,against chance
+21,0.013888888888888892,C,b23,sensitivity,own_three,False,against chance
+22,-0.014814814814814815,C,b23,sensitivity,own_three,False,against chance
+23,-0.021296296296296296,C,b23,sensitivity,own_three,False,against chance
+24,0.020370370370370372,C,b23,sensitivity,own_three,False,against chance
+25,0.029629629629629634,C,b23,sensitivity,own_three,False,against chance
+26,-0.025925925925925925,C,b23,sensitivity,own_three,False,against chance
+27,-0.027777777777777776,C,b23,sensitivity,own_three,False,against chance
+28,-0.0037037037037037004,C,b23,sensitivity,own_three,False,against chance
+29,-0.007407407407407408,C,b23,sensitivity,own_three,False,against chance
+30,-0.014814814814814815,C,b23,sensitivity,own_three,False,against chance
+31,-0.037037037037037035,C,b23,sensitivity,own_three,False,against chance
+17,0.008617890347279191,EEGNet,,integrity_check,own_binary,False,against chance
+18,-0.0175476825266612,EEGNet,,integrity_check,own_binary,False,against chance
+19,-0.005357875307629205,EEGNet,,integrity_check,own_binary,False,against chance
+20,0.0011835179108558923,EEGNet,,integrity_check,own_binary,False,against chance
+21,0.008365805304894721,EEGNet,,integrity_check,own_binary,False,against chance
+22,0.008365805304894723,EEGNet,,integrity_check,own_binary,False,against chance
+23,-0.008968245829915232,EEGNet,,integrity_check,own_binary,False,against chance
+24,0.009724500957068635,EEGNet,,integrity_check,own_binary,False,against chance
+25,0.003435192780968006,EEGNet,,integrity_check,own_binary,False,against chance
+26,0.00436662564943943,EEGNet,,integrity_check,own_binary,False,against chance
+27,-0.0003503554826360415,EEGNet,,integrity_check,own_binary,False,against chance
+28,0.00615258408531583,EEGNet,,integrity_check,own_binary,False,against chance
+29,-0.0017859584358764016,EEGNet,,integrity_check,own_binary,False,against chance
+30,3.845365053322357e-05,EEGNet,,integrity_check,own_binary,False,against chance
+31,-0.005319421657095981,EEGNet,,integrity_check,own_binary,False,against chance
+17,-0.023809523809523808,EEGNet,,integrity_check,own_rated_binary,False,against chance
+18,0.0,EEGNet,,integrity_check,own_rated_binary,False,against chance
+19,0.023809523809523808,EEGNet,,integrity_check,own_rated_binary,False,against chance
+20,-0.023809523809523808,EEGNet,,integrity_check,own_rated_binary,False,against chance
+21,0.0625,EEGNet,,integrity_check,own_rated_binary,False,against chance
+22,0.0,EEGNet,,integrity_check,own_rated_binary,False,against chance
+23,0.019345238095238096,EEGNet,,integrity_check,own_rated_binary,False,against chance
+24,0.019345238095238096,EEGNet,,integrity_check,own_rated_binary,False,against chance
+25,0.0,EEGNet,,integrity_check,own_rated_binary,False,against chance
+26,-0.023809523809523808,EEGNet,,integrity_check,own_rated_binary,False,against chance
+27,-0.0625,EEGNet,,integrity_check,own_rated_binary,False,against chance
+28,-0.023809523809523808,EEGNet,,integrity_check,own_rated_binary,False,against chance
+29,-0.011904761904761904,EEGNet,,integrity_check,own_rated_binary,False,against chance
+30,0.0,EEGNet,,integrity_check,own_rated_binary,False,against chance
+31,0.023809523809523808,EEGNet,,integrity_check,own_rated_binary,False,against chance
+17,-0.025925925925925925,EEGNet,,integrity_check,own_three,False,against chance
+18,0.013888888888888892,EEGNet,,integrity_check,own_three,False,against chance
+19,0.007407407407407409,EEGNet,,integrity_check,own_three,False,against chance
+20,-0.025925925925925925,EEGNet,,integrity_check,own_three,False,against chance
+21,0.05555555555555556,EEGNet,,integrity_check,own_three,False,against chance
+22,-0.014814814814814815,EEGNet,,integrity_check,own_three,False,against chance
+23,0.020370370370370372,EEGNet,,integrity_check,own_three,False,against chance
+24,-0.021296296296296296,EEGNet,,integrity_check,own_three,False,against chance
+25,0.007407407407407409,EEGNet,,integrity_check,own_three,False,against chance
+26,0.05185185185185186,EEGNet,,integrity_check,own_three,False,against chance
+27,-0.027777777777777776,EEGNet,,integrity_check,own_three,False,against chance
+28,-0.025925925925925925,EEGNet,,integrity_check,own_three,False,against chance
+29,-0.007407407407407408,EEGNet,,integrity_check,own_three,False,against chance
+30,0.007407407407407409,EEGNet,,integrity_check,own_three,False,against chance
+31,0.018518518518518524,EEGNet,,integrity_check,own_three,False,against chance
+17,0.011762544435329505,EEGNet,,primary,own_binary,True,against chance
+18,-0.018051852611430132,EEGNet,,primary,own_binary,True,against chance
+19,0.0022901285206453374,EEGNet,,primary,own_binary,True,against chance
+20,0.005259604867377633,EEGNet,,primary,own_binary,True,against chance
+21,0.005221151216844407,EEGNet,,primary,own_binary,True,against chance
+22,-0.0032813781788351127,EEGNet,,primary,own_binary,True,against chance
+23,-0.008540983046212742,EEGNet,,primary,own_binary,True,against chance
+24,0.015586546349466775,EEGNet,,primary,own_binary,True,against chance
+25,0.010151763740771123,EEGNet,,primary,own_binary,True,against chance
+26,0.0016492343450916045,EEGNet,,primary,own_binary,True,against chance
+27,0.00508442712605961,EEGNet,,primary,own_binary,True,against chance
+28,0.015586546349466775,EEGNet,,primary,own_binary,True,against chance
+29,0.001358695652173913,EEGNet,,primary,own_binary,True,against chance
+30,0.008617890347279188,EEGNet,,primary,own_binary,True,against chance
+31,-0.001670597484276731,EEGNet,,primary,own_binary,True,against chance
+17,-0.023809523809523808,EEGNet,,primary,own_rated_binary,True,against chance
+18,0.0,EEGNet,,primary,own_rated_binary,True,against chance
+19,0.023809523809523808,EEGNet,,primary,own_rated_binary,True,against chance
+20,-0.023809523809523808,EEGNet,,primary,own_rated_binary,True,against chance
+21,0.0625,EEGNet,,primary,own_rated_binary,True,against chance
+22,0.0,EEGNet,,primary,own_rated_binary,True,against chance
+23,0.019345238095238096,EEGNet,,primary,own_rated_binary,True,against chance
+24,0.019345238095238096,EEGNet,,primary,own_rated_binary,True,against chance
+25,0.0,EEGNet,,primary,own_rated_binary,True,against chance
+26,-0.023809523809523808,EEGNet,,primary,own_rated_binary,True,against chance
+27,-0.0625,EEGNet,,primary,own_rated_binary,True,against chance
+28,-0.023809523809523808,EEGNet,,primary,own_rated_binary,True,against chance
+29,-0.011904761904761904,EEGNet,,primary,own_rated_binary,True,against chance
+30,0.0,EEGNet,,primary,own_rated_binary,True,against chance
+31,0.023809523809523808,EEGNet,,primary,own_rated_binary,True,against chance
+17,-0.025925925925925925,EEGNet,,primary,own_three,True,against chance
+18,0.013888888888888892,EEGNet,,primary,own_three,True,against chance
+19,0.007407407407407409,EEGNet,,primary,own_three,True,against chance
+20,-0.025925925925925925,EEGNet,,primary,own_three,True,against chance
+21,0.05555555555555556,EEGNet,,primary,own_three,True,against chance
+22,-0.014814814814814815,EEGNet,,primary,own_three,True,against chance
+23,0.020370370370370372,EEGNet,,primary,own_three,True,against chance
+24,-0.021296296296296296,EEGNet,,primary,own_three,True,against chance
+25,0.007407407407407409,EEGNet,,primary,own_three,True,against chance
+26,0.05185185185185186,EEGNet,,primary,own_three,True,against chance
+27,-0.027777777777777776,EEGNet,,primary,own_three,True,against chance
+28,-0.025925925925925925,EEGNet,,primary,own_three,True,against chance
+29,-0.007407407407407408,EEGNet,,primary,own_three,True,against chance
+30,0.007407407407407409,EEGNet,,primary,own_three,True,against chance
+31,0.018518518518518524,EEGNet,,primary,own_three,True,against chance
+17,0.008617890347279191,EEGNet,,sensitivity,own_binary,False,against chance
+18,-0.019410548263604045,EEGNet,,sensitivity,own_binary,False,against chance
+19,-0.01028848783155592,EEGNet,,sensitivity,own_binary,False,against chance
+20,0.007045563303254034,EEGNet,,sensitivity,own_binary,False,against chance
+21,0.0016492343450916045,EEGNet,,sensitivity,own_binary,False,against chance
+22,-0.004212811047306536,EEGNet,,sensitivity,own_binary,False,against chance
+23,-0.004037633305988516,EEGNet,,sensitivity,own_binary,False,against chance
+24,0.0183039376538146,EEGNet,,sensitivity,own_binary,False,against chance
+25,0.008365805304894721,EEGNet,,sensitivity,own_binary,False,against chance
+26,0.011083196609242549,EEGNet,,sensitivity,own_binary,False,against chance
+27,0.011373735302160237,EEGNet,,sensitivity,own_binary,False,against chance
+28,0.01065593382554006,EEGNet,,sensitivity,own_binary,False,against chance
+29,0.004076086956521739,EEGNet,,sensitivity,own_binary,False,against chance
+30,0.0072591946951052755,EEGNet,,sensitivity,own_binary,False,against chance
+31,0.0014740566037735837,EEGNet,,sensitivity,own_binary,False,against chance
+17,-0.023809523809523808,EEGNet,,sensitivity,own_rated_binary,False,against chance
+18,0.0,EEGNet,,sensitivity,own_rated_binary,False,against chance
+19,0.023809523809523808,EEGNet,,sensitivity,own_rated_binary,False,against chance
+20,-0.023809523809523808,EEGNet,,sensitivity,own_rated_binary,False,against chance
+21,-0.0625,EEGNet,,sensitivity,own_rated_binary,False,against chance
+22,0.023809523809523808,EEGNet,,sensitivity,own_rated_binary,False,against chance
+23,0.043154761904761904,EEGNet,,sensitivity,own_rated_binary,False,against chance
+24,-0.043154761904761904,EEGNet,,sensitivity,own_rated_binary,False,against chance
+25,0.0,EEGNet,,sensitivity,own_rated_binary,False,against chance
+26,0.0,EEGNet,,sensitivity,own_rated_binary,False,against chance
+27,-0.0625,EEGNet,,sensitivity,own_rated_binary,False,against chance
+28,-0.023809523809523808,EEGNet,,sensitivity,own_rated_binary,False,against chance
+29,-0.011904761904761904,EEGNet,,sensitivity,own_rated_binary,False,against chance
+30,0.0,EEGNet,,sensitivity,own_rated_binary,False,against chance
+31,0.023809523809523808,EEGNet,,sensitivity,own_rated_binary,False,against chance
+17,-0.025925925925925925,EEGNet,,sensitivity,own_three,False,against chance
+18,0.05555555555555556,EEGNet,,sensitivity,own_three,False,against chance
+19,0.007407407407407409,EEGNet,,sensitivity,own_three,False,against chance
+20,-0.025925925925925925,EEGNet,,sensitivity,own_three,False,against chance
+21,0.05555555555555556,EEGNet,,sensitivity,own_three,False,against chance
+22,0.007407407407407409,EEGNet,,sensitivity,own_three,False,against chance
+23,0.020370370370370372,EEGNet,,sensitivity,own_three,False,against chance
+24,-0.021296296296296296,EEGNet,,sensitivity,own_three,False,against chance
+25,-0.014814814814814815,EEGNet,,sensitivity,own_three,False,against chance
+26,-0.025925925925925925,EEGNet,,sensitivity,own_three,False,against chance
+27,0.013888888888888892,EEGNet,,sensitivity,own_three,False,against chance
+28,-0.025925925925925925,EEGNet,,sensitivity,own_three,False,against chance
+29,-0.007407407407407408,EEGNet,,sensitivity,own_three,False,against chance
+30,0.007407407407407409,EEGNet,,sensitivity,own_three,False,against chance
+31,-0.037037037037037035,EEGNet,,sensitivity,own_three,False,against chance
+17,0.006327761826633853,L,,primary,own_binary,True,against chance
+18,0.006678117309269895,L,,primary,own_binary,True,against chance
+19,0.018944831829368337,L,,primary,own_binary,True,against chance
+20,0.018265484003281377,L,,primary,own_binary,True,against chance
+21,0.02273038009297238,L,,primary,own_binary,True,against chance
+22,0.0012219715613891158,L,,primary,own_binary,True,against chance
+23,0.0053963289581624285,L,,primary,own_binary,True,against chance
+24,0.017799767569045666,L,,primary,own_binary,True,against chance
+25,-0.011083196609242549,L,,primary,own_binary,True,against chance
+26,0.009647593656002188,L,,primary,own_binary,True,against chance
+27,0.027524268526114302,L,,primary,own_binary,True,against chance
+28,0.005221151216844407,L,,primary,own_binary,True,against chance
+29,0.014868744872846597,L,,primary,own_binary,True,against chance
+30,0.016616249658189777,L,,primary,own_binary,True,against chance
+31,0.015411368608148754,L,,primary,own_binary,True,against chance
+17,0.023809523809523808,L,,primary,own_rated_binary,True,against chance
+18,0.0,L,,primary,own_rated_binary,True,against chance
+19,0.023809523809523808,L,,primary,own_rated_binary,True,against chance
+20,0.023809523809523808,L,,primary,own_rated_binary,True,against chance
+21,0.0,L,,primary,own_rated_binary,True,against chance
+22,0.0,L,,primary,own_rated_binary,True,against chance
+23,0.043154761904761904,L,,primary,own_rated_binary,True,against chance
+24,-0.019345238095238096,L,,primary,own_rated_binary,True,against chance
+25,0.023809523809523808,L,,primary,own_rated_binary,True,against chance
+26,0.023809523809523808,L,,primary,own_rated_binary,True,against chance
+27,-0.0625,L,,primary,own_rated_binary,True,against chance
+28,0.0,L,,primary,own_rated_binary,True,against chance
+29,0.011904761904761904,L,,primary,own_rated_binary,True,against chance
+30,0.023809523809523808,L,,primary,own_rated_binary,True,against chance
+31,0.0,L,,primary,own_rated_binary,True,against chance
+17,-0.0037037037037037004,L,,primary,own_three,True,against chance
+18,0.013888888888888892,L,,primary,own_three,True,against chance
+19,0.029629629629629634,L,,primary,own_three,True,against chance
+20,-0.0037037037037037004,L,,primary,own_three,True,against chance
+21,-0.027777777777777776,L,,primary,own_three,True,against chance
+22,0.029629629629629634,L,,primary,own_three,True,against chance
+23,0.000925925925925929,L,,primary,own_three,True,against chance
+24,0.000925925925925929,L,,primary,own_three,True,against chance
+25,0.029629629629629634,L,,primary,own_three,True,against chance
+26,-0.0037037037037037004,L,,primary,own_three,True,against chance
+27,-0.027777777777777776,L,,primary,own_three,True,against chance
+28,0.05185185185185186,L,,primary,own_three,True,against chance
+29,0.014814814814814817,L,,primary,own_three,True,against chance
+30,0.029629629629629634,L,,primary,own_three,True,against chance
+31,-0.037037037037037035,L,,primary,own_three,True,against chance
+17,0.005319421657095981,Q,b12,primary,own_binary,True,against chance
+18,0.008464075745146295,Q,b12,primary,own_binary,True,against chance
+19,-0.001939773038009296,Q,b12,primary,own_binary,True,against chance
+20,-0.010694387476073281,Q,b12,primary,own_binary,True,against chance
+21,0.0009912496581897744,Q,b12,primary,own_binary,True,against chance
+22,-0.00436662564943943,Q,b12,primary,own_binary,True,against chance
+23,-0.010403848783155591,Q,b12,primary,own_binary,True,against chance
+24,0.0009912496581897744,Q,b12,primary,own_binary,True,against chance
+25,-0.0003674459939841386,Q,b12,primary,own_binary,True,against chance
+26,-0.0066567541700847666,Q,b12,primary,own_binary,True,against chance
+27,-0.00508442712605961,Q,b12,primary,own_binary,True,against chance
+28,-0.0035121000820344532,Q,b12,primary,own_binary,True,against chance
+29,-7.690730106644714e-05,Q,b12,primary,own_binary,True,against chance
+30,0.0003119018321028179,Q,b12,primary,own_binary,True,against chance
+31,0.0003119018321028179,Q,b12,primary,own_binary,True,against chance
+17,0.023809523809523808,Q,b12,primary,own_rated_binary,True,against chance
+18,0.0,Q,b12,primary,own_rated_binary,True,against chance
+19,0.0,Q,b12,primary,own_rated_binary,True,against chance
+20,0.023809523809523808,Q,b12,primary,own_rated_binary,True,against chance
+21,0.0,Q,b12,primary,own_rated_binary,True,against chance
+22,-0.023809523809523808,Q,b12,primary,own_rated_binary,True,against chance
+23,-0.043154761904761904,Q,b12,primary,own_rated_binary,True,against chance
+24,0.019345238095238096,Q,b12,primary,own_rated_binary,True,against chance
+25,0.023809523809523808,Q,b12,primary,own_rated_binary,True,against chance
+26,-0.023809523809523808,Q,b12,primary,own_rated_binary,True,against chance
+27,-0.0625,Q,b12,primary,own_rated_binary,True,against chance
+28,-0.023809523809523808,Q,b12,primary,own_rated_binary,True,against chance
+29,0.011904761904761904,Q,b12,primary,own_rated_binary,True,against chance
+30,-0.023809523809523808,Q,b12,primary,own_rated_binary,True,against chance
+31,-0.023809523809523808,Q,b12,primary,own_rated_binary,True,against chance
+17,-0.025925925925925925,Q,b12,primary,own_three,True,against chance
+18,0.05555555555555556,Q,b12,primary,own_three,True,against chance
+19,-0.014814814814814815,Q,b12,primary,own_three,True,against chance
+20,0.029629629629629634,Q,b12,primary,own_three,True,against chance
+21,0.013888888888888892,Q,b12,primary,own_three,True,against chance
+22,0.007407407407407409,Q,b12,primary,own_three,True,against chance
+23,-0.021296296296296296,Q,b12,primary,own_three,True,against chance
+24,0.0425925925925926,Q,b12,primary,own_three,True,against chance
+25,0.007407407407407409,Q,b12,primary,own_three,True,against chance
+26,-0.025925925925925925,Q,b12,primary,own_three,True,against chance
+27,-0.027777777777777776,Q,b12,primary,own_three,True,against chance
+28,-0.0037037037037037004,Q,b12,primary,own_three,True,against chance
+29,-0.007407407407407408,Q,b12,primary,own_three,True,against chance
+30,0.029629629629629634,Q,b12,primary,own_three,True,against chance
+31,0.018518518518518524,Q,b12,primary,own_three,True,against chance
+17,-0.0001153609515996707,Q,b23,primary,own_binary,False,against chance
+18,0.004387988788624559,Q,b23,primary,own_binary,False,against chance
+19,-0.001939773038009296,Q,b23,primary,own_binary,False,against chance
+20,-0.0012604252119223394,Q,b23,primary,own_binary,False,against chance
+21,0.0009912496581897744,Q,b23,primary,own_binary,False,against chance
+22,-0.0003674459939841386,Q,b23,primary,own_binary,False,against chance
+23,0.0003119018321028179,Q,b23,primary,own_binary,False,against chance
+24,-0.0003674459939841386,Q,b23,primary,own_binary,False,against chance
+25,-0.0003674459939841386,Q,b23,primary,own_binary,False,against chance
+26,-0.0035121000820344532,Q,b23,primary,own_binary,False,against chance
+27,-0.001939773038009296,Q,b23,primary,own_binary,False,against chance
+28,-0.0003674459939841386,Q,b23,primary,own_binary,False,against chance
+29,0.006212400875034182,Q,b23,primary,own_binary,False,against chance
+30,0.0003119018321028179,Q,b23,primary,own_binary,False,against chance
+31,0.0003119018321028179,Q,b23,primary,own_binary,False,against chance
+17,0.023809523809523808,Q,b23,primary,own_rated_binary,False,against chance
+18,0.0,Q,b23,primary,own_rated_binary,False,against chance
+19,0.023809523809523808,Q,b23,primary,own_rated_binary,False,against chance
+20,0.023809523809523808,Q,b23,primary,own_rated_binary,False,against chance
+21,0.0,Q,b23,primary,own_rated_binary,False,against chance
+22,-0.023809523809523808,Q,b23,primary,own_rated_binary,False,against chance
+23,-0.043154761904761904,Q,b23,primary,own_rated_binary,False,against chance
+24,0.043154761904761904,Q,b23,primary,own_rated_binary,False,against chance
+25,0.023809523809523808,Q,b23,primary,own_rated_binary,False,against chance
+26,-0.023809523809523808,Q,b23,primary,own_rated_binary,False,against chance
+27,-0.0625,Q,b23,primary,own_rated_binary,False,against chance
+28,0.0,Q,b23,primary,own_rated_binary,False,against chance
+29,0.011904761904761904,Q,b23,primary,own_rated_binary,False,against chance
+30,-0.023809523809523808,Q,b23,primary,own_rated_binary,False,against chance
+31,-0.023809523809523808,Q,b23,primary,own_rated_binary,False,against chance
+17,-0.025925925925925925,Q,b23,primary,own_three,False,against chance
+18,0.013888888888888892,Q,b23,primary,own_three,False,against chance
+19,0.007407407407407409,Q,b23,primary,own_three,False,against chance
+20,0.029629629629629634,Q,b23,primary,own_three,False,against chance
+21,0.013888888888888892,Q,b23,primary,own_three,False,against chance
+22,0.007407407407407409,Q,b23,primary,own_three,False,against chance
+23,-0.021296296296296296,Q,b23,primary,own_three,False,against chance
+24,0.020370370370370372,Q,b23,primary,own_three,False,against chance
+25,-0.014814814814814815,Q,b23,primary,own_three,False,against chance
+26,-0.025925925925925925,Q,b23,primary,own_three,False,against chance
+27,-0.027777777777777776,Q,b23,primary,own_three,False,against chance
+28,-0.0037037037037037004,Q,b23,primary,own_three,False,against chance
+29,-0.007407407407407408,Q,b23,primary,own_three,False,against chance
+30,0.007407407407407409,Q,b23,primary,own_three,False,against chance
+31,0.018518518518518524,Q,b23,primary,own_three,False,against chance
+17,-0.001747504785343178,REVE,,integrity_check,own_binary,False,against chance
+18,0.006404669127700298,REVE,,integrity_check,own_binary,False,against chance
+19,0.011800998085862727,REVE,,integrity_check,own_binary,False,against chance
+20,0.016906788351107465,REVE,,integrity_check,own_binary,False,against chance
+21,0.011083196609242549,REVE,,integrity_check,own_binary,False,against chance
+22,0.015586546349466775,REVE,,integrity_check,own_binary,False,against chance
+23,0.006327761826633853,REVE,,integrity_check,own_binary,False,against chance
+24,0.019158463221219578,REVE,,integrity_check,own_binary,False,against chance
+25,-0.010579026524473614,REVE,,integrity_check,own_binary,False,against chance
+26,0.01244189226141646,REVE,,integrity_check,own_binary,False,against chance
+27,0.026165572873940387,REVE,,integrity_check,own_binary,False,against chance
+28,0.014227850697292863,REVE,,integrity_check,own_binary,False,against chance
+29,0.008579436696745966,REVE,,integrity_check,own_binary,False,against chance
+30,0.02119650669948045,REVE,,integrity_check,own_binary,False,against chance
+31,0.012266714520098438,REVE,,integrity_check,own_binary,False,against chance
+17,0.023809523809523808,REVE,,integrity_check,own_rated_binary,False,against chance
+18,0.0,REVE,,integrity_check,own_rated_binary,False,against chance
+19,0.023809523809523808,REVE,,integrity_check,own_rated_binary,False,against chance
+20,0.023809523809523808,REVE,,integrity_check,own_rated_binary,False,against chance
+21,0.0625,REVE,,integrity_check,own_rated_binary,False,against chance
+22,0.0,REVE,,integrity_check,own_rated_binary,False,against chance
+23,0.043154761904761904,REVE,,integrity_check,own_rated_binary,False,against chance
+24,-0.019345238095238096,REVE,,integrity_check,own_rated_binary,False,against chance
+25,0.023809523809523808,REVE,,integrity_check,own_rated_binary,False,against chance
+26,-0.023809523809523808,REVE,,integrity_check,own_rated_binary,False,against chance
+27,-0.0625,REVE,,integrity_check,own_rated_binary,False,against chance
+28,-0.023809523809523808,REVE,,integrity_check,own_rated_binary,False,against chance
+29,0.011904761904761904,REVE,,integrity_check,own_rated_binary,False,against chance
+30,0.023809523809523808,REVE,,integrity_check,own_rated_binary,False,against chance
+31,-0.023809523809523808,REVE,,integrity_check,own_rated_binary,False,against chance
+17,-0.025925925925925925,REVE,,integrity_check,own_three,False,against chance
+18,-0.027777777777777776,REVE,,integrity_check,own_three,False,against chance
+19,0.029629629629629634,REVE,,integrity_check,own_three,False,against chance
+20,0.029629629629629634,REVE,,integrity_check,own_three,False,against chance
+21,0.05555555555555556,REVE,,integrity_check,own_three,False,against chance
+22,-0.014814814814814815,REVE,,integrity_check,own_three,False,against chance
+23,0.0425925925925926,REVE,,integrity_check,own_three,False,against chance
+24,0.000925925925925929,REVE,,integrity_check,own_three,False,against chance
+25,0.029629629629629634,REVE,,integrity_check,own_three,False,against chance
+26,-0.025925925925925925,REVE,,integrity_check,own_three,False,against chance
+27,-0.027777777777777776,REVE,,integrity_check,own_three,False,against chance
+28,-0.025925925925925925,REVE,,integrity_check,own_three,False,against chance
+29,-0.007407407407407408,REVE,,integrity_check,own_three,False,against chance
+30,0.029629629629629634,REVE,,integrity_check,own_three,False,against chance
+31,-0.037037037037037035,REVE,,integrity_check,own_three,False,against chance
+17,-0.004464896089691004,REVE,,primary,own_binary,True,against chance
+18,0.0081906275635767,REVE,,primary,own_binary,True,against chance
+19,0.01315969373803664,REVE,,primary,own_binary,True,against chance
+20,0.015120829915231063,REVE,,primary,own_binary,True,against chance
+21,0.011083196609242549,REVE,,primary,own_binary,True,against chance
+22,0.015586546349466775,REVE,,primary,own_binary,True,against chance
+23,0.004541803390757451,REVE,,primary,own_binary,True,against chance
+24,0.0007178014766201801,REVE,,primary,own_binary,True,against chance
+25,-0.007434372436423298,REVE,,primary,own_binary,True,against chance
+26,0.010655933825540058,REVE,,primary,own_binary,True,against chance
+27,0.02344818156959256,REVE,,primary,own_binary,True,against chance
+28,0.014227850697292863,REVE,,primary,own_binary,True,against chance
+29,0.00993813234891988,REVE,,primary,own_binary,True,against chance
+30,0.01712041974295871,REVE,,primary,own_binary,True,against chance
+31,0.012266714520098438,REVE,,primary,own_binary,True,against chance
+17,0.023809523809523808,REVE,,primary,own_rated_binary,True,against chance
+18,0.0,REVE,,primary,own_rated_binary,True,against chance
+19,0.023809523809523808,REVE,,primary,own_rated_binary,True,against chance
+20,0.023809523809523808,REVE,,primary,own_rated_binary,True,against chance
+21,0.0625,REVE,,primary,own_rated_binary,True,against chance
+22,0.0,REVE,,primary,own_rated_binary,True,against chance
+23,0.043154761904761904,REVE,,primary,own_rated_binary,True,against chance
+24,-0.019345238095238096,REVE,,primary,own_rated_binary,True,against chance
+25,0.023809523809523808,REVE,,primary,own_rated_binary,True,against chance
+26,-0.023809523809523808,REVE,,primary,own_rated_binary,True,against chance
+27,-0.0625,REVE,,primary,own_rated_binary,True,against chance
+28,-0.023809523809523808,REVE,,primary,own_rated_binary,True,against chance
+29,0.011904761904761904,REVE,,primary,own_rated_binary,True,against chance
+30,0.023809523809523808,REVE,,primary,own_rated_binary,True,against chance
+31,-0.023809523809523808,REVE,,primary,own_rated_binary,True,against chance
+17,-0.025925925925925925,REVE,,primary,own_three,True,against chance
+18,-0.027777777777777776,REVE,,primary,own_three,True,against chance
+19,0.029629629629629634,REVE,,primary,own_three,True,against chance
+20,0.029629629629629634,REVE,,primary,own_three,True,against chance
+21,0.05555555555555556,REVE,,primary,own_three,True,against chance
+22,-0.014814814814814815,REVE,,primary,own_three,True,against chance
+23,0.0425925925925926,REVE,,primary,own_three,True,against chance
+24,0.000925925925925929,REVE,,primary,own_three,True,against chance
+25,0.029629629629629634,REVE,,primary,own_three,True,against chance
+26,-0.025925925925925925,REVE,,primary,own_three,True,against chance
+27,-0.027777777777777776,REVE,,primary,own_three,True,against chance
+28,-0.025925925925925925,REVE,,primary,own_three,True,against chance
+29,-0.007407407407407408,REVE,,primary,own_three,True,against chance
+30,0.029629629629629634,REVE,,primary,own_three,True,against chance
+31,-0.037037037037037035,REVE,,primary,own_three,True,against chance
+17,-0.003106200437517091,REVE,,sensitivity,own_binary,False,against chance
+18,0.006404669127700298,REVE,,sensitivity,own_binary,False,against chance
+19,0.010015039649986325,REVE,,sensitivity,own_binary,False,against chance
+20,0.013762134263057151,REVE,,sensitivity,own_binary,False,against chance
+21,0.014227850697292863,REVE,,sensitivity,own_binary,False,against chance
+22,0.01286915504511895,REVE,,sensitivity,own_binary,False,against chance
+23,0.0013971493027071366,REVE,,sensitivity,own_binary,False,against chance
+24,0.005221151216844407,REVE,,sensitivity,own_binary,False,against chance
+25,-0.006502939567951874,REVE,,sensitivity,own_binary,False,against chance
+26,0.016945242001640687,REVE,,sensitivity,own_binary,False,against chance
+27,0.018944831829368333,REVE,,sensitivity,own_binary,False,against chance
+28,0.010151763740771124,REVE,,sensitivity,own_binary,False,against chance
+29,0.010365395132622367,REVE,,sensitivity,own_binary,False,against chance
+30,0.018479115395132622,REVE,,sensitivity,own_binary,False,against chance
+31,0.015411368608148754,REVE,,sensitivity,own_binary,False,against chance
+17,0.023809523809523808,REVE,,sensitivity,own_rated_binary,False,against chance
+18,0.0,REVE,,sensitivity,own_rated_binary,False,against chance
+19,0.023809523809523808,REVE,,sensitivity,own_rated_binary,False,against chance
+20,0.023809523809523808,REVE,,sensitivity,own_rated_binary,False,against chance
+21,0.0625,REVE,,sensitivity,own_rated_binary,False,against chance
+22,0.023809523809523808,REVE,,sensitivity,own_rated_binary,False,against chance
+23,0.043154761904761904,REVE,,sensitivity,own_rated_binary,False,against chance
+24,-0.019345238095238096,REVE,,sensitivity,own_rated_binary,False,against chance
+25,0.023809523809523808,REVE,,sensitivity,own_rated_binary,False,against chance
+26,-0.023809523809523808,REVE,,sensitivity,own_rated_binary,False,against chance
+27,-0.0625,REVE,,sensitivity,own_rated_binary,False,against chance
+28,-0.023809523809523808,REVE,,sensitivity,own_rated_binary,False,against chance
+29,0.011904761904761904,REVE,,sensitivity,own_rated_binary,False,against chance
+30,0.023809523809523808,REVE,,sensitivity,own_rated_binary,False,against chance
+31,0.023809523809523808,REVE,,sensitivity,own_rated_binary,False,against chance
+17,0.029629629629629634,REVE,,sensitivity,own_three,False,against chance
+18,0.013888888888888892,REVE,,sensitivity,own_three,False,against chance
+19,0.029629629629629634,REVE,,sensitivity,own_three,False,against chance
+20,0.05185185185185186,REVE,,sensitivity,own_three,False,against chance
+21,0.05555555555555556,REVE,,sensitivity,own_three,False,against chance
+22,-0.014814814814814815,REVE,,sensitivity,own_three,False,against chance
+23,0.0425925925925926,REVE,,sensitivity,own_three,False,against chance
+24,0.000925925925925929,REVE,,sensitivity,own_three,False,against chance
+25,0.029629629629629634,REVE,,sensitivity,own_three,False,against chance
+26,-0.025925925925925925,REVE,,sensitivity,own_three,False,against chance
+27,-0.027777777777777776,REVE,,sensitivity,own_three,False,against chance
+28,-0.025925925925925925,REVE,,sensitivity,own_three,False,against chance
+29,-0.007407407407407408,REVE,,sensitivity,own_three,False,against chance
+30,0.029629629629629634,REVE,,sensitivity,own_three,False,against chance
+31,-0.037037037037037035,REVE,,sensitivity,own_three,False,against chance
+17,0.0014740566037735837,classical dummy,,primary,own_binary,False,against chance
+18,-0.0003119018321028179,classical dummy,,primary,own_binary,False,against chance
+19,0.001939773038009296,classical dummy,,primary,own_binary,False,against chance
+20,0.0012604252119223394,classical dummy,,primary,own_binary,False,against chance
+21,-0.0009912496581897744,classical dummy,,primary,own_binary,False,against chance
+22,0.0003674459939841386,classical dummy,,primary,own_binary,False,against chance
+23,-0.0003119018321028179,classical dummy,,primary,own_binary,False,against chance
+24,0.0003674459939841386,classical dummy,,primary,own_binary,False,against chance
+25,0.0003674459939841386,classical dummy,,primary,own_binary,False,against chance
+26,0.0003674459939841386,classical dummy,,primary,own_binary,False,against chance
+27,0.001939773038009296,classical dummy,,primary,own_binary,False,against chance
+28,0.0003674459939841386,classical dummy,,primary,own_binary,False,against chance
+29,-0.006212400875034182,classical dummy,,primary,own_binary,False,against chance
+30,-0.0003119018321028179,classical dummy,,primary,own_binary,False,against chance
+31,-0.0003119018321028179,classical dummy,,primary,own_binary,False,against chance
+17,0.023809523809523808,classical dummy,,primary,own_rated_binary,False,against chance
+18,-0.0625,classical dummy,,primary,own_rated_binary,False,against chance
+19,0.023809523809523808,classical dummy,,primary,own_rated_binary,False,against chance
+20,0.023809523809523808,classical dummy,,primary,own_rated_binary,False,against chance
+21,-0.0625,classical dummy,,primary,own_rated_binary,False,against chance
+22,0.023809523809523808,classical dummy,,primary,own_rated_binary,False,against chance
+23,-0.019345238095238096,classical dummy,,primary,own_rated_binary,False,against chance
+24,-0.019345238095238096,classical dummy,,primary,own_rated_binary,False,against chance
+25,0.023809523809523808,classical dummy,,primary,own_rated_binary,False,against chance
+26,0.023809523809523808,classical dummy,,primary,own_rated_binary,False,against chance
+27,-0.0625,classical dummy,,primary,own_rated_binary,False,against chance
+28,0.023809523809523808,classical dummy,,primary,own_rated_binary,False,against chance
+29,0.011904761904761904,classical dummy,,primary,own_rated_binary,False,against chance
+30,0.023809523809523808,classical dummy,,primary,own_rated_binary,False,against chance
+31,0.023809523809523808,classical dummy,,primary,own_rated_binary,False,against chance
+17,-0.0037037037037037004,classical dummy,,primary,own_three,False,against chance
+18,-0.027777777777777776,classical dummy,,primary,own_three,False,against chance
+19,0.029629629629629634,classical dummy,,primary,own_three,False,against chance
+20,-0.0037037037037037004,classical dummy,,primary,own_three,False,against chance
+21,-0.027777777777777776,classical dummy,,primary,own_three,False,against chance
+22,0.029629629629629634,classical dummy,,primary,own_three,False,against chance
+23,0.000925925925925929,classical dummy,,primary,own_three,False,against chance
+24,0.000925925925925929,classical dummy,,primary,own_three,False,against chance
+25,0.029629629629629634,classical dummy,,primary,own_three,False,against chance
+26,-0.0037037037037037004,classical dummy,,primary,own_three,False,against chance
+27,-0.027777777777777776,classical dummy,,primary,own_three,False,against chance
+28,-0.0037037037037037004,classical dummy,,primary,own_three,False,against chance
+29,0.014814814814814817,classical dummy,,primary,own_three,False,against chance
+30,0.029629629629629634,classical dummy,,primary,own_three,False,against chance
+31,-0.037037037037037035,classical dummy,,primary,own_three,False,against chance
+17,0.028417247744052503,classical gb,,primary,own_binary,False,against chance
+18,0.0081906275635767,classical gb,,primary,own_binary,False,against chance
+19,0.0239523516543615,classical gb,,primary,own_binary,False,against chance
+20,0.010694387476073281,classical gb,,primary,own_binary,False,against chance
+21,0.0165179792179382,classical gb,,primary,own_binary,False,against chance
+22,-0.01321951052775499,classical gb,,primary,own_binary,False,against chance
+23,0.0284172477440525,classical gb,,primary,own_binary,False,against chance
+24,0.015159283565764289,classical gb,,primary,own_binary,False,against chance
+25,-0.00013672409078479717,classical gb,,primary,own_binary,False,against chance
+26,0.0092203308722997,classical gb,,primary,own_binary,False,against chance
+27,0.008229081214109923,classical gb,,primary,own_binary,False,against chance
+28,0.0035121000820344532,classical gb,,primary,own_binary,False,against chance
+29,-0.006212400875034182,classical gb,,primary,own_binary,False,against chance
+30,0.020692336614711513,classical gb,,primary,own_binary,False,against chance
+31,0.012266714520098438,classical gb,,primary,own_binary,False,against chance
+17,0.023809523809523808,classical gb,,primary,own_rated_binary,False,against chance
+18,0.0,classical gb,,primary,own_rated_binary,False,against chance
+19,0.0,classical gb,,primary,own_rated_binary,False,against chance
+20,0.023809523809523808,classical gb,,primary,own_rated_binary,False,against chance
+21,-0.0625,classical gb,,primary,own_rated_binary,False,against chance
+22,0.023809523809523808,classical gb,,primary,own_rated_binary,False,against chance
+23,-0.019345238095238096,classical gb,,primary,own_rated_binary,False,against chance
+24,-0.019345238095238096,classical gb,,primary,own_rated_binary,False,against chance
+25,0.0,classical gb,,primary,own_rated_binary,False,against chance
+26,0.0,classical gb,,primary,own_rated_binary,False,against chance
+27,-0.0625,classical gb,,primary,own_rated_binary,False,against chance
+28,0.023809523809523808,classical gb,,primary,own_rated_binary,False,against chance
+29,0.011904761904761904,classical gb,,primary,own_rated_binary,False,against chance
+30,0.023809523809523808,classical gb,,primary,own_rated_binary,False,against chance
+31,0.023809523809523808,classical gb,,primary,own_rated_binary,False,against chance
+17,0.029629629629629634,classical gb,,primary,own_three,False,against chance
+18,0.05555555555555556,classical gb,,primary,own_three,False,against chance
+19,-0.014814814814814815,classical gb,,primary,own_three,False,against chance
+20,0.029629629629629634,classical gb,,primary,own_three,False,against chance
+21,0.013888888888888892,classical gb,,primary,own_three,False,against chance
+22,-0.014814814814814815,classical gb,,primary,own_three,False,against chance
+23,-0.021296296296296296,classical gb,,primary,own_three,False,against chance
+24,0.020370370370370372,classical gb,,primary,own_three,False,against chance
+25,0.007407407407407409,classical gb,,primary,own_three,False,against chance
+26,-0.025925925925925925,classical gb,,primary,own_three,False,against chance
+27,-0.027777777777777776,classical gb,,primary,own_three,False,against chance
+28,-0.0037037037037037004,classical gb,,primary,own_three,False,against chance
+29,-0.007407407407407408,classical gb,,primary,own_three,False,against chance
+30,-0.014814814814814815,classical gb,,primary,own_three,False,against chance
+31,0.07407407407407408,classical gb,,primary,own_three,False,against chance
+17,0.004618710691823898,classical lr,,primary,own_binary,False,against chance
+18,-0.0013202420016406894,classical lr,,primary,own_binary,False,against chance
+19,0.020807697566311182,classical lr,,primary,own_binary,False,against chance
+20,0.004405079299972654,classical lr,,primary,own_binary,False,against chance
+21,0.014732020782061797,classical lr,,primary,own_binary,False,against chance
+22,-0.011587366694011482,classical lr,,primary,own_binary,False,against chance
+23,0.012693977303800928,classical lr,,primary,own_binary,False,against chance
+24,0.00980140825813508,classical lr,,primary,own_binary,False,against chance
+25,0.025951941482089142,classical lr,,primary,own_binary,False,against chance
+26,0.028669332786436966,classical lr,,primary,own_binary,False,against chance
+27,0.001939773038009296,classical lr,,primary,own_binary,False,against chance
+28,0.0003674459939841386,classical lr,,primary,own_binary,False,against chance
+29,-0.006212400875034182,classical lr,,primary,own_binary,False,against chance
+30,0.017197327044025157,classical lr,,primary,own_binary,False,against chance
+31,0.008968245829915232,classical lr,,primary,own_binary,False,against chance
+17,0.023809523809523808,classical lr,,primary,own_rated_binary,False,against chance
+18,0.0,classical lr,,primary,own_rated_binary,False,against chance
+19,0.023809523809523808,classical lr,,primary,own_rated_binary,False,against chance
+20,0.023809523809523808,classical lr,,primary,own_rated_binary,False,against chance
+21,-0.0625,classical lr,,primary,own_rated_binary,False,against chance
+22,0.0,classical lr,,primary,own_rated_binary,False,against chance
+23,-0.019345238095238096,classical lr,,primary,own_rated_binary,False,against chance
+24,-0.019345238095238096,classical lr,,primary,own_rated_binary,False,against chance
+25,0.023809523809523808,classical lr,,primary,own_rated_binary,False,against chance
+26,0.023809523809523808,classical lr,,primary,own_rated_binary,False,against chance
+27,-0.0625,classical lr,,primary,own_rated_binary,False,against chance
+28,0.023809523809523808,classical lr,,primary,own_rated_binary,False,against chance
+29,0.011904761904761904,classical lr,,primary,own_rated_binary,False,against chance
+30,0.023809523809523808,classical lr,,primary,own_rated_binary,False,against chance
+31,0.0,classical lr,,primary,own_rated_binary,False,against chance
+17,-0.025925925925925925,classical lr,,primary,own_three,False,against chance
+18,0.013888888888888892,classical lr,,primary,own_three,False,against chance
+19,0.029629629629629634,classical lr,,primary,own_three,False,against chance
+20,0.029629629629629634,classical lr,,primary,own_three,False,against chance
+21,-0.027777777777777776,classical lr,,primary,own_three,False,against chance
+22,-0.014814814814814815,classical lr,,primary,own_three,False,against chance
+23,0.000925925925925929,classical lr,,primary,own_three,False,against chance
+24,0.000925925925925929,classical lr,,primary,own_three,False,against chance
+25,0.029629629629629634,classical lr,,primary,own_three,False,against chance
+26,-0.025925925925925925,classical lr,,primary,own_three,False,against chance
+27,-0.027777777777777776,classical lr,,primary,own_three,False,against chance
+28,-0.0037037037037037004,classical lr,,primary,own_three,False,against chance
+29,-0.007407407407407408,classical lr,,primary,own_three,False,against chance
+30,0.007407407407407409,classical lr,,primary,own_three,False,against chance
+31,-0.037037037037037035,classical lr,,primary,own_three,False,against chance
+17,0.029775943396226415,classical rf,,primary,own_binary,False,against chance
+18,0.009549323215750614,classical rf,,primary,own_binary,False,against chance
+19,0.02123496035001367,classical rf,,primary,own_binary,False,against chance
+20,0.020128349740224226,classical rf,,primary,own_binary,False,against chance
+21,0.02416598304621274,classical rf,,primary,own_binary,False,against chance
+22,-0.014578206179928903,classical rf,,primary,own_binary,False,against chance
+23,0.023913898003828274,classical rf,,primary,own_binary,False,against chance
+24,0.018303937653814602,classical rf,,primary,own_binary,False,against chance
+25,-0.00013672409078479717,classical rf,,primary,own_binary,False,against chance
+26,0.018303937653814602,classical rf,,primary,own_binary,False,against chance
+27,0.011373735302160237,classical rf,,primary,own_binary,False,against chance
+28,0.00215340442986054,classical rf,,primary,own_binary,False,against chance
+29,-0.006212400875034182,classical rf,,primary,own_binary,False,against chance
+30,0.0193336409625376,classical rf,,primary,own_binary,False,against chance
+31,0.015411368608148755,classical rf,,primary,own_binary,False,against chance
+17,0.023809523809523808,classical rf,,primary,own_rated_binary,False,against chance
+18,0.0,classical rf,,primary,own_rated_binary,False,against chance
+19,0.023809523809523808,classical rf,,primary,own_rated_binary,False,against chance
+20,0.023809523809523808,classical rf,,primary,own_rated_binary,False,against chance
+21,-0.0625,classical rf,,primary,own_rated_binary,False,against chance
+22,0.023809523809523808,classical rf,,primary,own_rated_binary,False,against chance
+23,-0.019345238095238096,classical rf,,primary,own_rated_binary,False,against chance
+24,-0.019345238095238096,classical rf,,primary,own_rated_binary,False,against chance
+25,0.023809523809523808,classical rf,,primary,own_rated_binary,False,against chance
+26,0.023809523809523808,classical rf,,primary,own_rated_binary,False,against chance
+27,-0.0625,classical rf,,primary,own_rated_binary,False,against chance
+28,0.023809523809523808,classical rf,,primary,own_rated_binary,False,against chance
+29,0.011904761904761904,classical rf,,primary,own_rated_binary,False,against chance
+30,0.023809523809523808,classical rf,,primary,own_rated_binary,False,against chance
+31,0.023809523809523808,classical rf,,primary,own_rated_binary,False,against chance
+17,0.029629629629629634,classical rf,,primary,own_three,False,against chance
+18,0.05555555555555556,classical rf,,primary,own_three,False,against chance
+19,-0.014814814814814815,classical rf,,primary,own_three,False,against chance
+20,0.029629629629629634,classical rf,,primary,own_three,False,against chance
+21,-0.027777777777777776,classical rf,,primary,own_three,False,against chance
+22,0.007407407407407409,classical rf,,primary,own_three,False,against chance
+23,-0.021296296296296296,classical rf,,primary,own_three,False,against chance
+24,0.020370370370370372,classical rf,,primary,own_three,False,against chance
+25,0.029629629629629634,classical rf,,primary,own_three,False,against chance
+26,-0.025925925925925925,classical rf,,primary,own_three,False,against chance
+27,-0.027777777777777776,classical rf,,primary,own_three,False,against chance
+28,-0.0037037037037037004,classical rf,,primary,own_three,False,against chance
+29,-0.007407407407407408,classical rf,,primary,own_three,False,against chance
+30,-0.014814814814814815,classical rf,,primary,own_three,False,against chance
+31,-0.037037037037037035,classical rf,,primary,own_three,False,against chance
+17,0.029775943396226415,classical svm,,primary,own_binary,False,against chance
+18,0.011335281651627015,classical svm,,primary,own_binary,False,against chance
+19,0.028882964178288215,classical svm,,primary,own_binary,False,against chance
+20,0.020128349740224226,classical svm,,primary,own_binary,False,against chance
+21,0.017876674870112113,classical svm,,primary,own_binary,False,against chance
+22,-0.007784727919059341,classical svm,,primary,own_binary,False,against chance
+23,0.027058552091878588,classical svm,,primary,own_binary,False,against chance
+24,0.02238002461033634,classical svm,,primary,own_binary,False,against chance
+25,-0.006502939567951876,classical svm,,primary,own_binary,False,against chance
+26,0.025524678698386653,classical svm,,primary,own_binary,False,against chance
+27,0.008229081214109923,classical svm,,primary,own_binary,False,against chance
+28,0.0066567541700847666,classical svm,,primary,own_binary,False,against chance
+29,-0.006212400875034182,classical svm,,primary,own_binary,False,against chance
+30,0.0193336409625376,classical svm,,primary,own_binary,False,against chance
+31,0.012266714520098438,classical svm,,primary,own_binary,False,against chance
+17,0.023809523809523808,classical svm,,primary,own_rated_binary,False,against chance
+18,0.0625,classical svm,,primary,own_rated_binary,False,against chance
+19,0.0,classical svm,,primary,own_rated_binary,False,against chance
+20,0.023809523809523808,classical svm,,primary,own_rated_binary,False,against chance
+21,-0.0625,classical svm,,primary,own_rated_binary,False,against chance
+22,0.023809523809523808,classical svm,,primary,own_rated_binary,False,against chance
+23,-0.019345238095238096,classical svm,,primary,own_rated_binary,False,against chance
+24,0.019345238095238096,classical svm,,primary,own_rated_binary,False,against chance
+25,0.0,classical svm,,primary,own_rated_binary,False,against chance
+26,-0.023809523809523808,classical svm,,primary,own_rated_binary,False,against chance
+27,-0.0625,classical svm,,primary,own_rated_binary,False,against chance
+28,0.0,classical svm,,primary,own_rated_binary,False,against chance
+29,0.011904761904761904,classical svm,,primary,own_rated_binary,False,against chance
+30,-0.023809523809523808,classical svm,,primary,own_rated_binary,False,against chance
+31,0.023809523809523808,classical svm,,primary,own_rated_binary,False,against chance
+17,0.029629629629629634,classical svm,,primary,own_three,False,against chance
+18,-0.027777777777777776,classical svm,,primary,own_three,False,against chance
+19,-0.014814814814814815,classical svm,,primary,own_three,False,against chance
+20,0.029629629629629634,classical svm,,primary,own_three,False,against chance
+21,0.013888888888888892,classical svm,,primary,own_three,False,against chance
+22,0.007407407407407409,classical svm,,primary,own_three,False,against chance
+23,-0.021296296296296296,classical svm,,primary,own_three,False,against chance
+24,0.020370370370370372,classical svm,,primary,own_three,False,against chance
+25,0.007407407407407409,classical svm,,primary,own_three,False,against chance
+26,-0.025925925925925925,classical svm,,primary,own_three,False,against chance
+27,-0.027777777777777776,classical svm,,primary,own_three,False,against chance
+28,0.05185185185185186,classical svm,,primary,own_three,False,against chance
+29,-0.007407407407407408,classical svm,,primary,own_three,False,against chance
+30,-0.014814814814814815,classical svm,,primary,own_three,False,against chance
+31,0.07407407407407408,classical svm,,primary,own_three,False,against chance
+17,0.0,C - A,b12,primary,own_three,True,paired difference
+18,0.0,C - A,b12,primary,own_three,True,paired difference
+19,0.0,C - A,b12,primary,own_three,True,paired difference
+20,0.0,C - A,b12,primary,own_three,True,paired difference
+21,0.0,C - A,b12,primary,own_three,True,paired difference
+22,0.0,C - A,b12,primary,own_three,True,paired difference
+23,0.0,C - A,b12,primary,own_three,True,paired difference
+24,0.0,C - A,b12,primary,own_three,True,paired difference
+25,0.0,C - A,b12,primary,own_three,True,paired difference
+26,0.0,C - A,b12,primary,own_three,True,paired difference
+27,0.0,C - A,b12,primary,own_three,True,paired difference
+28,0.0,C - A,b12,primary,own_three,True,paired difference
+29,0.0,C - A,b12,primary,own_three,True,paired difference
+30,0.0,C - A,b12,primary,own_three,True,paired difference
+31,0.0,C - A,b12,primary,own_three,True,paired difference
+17,0.0,C - A,b23,primary,own_three,False,paired difference
+18,0.0,C - A,b23,primary,own_three,False,paired difference
+19,0.0,C - A,b23,primary,own_three,False,paired difference
+20,0.0,C - A,b23,primary,own_three,False,paired difference
+21,0.0,C - A,b23,primary,own_three,False,paired difference
+22,0.0,C - A,b23,primary,own_three,False,paired difference
+23,0.0,C - A,b23,primary,own_three,False,paired difference
+24,0.0,C - A,b23,primary,own_three,False,paired difference
+25,0.0,C - A,b23,primary,own_three,False,paired difference
+26,0.0,C - A,b23,primary,own_three,False,paired difference
+27,0.0,C - A,b23,primary,own_three,False,paired difference
+28,0.0,C - A,b23,primary,own_three,False,paired difference
+29,0.0,C - A,b23,primary,own_three,False,paired difference
+30,0.0,C - A,b23,primary,own_three,False,paired difference
+31,0.0,C - A,b23,primary,own_three,False,paired difference
+17,-0.05555555555555555,Q - A,b12,primary,own_three,True,paired difference
+18,0.0,Q - A,b12,primary,own_three,True,paired difference
+19,-0.022222222222222223,Q - A,b12,primary,own_three,True,paired difference
+20,0.0,Q - A,b12,primary,own_three,True,paired difference
+21,0.0,Q - A,b12,primary,own_three,True,paired difference
+22,0.022222222222222223,Q - A,b12,primary,own_three,True,paired difference
+23,0.0,Q - A,b12,primary,own_three,True,paired difference
+24,0.0,Q - A,b12,primary,own_three,True,paired difference
+25,-0.022222222222222223,Q - A,b12,primary,own_three,True,paired difference
+26,0.0,Q - A,b12,primary,own_three,True,paired difference
+27,0.0,Q - A,b12,primary,own_three,True,paired difference
+28,0.0,Q - A,b12,primary,own_three,True,paired difference
+29,0.0,Q - A,b12,primary,own_three,True,paired difference
+30,0.044444444444444446,Q - A,b12,primary,own_three,True,paired difference
+31,0.05555555555555555,Q - A,b12,primary,own_three,True,paired difference
+17,-0.05555555555555555,Q - A,b23,primary,own_three,False,paired difference
+18,-0.041666666666666664,Q - A,b23,primary,own_three,False,paired difference
+19,0.0,Q - A,b23,primary,own_three,False,paired difference
+20,0.0,Q - A,b23,primary,own_three,False,paired difference
+21,0.0,Q - A,b23,primary,own_three,False,paired difference
+22,0.022222222222222223,Q - A,b23,primary,own_three,False,paired difference
+23,0.0,Q - A,b23,primary,own_three,False,paired difference
+24,-0.022222222222222223,Q - A,b23,primary,own_three,False,paired difference
+25,-0.044444444444444446,Q - A,b23,primary,own_three,False,paired difference
+26,0.0,Q - A,b23,primary,own_three,False,paired difference
+27,0.0,Q - A,b23,primary,own_three,False,paired difference
+28,0.0,Q - A,b23,primary,own_three,False,paired difference
+29,0.0,Q - A,b23,primary,own_three,False,paired difference
+30,0.022222222222222223,Q - A,b23,primary,own_three,False,paired difference
+31,0.05555555555555555,Q - A,b23,primary,own_three,False,paired difference
+17,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+18,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+19,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+20,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+21,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+22,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+23,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+24,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+25,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+26,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+27,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+28,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+29,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+30,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+31,0.0,C - A,b12,primary,own_rated_binary,True,paired difference
+17,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+18,-0.0625,C - A,b23,primary,own_rated_binary,False,paired difference
+19,0.023809523809523808,C - A,b23,primary,own_rated_binary,False,paired difference
+20,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+21,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+22,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+23,-0.023809523809523808,C - A,b23,primary,own_rated_binary,False,paired difference
+24,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+25,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+26,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+27,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+28,0.023809523809523808,C - A,b23,primary,own_rated_binary,False,paired difference
+29,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+30,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+31,0.0,C - A,b23,primary,own_rated_binary,False,paired difference
+17,0.0,Q - A,b12,primary,own_rated_binary,True,paired difference
+18,-0.0625,Q - A,b12,primary,own_rated_binary,True,paired difference
+19,0.0,Q - A,b12,primary,own_rated_binary,True,paired difference
+20,0.047619047619047616,Q - A,b12,primary,own_rated_binary,True,paired difference
+21,0.0,Q - A,b12,primary,own_rated_binary,True,paired difference
+22,0.0,Q - A,b12,primary,own_rated_binary,True,paired difference
+23,-0.023809523809523808,Q - A,b12,primary,own_rated_binary,True,paired difference
+24,-0.023809523809523808,Q - A,b12,primary,own_rated_binary,True,paired difference
+25,0.0,Q - A,b12,primary,own_rated_binary,True,paired difference
+26,0.0,Q - A,b12,primary,own_rated_binary,True,paired difference
+27,0.0,Q - A,b12,primary,own_rated_binary,True,paired difference
+28,-0.023809523809523808,Q - A,b12,primary,own_rated_binary,True,paired difference
+29,0.0,Q - A,b12,primary,own_rated_binary,True,paired difference
+30,0.0,Q - A,b12,primary,own_rated_binary,True,paired difference
+31,0.0,Q - A,b12,primary,own_rated_binary,True,paired difference
+17,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+18,-0.0625,Q - A,b23,primary,own_rated_binary,False,paired difference
+19,0.023809523809523808,Q - A,b23,primary,own_rated_binary,False,paired difference
+20,0.047619047619047616,Q - A,b23,primary,own_rated_binary,False,paired difference
+21,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+22,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+23,-0.023809523809523808,Q - A,b23,primary,own_rated_binary,False,paired difference
+24,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+25,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+26,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+27,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+28,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+29,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+30,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+31,0.0,Q - A,b23,primary,own_rated_binary,False,paired difference
+17,-0.009433962264150945,C - A,b12,primary,own_binary,True,paired difference
+18,0.024806877221766478,C - A,b12,primary,own_binary,True,paired difference
+19,-0.005862045392398141,C - A,b12,primary,own_binary,True,paired difference
+20,0.0022132212195788903,C - A,b12,primary,own_binary,True,paired difference
+21,-0.009433962264150945,C - A,b12,primary,own_binary,True,paired difference
+22,0.0,C - A,b12,primary,own_binary,True,paired difference
+23,-0.006793478260869565,C - A,b12,primary,own_binary,True,paired difference
+24,0.0004272627837024886,C - A,b12,primary,own_binary,True,paired difference
+25,-0.002717391304347826,C - A,b12,primary,own_binary,True,paired difference
+26,0.002717391304347826,C - A,b12,primary,own_binary,True,paired difference
+27,0.015723270440251576,C - A,b12,primary,own_binary,True,paired difference
+28,0.015723270440251576,C - A,b12,primary,own_binary,True,paired difference
+29,0.028301886792452834,C - A,b12,primary,own_binary,True,paired difference
+30,0.012228260869565216,C - A,b12,primary,own_binary,True,paired difference
+31,0.017663043478260868,C - A,b12,primary,own_binary,True,paired difference
+17,-0.01393731200437517,C - A,b23,primary,own_binary,False,paired difference
+18,0.030241659830462127,C - A,b23,primary,own_binary,False,paired difference
+19,-0.01436457478807766,C - A,b23,primary,own_binary,False,paired difference
+20,-0.005862045392398141,C - A,b23,primary,own_binary,False,paired difference
+21,0.0,C - A,b23,primary,own_binary,False,paired difference
+22,0.016731610609789446,C - A,b23,primary,own_binary,False,paired difference
+23,-0.005434782608695652,C - A,b23,primary,own_binary,False,paired difference
+24,-0.0004272627837024886,C - A,b23,primary,own_binary,False,paired difference
+25,-0.001358695652173913,C - A,b23,primary,own_binary,False,paired difference
+26,-0.015723270440251572,C - A,b23,primary,own_binary,False,paired difference
+27,0.025157232704402517,C - A,b23,primary,own_binary,False,paired difference
+28,0.028301886792452834,C - A,b23,primary,own_binary,False,paired difference
+29,0.028301886792452834,C - A,b23,primary,own_binary,False,paired difference
+30,0.013586956521739128,C - A,b23,primary,own_binary,False,paired difference
+31,0.025815217391304345,C - A,b23,primary,own_binary,False,paired difference
+17,-0.02131186765108012,Q - A,b12,primary,own_binary,True,paired difference
+18,0.022944011484823626,Q - A,b12,primary,own_binary,True,paired difference
+19,-0.033967391304347824,Q - A,b12,primary,own_binary,True,paired difference
+20,-0.031249999999999997,Q - A,b12,primary,own_binary,True,paired difference
+21,-0.02631938747607328,Q - A,b12,primary,own_binary,True,paired difference
+22,0.004076086956521739,Q - A,b12,primary,own_binary,True,paired difference
+23,-0.024302707136997538,Q - A,b12,primary,own_binary,True,paired difference
+24,-0.021816037735849052,Q - A,b12,primary,own_binary,True,paired difference
+25,-0.019021739130434784,Q - A,b12,primary,own_binary,True,paired difference
+26,-0.03439465408805031,Q - A,b12,primary,own_binary,True,paired difference
+27,-0.013313508340169533,Q - A,b12,primary,own_binary,True,paired difference
+28,-0.01016885425211922,Q - A,b12,primary,own_binary,True,paired difference
+29,0.0029908394859174204,Q - A,b12,primary,own_binary,True,paired difference
+30,-0.017663043478260868,Q - A,b12,primary,own_binary,True,paired difference
+31,-0.008152173913043478,Q - A,b12,primary,own_binary,True,paired difference
+17,-0.026746650259775774,Q - A,b23,primary,own_binary,False,paired difference
+18,0.01886792452830189,Q - A,b23,primary,own_binary,False,paired difference
+19,-0.033967391304347824,Q - A,b23,primary,own_binary,False,paired difference
+20,-0.021816037735849052,Q - A,b23,primary,own_binary,False,paired difference
+21,-0.02631938747607328,Q - A,b23,primary,own_binary,False,paired difference
+22,0.008075266611977033,Q - A,b23,primary,own_binary,False,paired difference
+23,-0.01358695652173913,Q - A,b23,primary,own_binary,False,paired difference
+24,-0.023174733388022964,Q - A,b23,primary,own_binary,False,paired difference
+25,-0.019021739130434784,Q - A,b23,primary,own_binary,False,paired difference
+26,-0.031249999999999993,Q - A,b23,primary,own_binary,False,paired difference
+27,-0.01016885425211922,Q - A,b23,primary,own_binary,False,paired difference
+28,-0.0070242001640689064,Q - A,b23,primary,own_binary,False,paired difference
+29,0.00928014766201805,Q - A,b23,primary,own_binary,False,paired difference
+30,-0.017663043478260868,Q - A,b23,primary,own_binary,False,paired difference
+31,-0.008152173913043478,Q - A,b23,primary,own_binary,False,paired difference

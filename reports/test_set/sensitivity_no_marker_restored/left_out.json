@@ -1,0 +1,7 @@
+{
+ "rule": "missing-marker restoration, 2026-11-27",
+ "left_out_marker_restored": [
+  18
+ ],
+ "subjects_remaining": 14
+}

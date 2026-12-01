@@ -2298,6 +2298,53 @@ timestamp (not written on the sheet); recording starts about 322 s before sessio
     session start (25 participants checked).
   - Session start `o` is at 321.7 s.
 
+**S27–S31, test-set participants (real data, ingested 2026-12-01).** Gates, counts and facts only; no
+model was run and nothing was scored. With them the test set is complete: S17–S31, S16 excluded.
+- **EEG.** Every gate passed for all five (scaling, signal, markers, held samples, reader alignment).
+  Each file has all 12 markers once, in order. No marker resolution was needed and none is flagged
+  `marker_restored`. None is byte-identical to another GDF, and none has another participant's marker
+  times (absolute or relative to session start).
+
+  | | Length | Held | Rest | Task A | Recovery A | Task B | Recovery B | Windows kept (R/A/rA/B/rB) |
+  |---|---:|---:|---:|---:|---:|---:|---:|---|
+  | S27 | 1031.7 s | 3.1% | 181.6 s | 180.9 s | 118.3 s | 184.5 s | 122.9 s | 12/13/8/13/7 |
+  | S28 | 1037.8 s | 3.4% | 181.6 s | 182.6 s | 118.9 s | 185.6 s | 122.3 s | 13/13/7/13/8 |
+  | S29 | 1005.6 s | 2.4% | 183.7 s | 188.7 s | 117.3 s | 154.4 s | 121.8 s | 12/14/8/10/7 |
+  | S30 | 1034.7 s | 3.9% | 185.2 s | 185.5 s | 127.6 s | 185.9 s | 120.6 s | 13/12/8/13/8 |
+  | S31 | 1029.2 s | 2.5% | 185.7 s | 179.0 s | 124.3 s | 184.9 s | 120.1 s | 13/13/8/12/8 |
+
+  - In calibration mode, `own_binary` rows: S27 36, S28 37, S29 24, S30 36, S31 36. Rated task rows:
+    26, 26, 14, 25 and 25.
+- **S29 Task B is unusable** (`bp/task_b_exclusions.csv`, Phase 2 plan, 1 Dec 2026): its 10 Task B
+  windows are unscored. Rest, Task A and both recoveries are kept. `colour_flag` stays missing.
+- **Markers against the sheet.** Every marker lies within 30 s of its planned sheet time.
+  - The largest differences are S29's `f` (−24.8 s) and S27's `p` (+19.2 s).
+  - S29's `f`, `t`, `g` and `p` are 24.8, 18.5, 16.7 and 17.7 s before their planned times. Its sheet
+    times for the Task B and recovery B ratings (14:45, 17:02) are 24.8 s and 18.7 s after the `f`
+    and `g` markers.
+- **Rating times against the markers** (`time_asked` is provenance only). Every rating time lies
+  within 25 s of the marker that ends its phase.
+- **Vitals.** 11 rows each, all usable. Every scored window has `d_hr`, under the primary mapping and
+  the no-cross-phase sensitivity variant. No scored window overlaps a cuff inflation.
+  - **The unsettled-baseline flag is raised for S30** (B1–B2 systolic spread 16 mmHg, over 10 mmHg).
+    It is a reporting flag and excludes nothing.
+  - The other spreads are 5, 6, 10 and 8 mmHg (S27, S28, S29, S31). S29's 10 mmHg equals the
+    threshold and is not flagged (the rule is strictly greater).
+  - Cuff time from start to shown is under 30 s only for S29 BP4 (23 s).
+  - No SpO₂ reading is below 90 %; the lowest is 95 %.
+- **Screening.** Caffeine N and exercise N. Smoker, sleep hours and colour difficulty were not
+  recorded and are `missing`. The exercise rule removes nothing.
+- **Task A.** Restart steps, final run and total agree on every sheet. Crossed-out restart boxes (S29's
+  2nd and 3rd, S31's 4th) are not entered.
+  - S27: 1 restart (17), final run 50, total 67.
+  - S28: 3 restarts (17, 2, 32), final run 2, total 53.
+  - S29: 1 restart (10), final run 25, total 35.
+  - S30: 2 restarts (17, 18), final run 37, total 72.
+  - S31: 3 restarts (3, 5, 10), final run 7, total 25.
+  - The sheet's Task A error counts (S27 1, S28 3, S29 1, S30 2, S31 3) have no column in
+    `task_a.csv` and are not stored.
+- **Stroop wrong answers:** S27 0, S28 0, S29 1, S30 0, S31 3.
+
 **S22–S26, test-set participants (real data, ingested 2026-12-01).** Gates, counts and facts only; no
 model was run and nothing was scored.
 - **EEG.** Every gate passed for all five (scaling, signal, markers, held samples, reader alignment).

@@ -2274,6 +2274,38 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S19, S20, S21, test-set participants (real data, ingested 2026-12-01).** Gates, counts and facts
+only; no model was run and nothing was scored.
+- **EEG.** Every gate passed for all three (scaling, signal, markers, held samples, reader alignment).
+  Each file has all 12 markers once, in order. No marker resolution was needed.
+
+  | | Length | Held | Rest | Task A | Recovery A | Task B | Recovery B | Windows kept (R/A/rA/B/rB) |
+  |---|---:|---:|---:|---:|---:|---:|---:|---|
+  | S19 | 1035.4 s | 3.1% | 180.6 s | 181.6 s | 121.6 s | 184.5 s | 128.9 s | 12/13/8/13/9 |
+  | S20 | 1039.3 s | 2.9% | 179.4 s | 181.9 s | 119.0 s | 181.9 s | 123.7 s | 12/12/8/13/8 |
+  | S21 | 1014.8 s | 2.8% | 176.9 s | 180.7 s | 116.7 s | 183.0 s | 122.0 s | 13/12/7/12/8 |
+
+  - In calibration mode, `own_binary` rows: S19 36, S20 35, S21 35. Rated task rows: 26, 25 and 24.
+- **Markers against the sheet.** Every marker lies within 30 s of its planned sheet time. The largest
+  differences are S20's `p` (+14 s), `g` (+11 s) and `f` (+8 s).
+- **Rating times against the markers** (`time_asked` is provenance only).
+  - S19's and S20's Task B ratings are written 3 s and 8 s before the `f` marker.
+  - S20's recovery B rating (17:15) is 4 s after its `g` marker (17:11).
+- **Vitals.** 11 rows each, all usable. Every scored window has `d_hr`.
+  - No scored window overlaps a cuff inflation.
+  - The BP5 margin before the last scored window is 31.1 s (S19), 30.7 s (S20) and 38.0 s (S21).
+  - The unsettled-baseline flag is not raised: the B1–B2 systolic spreads are 2, 8 and 6 mmHg.
+- **Screening.** Caffeine N and exercise N. Smoker, sleep hours and colour difficulty are missing. The
+  exercise rule removes nothing, and the colour flag is missing (drops nothing).
+- **Task A.**
+  - S19: 2 restarts (steps 5 and 9), final run 18, total 32.
+  - S21: 4 restarts (1, 1, 7, 7), final run 8, total 24.
+  - **S20 is flagged `task_a_restarts_unrecorded`.** The experimenter reports 6 restarts, but the
+    restart steps and their times were not written on the sheet. So `restart_steps`, `restart_times`
+    and `total_subtractions` are `missing`; the final run is 3. `read_task_a` accepts `missing` in
+    those two count columns from 2026-12-01; whatever is present is still checked.
+- **Stroop wrong answers:** S19 3, S20 7, S21 4.
+
 **S18, test-set participant (real data, ingested 2026-11-27; earlier labelled S19, renumbered by the
 operator).** Gates, counts and facts only; no model was run and nothing was scored.
 - **EEG.** Every gate passed; the marker gate passed only after one restored marker (flag `marker_restored`):

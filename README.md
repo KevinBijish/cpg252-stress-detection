@@ -2286,6 +2286,52 @@ timestamp (not written on the sheet); recording starts about 322 s before sessio
     session start (25 participants checked).
   - Session start `o` is at 321.7 s.
 
+**S22–S26, test-set participants (real data, ingested 2026-12-01).** Gates, counts and facts only; no
+model was run and nothing was scored.
+- **EEG.** Every gate passed for all five (scaling, signal, markers, held samples, reader alignment).
+  Each file has all 12 markers once, in order. No marker resolution was needed and none is flagged
+  `marker_restored`.
+
+  | | Length | Held | Rest | Task A | Recovery A | Task B | Recovery B | Windows kept (R/A/rA/B/rB) |
+  |---|---:|---:|---:|---:|---:|---:|---:|---|
+  | S22 | 1058.9 s | 1.9% | 179.7 s | 183.5 s | 119.1 s | 185.7 s | 123.6 s | 13/13/7/13/8 |
+  | S23 | 1035.1 s | 2.1% | 192.9 s | 176.6 s | 119.3 s | 185.6 s | 122.1 s | 13/12/8/13/8 |
+  | S24 | 1031.8 s | 4.1% | 185.7 s | 181.6 s | 125.9 s | 185.6 s | 125.2 s | 13/13/8/13/8 |
+  | S25 | 1175.3 s | 2.7% | 185.7 s | 183.0 s | 123.9 s | 187.1 s | 123.8 s | 13/13/8/13/8 |
+  | S26 | 1026.8 s | 3.2% | 186.5 s | 179.9 s | 122.0 s | 185.5 s | 124.6 s | 13/13/8/13/8 |
+
+  - In calibration mode, `own_binary` rows: S22 37, S23 36, S24 37, S25 37, S26 37. Rated task rows:
+    26, 25, 26, 26 and 26.
+- **Markers against the sheet.** Every marker lies within 30 s of its planned sheet time. The largest
+  differences are S22's `p` (+27.3 s), S23's `w` (+21.1 s) and `p` (+20.4 s), and S22's `g` (+15.5 s).
+- **Rating times against the markers** (`time_asked` is provenance only). Every rating time lies
+  within 20 s of the marker that ends its phase.
+  - S25's later rating times (9:22, 11:36, 14:53, 17:09) lie within 3.3 s of its phase-end markers.
+  - S23's rating times are 13.4–19.8 s before its phase-end markers.
+- **Sheet corrections, as entered.** S25's B1 (117/72, pulse 72, SpO₂ 99) and its recovery B rating
+  (3 at 17:09) were corrected on the sheet. S26's recovery A rating (3) was corrected on the sheet. A
+  crossed-out third restart box on S22's and S26's sheets is not entered.
+- **Vitals.** 11 rows each, all usable. Every scored window has `d_hr`, under the primary mapping and
+  the no-cross-phase sensitivity variant.
+  - No scored window overlaps a cuff inflation.
+  - The BP5 margin before the last scored window is 24.7 s (S22), 20.9 s (S23), 24.2 s (S24),
+    24.2 s (S25) and 24.8 s (S26).
+  - The unsettled-baseline flag is not raised: the B1–B2 systolic spreads are 5, 9, 0, 1 and 3 mmHg.
+  - Cuff time from start to shown is under 30 s for S23 BP4 (28 s), S24 BP4 (21 s) and BP5 (25 s),
+    and S26 BP4 and BP5 (15 s each). The other cuff readings took 30–40 s.
+  - No SpO₂ reading is below 90 %; the lowest is 94 % (S24 P6).
+- **Screening.** Caffeine, exercise, smoker, sleep hours and colour difficulty were not recorded and
+  are `missing`. The exercise rule removes nothing, and the colour flag is missing (drops nothing).
+- **Task A.** Restart steps, final run and total agree on every sheet.
+  - S22: 2 restarts (29, 6), final run 1, total 36.
+  - S23: 1 restart (8), final run 8, total 16.
+  - S24: 4 restarts (11, 11, 11, 5), final run 3, total 41.
+  - S25: 2 restarts (16, 12), final run 7, total 35.
+  - S26: 2 restarts (2, 24), final run 1, total 27.
+  - The sheet's Task A error counts (S22 2, S23 1, S24 4, S25 2, S26 2) have no column in
+    `task_a.csv` and are not stored.
+- **Stroop wrong answers:** S22 2, S23 6, S24 5, S25 10, S26 5.
+
 **S19, S20, S21, test-set participants (real data, ingested 2026-12-01).** Gates, counts and facts
 only; no model was run and nothing was scored.
 - **EEG.** Every gate passed for all three (scaling, signal, markers, held samples, reader alignment).

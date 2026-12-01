@@ -96,9 +96,9 @@ INTEGRITY_SUBJECTS = {"own": (10, 12)}
 # Collection closed 2026-11-05 with S01-S15. Later participants are the confirmation set:
 # they are scored once by the frozen models and never enter any subject set (README).
 CONFIRMATION_FROM = {"own": 16}
-# Last test-set subject (README Phase 2 plan, 30 Nov 2026: test set S17-S30, S16 excluded in full).
+# Last test-set subject (README Phase 2 plan, 1 Dec 2026: test set S17-S31; S16 excluded in full, S31 replaces it).
 # A subject above it never enters any analysis set, development or test; later sessions are DEMO-xx.
-CONFIRMATION_LAST = {"own": 30}
+CONFIRMATION_LAST = {"own": 31}
 
 
 def participant_excluded(dataset):

@@ -1922,11 +1922,11 @@ Decided before any participant from S16 on was recorded.
   results.
 - **Development set: S01–S15.** New methods may be developed and tuned on them by LOSO. Those
   development scores are labelled exploratory.
-- **Test set: S17–S30 (S16 excluded in full).** Excluded from every development run
-  (`evaluation.CONFIRMATION_FROM` stays), and scored exactly once, after collection stops. Subjects above
-  S30 never enter any analysis set (`evaluation.CONFIRMATION_LAST`).
-- **End of collection.** The test set is S17–S30 (S16 excluded). Collection stops when S30 is ingested
-  or on 2 Dec 2026, whichever comes first. The test-set scoring runs after that.
+- **Test set: S17–S31 (S16 excluded in full; S31 recorded as a replacement for S16).** Excluded from
+  every development run (`evaluation.CONFIRMATION_FROM` stays), and scored exactly once, after
+  collection stops. Subjects above S31 never enter any analysis set (`evaluation.CONFIRMATION_LAST`).
+- **End of collection.** The test set is S17–S31 (S16 excluded; S31 replaces it). Collection stops when
+  S31 is ingested or on 2 Dec 2026, whichever comes first. The test-set scoring runs after that.
   - Amended 27 Nov 2026 for scheduling, before any test-set scoring. No S16+ result had been computed
     or viewed. (The date was 28 Nov 2026; it became 30 Nov 2026, superseded below.)
   - 30 Nov 2026: test set extended to S30 (4 more sessions) to give the pre-registered 27-test Holm
@@ -1934,6 +1934,11 @@ Decided before any participant from S16 on was recorded.
     every test fail. Decided with the supervisor before any test-set scoring; no S16+ result had been
     computed or viewed. Sessions after S30 or after 2 Dec are labelled DEMO-xx and never enter any
     analysis set. (The rule this replaces: 30 participants or 30 Nov 2026, whichever comes first.)
+  - 1 Dec 2026: S31 was recorded as a replacement for S16, which was excluded in full before any
+    test-set scoring (`bp/excluded_participants.csv`). The test set is therefore S17–S31. Decided
+    before any test-set scoring; no S16+ result had been computed or viewed. Sessions after S31 or
+    after 2 Dec are labelled DEMO-xx and never enter any analysis set. (The definition this replaces:
+    test set S17–S30, stop when S30 is ingested or on 2 Dec 2026.)
 - **Models scored on the test set.** All are trained on S01–S15 and frozen before scoring:
   - every model already frozen (A, B and C under both baselines, the REVE probe, EEGNet);
   - two new ones: quality-aware fusion and REVE with LoRA. Their designs and training settings are

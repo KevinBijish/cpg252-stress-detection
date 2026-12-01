@@ -465,16 +465,16 @@ def test_excluded_participant_is_refused_at_every_entry():
         ST.score_all({("A", "", "primary", "own_binary"): f}, {}, None)
 
 
-def test_no_subject_after_s30_enters_any_set():
-    """README Phase 2 plan, 30 Nov 2026: test set S17-S30; later sessions never enter an analysis set."""
+def test_no_subject_after_s31_enters_any_set():
+    """README Phase 2 plan, 1 Dec 2026: test set S17-S31; later sessions never enter an analysis set."""
     import evaluation as E
-    assert E.CONFIRMATION_LAST["own"] == 30
+    assert E.CONFIRMATION_LAST["own"] == 31
     ta = pd.DataFrame({"subject": [1], "exercise_2h": ["N"]})
-    d = {"subject": np.array([15, 17, 30, 31, 40]), "x": np.arange(5)}
+    d = {"subject": np.array([15, 16, 17, 30, 31, 32, 40]), "x": np.arange(7)}
     for run in E.RUNS:
-        assert E.apply_subject_rule(d, "own", run, task_a=ta, verbose=False, part="test")["subject"].tolist() == [17, 30]
+        assert E.apply_subject_rule(d, "own", run, task_a=ta, verbose=False, part="test")["subject"].tolist() == [17, 30, 31]
         assert E.apply_subject_rule(d, "own", run, task_a=ta, verbose=False)["subject"].tolist() == [15]
-    assert E.apply_subject_rule(d, "eegmat", "primary", verbose=False)["subject"].tolist() == [15, 17, 30, 31, 40]
+    assert E.apply_subject_rule(d, "eegmat", "primary", verbose=False)["subject"].tolist() == [15, 16, 17, 30, 31, 32, 40]
 
 
 def test_marker_restored_participants_get_a_sensitivity_line(tmp_path, monkeypatch):

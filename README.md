@@ -2274,6 +2274,18 @@ grouping key, as `load_eegmat.py` and `load_sam40.py` emit.
   Heart rate is unaffected, since H3–H6 are read inside the tasks. `bp/` still
   implements the seven-inflation schedule and has not been adapted to this one.
 
+**S25 provenance (recorded 2026-12-01; not yet ingested).** S25: session date 25 Nov 2026 from the file
+timestamp (not written on the sheet); recording starts about 322 s before session start (fact only).
+- **The date: from the file timestamp; not written on the sheet.** The recording was first saved
+  under a non-S-code file name with that timestamp. The experimenter confirmed it is S25: it is
+  byte-identical to `S25.gdf`. That copy has been removed from `data/raw/own/`. `S25.gdf`'s own
+  timestamp (30 Nov) is the date it was copied.
+- **Checks (2026-12-01):**
+  - `S25.gdf` is byte-identical to no other GDF in `data/raw/own/` (32 checked).
+  - Its 12 marker times match no other participant's, either as absolute samples or relative to
+    session start (25 participants checked).
+  - Session start `o` is at 321.7 s.
+
 **S19, S20, S21, test-set participants (real data, ingested 2026-12-01).** Gates, counts and facts
 only; no model was run and nothing was scored.
 - **EEG.** Every gate passed for all three (scaling, signal, markers, held samples, reader alignment).

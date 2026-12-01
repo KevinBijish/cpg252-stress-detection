@@ -456,6 +456,9 @@ def session_labels(names, subject, ratings):
 
 TASK_A_PATH = os.path.join(ROOT, "data", "raw", "own", "task_a.csv")
 TASK_B_PATH = os.path.join(ROOT, "data", "raw", "own", "task_b.csv")
+# Task B unusable for a reason other than the colour screen (2026-12-01): dated, reasoned rows,
+# committed, removed to reverse. Kept apart from colour_difficulty, which is never written for it.
+TASK_B_EXCLUSIONS_PATH = os.path.join(ROOT, "bp", "task_b_exclusions.csv")
 MISSING = "missing"
 TASK_A_COLUMNS = ["subject", "total_subtractions", "restarts", "restart_steps", "final_step",
                   "caffeine_2h", "caffeine_when", "exercise_2h", "smoker", "last_smoked",
@@ -563,6 +566,26 @@ def session_task_order(task_a, subject, real=True):
 def task_orders(task_a):
     """Subject number -> task_order, for every row of read_task_a's table."""
     return dict(zip(task_a["subject"].astype(int), task_a["task_order"]))
+
+
+def read_task_b_exclusions(path=TASK_B_EXCLUSIONS_PATH):
+    """Subject number -> reason, from bp/task_b_exclusions.csv (subject, decided, reason). A
+    listed subject's Task B windows are unscored, exactly as a colour fail; the flag is
+    reported as task_b_unusable, separate from colour_flag. Every row needs a date and a reason."""
+    if not os.path.exists(path):
+        return {}
+    t = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if list(t.columns) != ["subject", "decided", "reason"]:
+        raise ValueError(f"{path}: expected columns subject, decided, reason")
+    out = {}
+    for r in t.itertuples():
+        if not r.reason.strip() or pd.isna(pd.to_datetime(r.decided, format="%Y-%m-%d", errors="coerce")):
+            raise ValueError(f"{path}: {r.subject} needs a decided date (YYYY-MM-DD) and a reason")
+        s = subject_number(r.subject, path)
+        if s in out:
+            raise ValueError(f"{path}: {r.subject} listed twice")
+        out[s] = r.reason.strip()
+    return out
 
 
 def colour_flag(task_a, subject):
@@ -689,6 +712,7 @@ def _report(path, report):
         "held_threshold": HELD_THRESHOLD, "gate": "pass" if report["passed"] else "fail",
         "gates": report.get("gates"),
         **({"marker_restored": report["marker_restored"]} if report.get("marker_restored") else {}),
+        **({"task_b_unusable": report["task_b_unusable"]} if report.get("task_b_unusable") else {}),
         "quality_report": os.path.relpath(out, ROOT).replace(os.sep, "/")}})
     return out
 
@@ -921,11 +945,17 @@ def load_recording(path, subject, phase=None, ratings_path=None):
         # colour-vision screen (task_a.csv): fail makes Task B unusable; missing drops nothing
         flag = colour_flag(task_a, subject)
         report["colour_flag"] = flag
-        if flag == "fail":
+        tb_reason = read_task_b_exclusions().get(subject)
+        if tb_reason:
+            report["task_b_unusable"] = tb_reason
+        if flag == "fail" or tb_reason:
             scored = scored & (names != "task_B")
+        if flag == "fail":
             print(f"  colour flag FAIL: {int((names == 'task_B').sum())} task_B windows unscored")
         else:
             print(f"  colour flag: {flag}")
+        if tb_reason:
+            print(f"  task_b_unusable (bp/task_b_exclusions.csv): {int((names == 'task_B').sum())} task_B windows unscored - {tb_reason}")
         _report(path, report)
         source = "markers"
         print(f"  phases from markers: {', '.join(phases['phase'])}; windows tagged "
@@ -940,6 +970,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
         scored = np.zeros(n, dtype=bool)
         y_binary = y_three = rating_raw = np.full(n, -1)
         flag = "missing"
+        tb_reason = None
         labelled = np.zeros(n, dtype=bool)
         source = "argument"
     n = len(W)
@@ -958,6 +989,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
             "rating_raw": rating_raw, "colour_flag": np.full(n, flag),
             "task_order": np.full(n, task_order),
             "marker_restored": np.full(n, bool(restored)),
+            "task_b_unusable": np.full(n, bool(tb_reason)),
             "provenance": np.full(n, provenance)}
 
 

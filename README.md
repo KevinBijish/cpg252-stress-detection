@@ -1941,6 +1941,18 @@ Decided before any participant from S16 on was recorded.
     before any test-set scoring; no S16+ result had been computed or viewed. Sessions after S31 or
     after 2 Dec are labelled DEMO-xx and never enter any analysis set. (The definition this replaces:
     test set S17–S30, stop when S30 is ingested or on 2 Dec 2026.)
+- **Task B unusable.**
+  - 1 Dec 2026: S29 Task B marked unusable (Stroop stimulus failed to load, per the experimenter),
+    using the protocol's existing Task B-unusable rule. Decided before any test-set scoring; no S16+
+    result had been computed or viewed.
+  - **Mechanism.** The rule unscores a participant's Task B windows; until now its only trigger was
+    colour difficulty Y. A second trigger is added: `bp/task_b_exclusions.csv` (subject, decided,
+    reason; committed, removed to reverse; read by `load_gdf.read_task_b_exclusions`).
+    - A listed participant's Task B windows are unscored in every condition and model, exactly as a
+      colour fail. The Task B rating therefore enters no condition; it stays in `ratings.csv`.
+    - Rest, Task A and both recoveries are unchanged.
+    - It is flagged `task_b_unusable` in the npz, the quality report and the manifest meta, kept
+      apart from `colour_flag`. Nothing is written into `colour_difficulty`, which stays as recorded.
 - **Models scored on the test set.** All are trained on S01–S15 and frozen before scoring:
   - every model already frozen (A, B and C under both baselines, the REVE probe, EEGNet);
   - two new ones: quality-aware fusion and REVE with LoRA. Their designs and training settings are

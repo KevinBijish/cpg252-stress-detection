@@ -665,6 +665,37 @@ def test_colour_flag_fail_unscores_task_b():
     print("PASS colour flag fail unscores Task B windows only")
 
 
+def test_task_b_exclusion_unscores_task_b_and_keeps_colour_flag(tmp_path):
+    """markertest05 (dry run, subject 99, one task_B window), with the Task B exclusion list
+    replaced in memory by a row for subject 99: its task_B window is unscored, every other
+    phase is untouched, task_b_unusable is set and colour_flag is not changed. The file reader
+    refuses a row without a date or reason, and an unlisted subject is unaffected."""
+    orig = L.read_task_b_exclusions
+    L.read_task_b_exclusions = lambda path=None: {99: "stimulus failed (test)"}
+    try:
+        d = L.load_recording(os.path.join(OWN, "markertest05.gdf"), 99)
+    finally:
+        L.read_task_b_exclusions = orig
+    base = L.load_recording(os.path.join(OWN, "markertest05.gdf"), 99)   # rewrite its report unpatched
+    tb = d["phase_name"] == "task_B"
+    assert tb.sum() == 1 and not d["scored"][tb].any() and d["task_b_unusable"].all()
+    assert (d["scored"] == (base["scored"] & ~tb)).all()               # only task_B changes
+    assert (d["colour_flag"] == base["colour_flag"]).all() and not base["task_b_unusable"].any()
+    p = os.path.join(str(tmp_path), "x.csv")
+    for body in ("subject,decided,reason\nS05,,why\n", "subject,decided,reason\nS05,2026-12-01,\n",
+                 "subject,reason\nS05,why\n", "subject,decided,reason\nS05,2026-12-01,a\nS05,2026-12-02,b\n"):
+        open(p, "w").write(body)
+        try:
+            L.read_task_b_exclusions(p)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted: {body!r}")
+    open(p, "w").write("subject,decided,reason\nS05,2026-12-01,why\n")
+    assert L.read_task_b_exclusions(p) == {5: "why"}
+    assert L.read_task_b_exclusions() == {29: L.read_task_b_exclusions()[29]}   # the committed list: S29 only
+    print("PASS Task B exclusion list unscores Task B only, kept apart from colour_flag")
+
+
 def test_stroop_first_recording_labels_tasks_by_identity():
     """markertest05 (dry run, subject 99; one window in the second task slot) with read_task_a
     replaced in memory by a stroop_first row: that window is arithmetic (task_A), the signal is
@@ -893,5 +924,7 @@ if __name__ == "__main__":
     test_task_level_table_averages_probabilities_and_scores_counts()
     test_predict_only_probabilities_match_its_predictions()
     test_colour_flag_fail_unscores_task_b()
+    with tempfile.TemporaryDirectory() as d:
+        test_task_b_exclusion_unscores_task_b_and_keeps_colour_flag(d)
     test_stroop_first_recording_labels_tasks_by_identity()
     print("ALL PASS")

@@ -1941,6 +1941,10 @@ Decided before any participant from S16 on was recorded.
     before any test-set scoring; no S16+ result had been computed or viewed. Sessions after S31 or
     after 2 Dec are labelled DEMO-xx and never enter any analysis set. (The definition this replaces:
     test set S17–S30, stop when S30 is ingested or on 2 Dec 2026.)
+  - 1 Dec 2026: test-set collection closed with S31 (15 participants, S17–S31; S16 excluded in full;
+    S29 Task B excluded via bp/task_b_exclusions.csv). Closed before the 2 Dec stop date. Any later
+    session is labelled DEMO-xx and never enters any analysis set. Written before any test-set
+    scoring; no S16+ result had been computed or viewed.
 - **Task B unusable.**
   - 1 Dec 2026: S29 Task B marked unusable (Stroop stimulus failed to load, per the experimenter),
     using the protocol's existing Task B-unusable rule. Decided before any test-set scoring; no S16+

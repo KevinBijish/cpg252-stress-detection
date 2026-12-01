@@ -515,8 +515,19 @@ def read_task_a(path=TASK_A_PATH, subjects=None):
             raise ValueError(f"{path}: {r.subject_id}: S01-S15 ran {ARITH_FIRST}, got {r.task_order}")
         print(f"  WARNING: {r.subject_id} recorded {r.task_order}; the fixed order is {ARITH_FIRST}")
     for r in t.itertuples():
-        steps = [int(x) for x in r.restart_steps.split(";") if x.strip() != ""]
-        if len(steps) != int(r.restarts) or sum(steps) + int(r.final_step) != int(r.total_subtractions):
+        restarts, final = int(r.restarts), int(r.final_step)        # always written as numbers
+        # restart_steps and total_subtractions may be `missing` (2026-12-01: steps not written on the
+        # sheet, so the total cannot be computed); whatever is present is still checked
+        steps_known = r.restart_steps.strip() != MISSING
+        total_known = r.total_subtractions.strip() != MISSING
+        steps = [int(x) for x in r.restart_steps.split(";") if x.strip() != ""] if steps_known else None
+        if (steps_known and len(steps) != restarts) or (
+                steps_known and total_known and sum(steps) + final != int(r.total_subtractions)):
+            raise ValueError(f"{path}: {r.subject_id}: restarts / steps / total do not add up")
+        if not steps_known and total_known:
+            raise ValueError(f"{path}: {r.subject_id}: a total needs its restart steps; write both, or "
+                             "total_subtractions `missing`")
+        if total_known and int(r.total_subtractions) < final:
             raise ValueError(f"{path}: {r.subject_id}: restarts / steps / total do not add up")
     if RESTART_TIMES not in t:
         t[RESTART_TIMES] = MISSING

@@ -431,6 +431,22 @@ def test_task_a_colour_flag_and_task_b(tmp_path):
     pd.DataFrame([dict(rows[0], sleep_hours="7.5"), dict(rows[1], sleep_hours="missing")],
                  columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
     assert len(L.read_task_a(p, subjects={4, 5})) == 2          # a number or missing passes
+    # restart steps not written (2026-12-01): steps and total `missing`; restarts and final step still numbers
+    unrec = dict(rows[0], restarts="6", restart_steps="missing", final_step="3", total_subtractions="missing")
+    pd.DataFrame([unrec], columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
+    assert len(L.read_task_a(p, subjects={4})) == 1
+    for change, msg in (({"total_subtractions": "9"}, "a total needs its restart steps"),
+                        ({"restart_steps": "4", "restarts": "1"}, None),           # steps known, total missing: ok
+                        ({"restart_steps": "4"}, "do not add up"),                  # 1 step, 6 restarts
+                        ({"restarts": "missing"}, "invalid literal")):
+        bad = [dict(unrec, **change)]
+        pd.DataFrame(bad, columns=L.TASK_A_COLUMNS).to_csv(p, index=False)
+        try:
+            L.read_task_a(p, subjects={4})
+        except ValueError as e:
+            assert msg is not None and msg in str(e), e
+        else:
+            assert msg is None, msg
     order = [dict(rows[0], subject="S16", task_order="stroop_first"),
              dict(rows[0], subject="S17", task_order="arith_first"),
              dict(rows[0], subject="S18", task_order="arith_first")]

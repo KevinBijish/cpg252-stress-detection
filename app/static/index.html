@@ -3,55 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CPG 252 Pipeline Demo</title>
+<title>CPG 252 session entry</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header>
-  <div class="brand">
-    <h1>CPG 252 pipeline demo</h1>
-    <p class="sub">Offline viewer over the tested pipeline. Nothing here is computed by the app:
-      every number comes from an existing function or a committed report, listed under each screen.</p>
-  </div>
-  <div class="picker">
-    <label>Dataset
-      <select id="ds">
-        <option value="eegmat">EEGMAT</option>
-        <option value="sam40">SAM 40</option>
-        <option value="gdf">GDF file (own)</option>
-      </select>
-    </label>
-    <label id="subjWrap">Subject <select id="subj"></select></label>
-    <label id="gdfWrap" hidden>File <select id="gdf"></select></label>
-    <span id="head" class="mono muted"></span>
-  </div>
-  <nav id="tabs">
-    <button data-tab="signal" class="active">1 Signal</button>
-    <button data-tab="pre">2 Preprocessing</button>
-    <button data-tab="feat">3 Features</button>
-    <button data-tab="results">4 Results</button>
-    <button data-tab="bp">5 BP</button>
-  </nav>
-  <div id="demoBar" hidden>Demo mode: fixed known-good selections; every screen loads in order.</div>
+<header class="top">
+  <h1>CPG 252 · demo session entry</h1>
+  <p class="sub">Offline. Participant codes only (DEMO-nn). Saved to <code id="demo-dir">data/raw/demo/</code>.
+    Single demo session: not a result, not a diagnosis.</p>
+  <ol class="stepper" id="stepper">
+    <li data-step="1">1 · Upload EEG</li>
+    <li data-step="2">2 · Session sheet</li>
+    <li data-step="3">3 · Answer-key sheet</li>
+    <li data-step="4">Confirm &amp; save</li>
+    <li data-step="5">Results</li>
+  </ol>
+  <p class="review" id="review-banner" hidden></p>
 </header>
 
 <main>
-  <section id="signal" class="screen active"></section>
-  <section id="pre" class="screen"></section>
-  <section id="feat" class="screen"></section>
-  <section id="results" class="screen"></section>
-  <section id="bp" class="screen">
-    <form id="bpForm" class="row">
-      <label>Session CSV <input id="bpCsv" size="34"></label>
-      <label>Sheet start s <input id="a1" size="6"></label>
-      <label>GDF start s <input id="a2" size="6"></label>
-      <label>Sheet end s <input id="a3" size="6"></label>
-      <label>GDF end s <input id="a4" size="6"></label>
-      <button type="submit">Load session</button>
-    </form>
-    <div id="bpOut"></div>
+  <section class="step" data-step="1">
+    <h2>Step 1 · Upload EEG</h2>
+    <div class="grid2">
+      <label>Participant code <input id="f-code" autocomplete="off" placeholder="DEMO-01"></label>
+      <label>Date <input id="f-date" type="date"></label>
+      <label>Session start time (wall clock) <input id="f-start" type="time"></label>
+      <label id="gdf-label">Recording (.gdf from OpenViBE) <input id="f-gdf" type="file" accept=".gdf"></label>
+    </div>
+    <p class="hint">The file is stored byte for byte as <code>DEMO-nn.gdf</code>; its original file name is not kept.</p>
+    <div class="nav"><button class="next">Next: session sheet →</button></div>
+  </section>
+
+  <section class="step" data-step="2" hidden>
+    <h2>Step 2 · Session sheet</h2>
+    <h3>Screening</h3>
+    <div class="grid3" id="screening"></div>
+    <h3>Blood pressure and oximeter <span class="hint">(times on the sheet clock, m:ss; B1 = 0:00)</span></h3>
+    <div class="tablewrap"><table class="entry" id="vitals"></table></div>
+    <h3>Stress ratings <span class="hint">(whole numbers 0–10, one after each phase)</span></h3>
+    <div class="tablewrap"><table class="entry" id="ratings"></table></div>
+    <h3>Notes</h3>
+    <textarea id="f-notes" rows="3" placeholder="Anything unusual during the session (no names)"></textarea>
+    <div class="nav"><button class="back">← Back</button><button class="next">Next: answer-key sheet →</button></div>
+  </section>
+
+  <section class="step" data-step="3" hidden>
+    <h2>Step 3 · Answer-key sheet</h2>
+    <h3>Task A · serial subtraction</h3>
+    <div class="grid3" id="task-a"></div>
+    <h3>Task B · Stroop</h3>
+    <div class="grid3" id="task-b"></div>
+    <div class="nav"><button class="back">← Back</button><button class="next" id="to-confirm">Check and review →</button></div>
+  </section>
+
+  <section class="step" data-step="4" hidden>
+    <h2>Confirm &amp; save</h2>
+    <div id="checks"></div>
+    <div id="summary"></div>
+    <div class="nav"><button class="back">← Back</button><button id="save" disabled>Confirm and save</button></div>
+  </section>
+
+  <section class="step" data-step="5" hidden>
+    <h2>Results <span id="res-code"></span></h2>
+    <ol class="runsteps" id="runsteps"></ol>
+    <div id="results"></div>
   </section>
 </main>
+<div id="tip" class="tip" hidden></div>
 <script src="/static/app.js"></script>
 </body>
 </html>

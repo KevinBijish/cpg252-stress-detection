@@ -1,313 +1,301 @@
-// CPG 252 demo frontend. Rendering only: every number shown arrives from the backend,
-// which takes it from an existing tested function or a committed report. The only
-// arithmetic here is drawing (pixel coordinates, min/max per pixel column for traces).
 "use strict";
+// CPG 252 demo session entry. Draws only: every value comes from the server (app/server.py),
+// which calls the existing pipeline. Fields are built from the CSV headers of data/raw/own/.
 
 const $ = (s, el = document) => el.querySelector(s);
-const state = { cfg: null, loaded: {} };
-const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const fmt = (v, d = 3) => (v === null || v === undefined || Number.isNaN(v)) ? "—" : (typeof v === "number" ? v.toFixed(d) : esc(v));
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmt = (x, d = 2) => (x === null || x === undefined || Number.isNaN(x)) ? "–" : Number(x).toFixed(d);
 
-async function api(url, opts) {
-  const r = await fetch(url, opts);
-  return r.json();
+let F = null;          // /api/form
+let REVIEW = null;     // code of a saved session shown read-only
+let RESULT = null;     // last results
+let reached = 1;
+
+// task_a.csv columns shown with the screening questions (step 2); the rest go to step 3
+const SCREENING = ["caffeine_2h", "caffeine_when", "exercise_2h", "smoker", "last_smoked", "sleep_hours", "colour_difficulty"];
+const LABEL = {
+  caffeine_2h: "Caffeine in the last 2 h", caffeine_when: "Caffeine: when (or missing)",
+  exercise_2h: "Heavy exercise in the last 2 h", smoker: "Smoker", last_smoked: "Last smoked (or missing)",
+  sleep_hours: "Sleep last night, hours (or missing)", colour_difficulty: "Colour difficulty",
+  total_subtractions: "Total subtractions", restarts: "Restarts",
+  restart_steps: "Steps before each restart (; between)", final_step: "Steps after the last restart",
+  restart_times: "Restart times, m:ss (; between; blank if none)", task_order: "Task order (fixed)",
+  stroop_errors: "Stroop errors (tally)", clock: "clock", cuff_start: "cuff start", shown: "shown",
+  systolic: "systolic", diastolic: "diastolic", hr: "pulse", spo2: "SpO₂ %", status: "status",
+  rating: "rating 0–10", time_asked: "time asked"};
+const lab = c => LABEL[c] || c.replace(/_/g, " ");
+const PHASE = {rest: "Rest", task_a: "Task A", recovery_a: "Recovery A", task_b: "Task B", recovery_b: "Recovery B",
+  task_A: "Task A", task_B: "Task B", recovery_A: "Recovery A", recovery_B: "Recovery B"};
+
+// --------------------------------------------------------------------------- form
+function input(id, value = "", attrs = {}) {
+  const el = document.createElement("input");
+  el.id = id; el.value = value;
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+function select(id, options, value) {
+  const el = document.createElement("select");
+  el.id = id;
+  for (const o of options) { const op = document.createElement("option"); op.value = o; op.textContent = o; el.append(op); }
+  el.value = value ?? options[0];
+  return el;
+}
+function field(col, el) {
+  const l = document.createElement("label");
+  l.append(document.createTextNode(lab(col)), el);
+  return l;
+}
+function singleField(csv, col) {
+  const id = `f-${csv}-${col}`;
+  if (F.yes_no.includes(col)) return field(col, select(id, ["", "N", "Y", "missing"], ""));
+  if (col === "task_order") return field(col, input(id, F.task_order, {readonly: "", disabled: ""}));
+  if (["caffeine_when", "last_smoked"].includes(col)) return field(col, input(id, "missing"));
+  const numeric = ["total_subtractions", "restarts", "final_step", "stroop_errors"].includes(col);
+  return field(col, input(id, "", numeric ? {inputmode: "numeric"} : {}));
 }
 
-// ---------- shared pieces ----------
-function sourcesBlock(j) {
-  const items = (j.sources || []).map((s) => {
-    if (s.kind === "code" || s.kind === "report") {
-      return `<li><b>${s.kind}</b> <span class="mono">${esc(s.path)}</span> @ <span class="mono">${esc(s.commit)}</span>${s.modified ? ' <span class="badge fail">modified in working copy</span>' : ""}</li>`;
+function buildForm() {
+  const H = F.headers;
+  // screening (task_a) and task A (rest of task_a)
+  for (const c of H.task_a) {
+    if (c === "subject") continue;
+    (SCREENING.includes(c) ? $("#screening") : $("#task-a")).append(singleField("task_a", c));
+  }
+  for (const c of H.task_b) if (c !== "subject") $("#task-b").append(singleField("task_b", c));
+  // vitals: one row per reading, one input per column of vitals.csv
+  const vc = H.vitals.filter(c => !["subject", "reading"].includes(c));
+  const t = $("#vitals");
+  t.innerHTML = `<tr><th>reading</th>${vc.map(c => `<th>${esc(lab(c))}</th>`).join("")}</tr>`;
+  for (const r of F.readings) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="rd">${esc(r)}</td>`;
+    const cuff = F.cuff.includes(r);
+    for (const c of vc) {
+      const td = document.createElement("td");
+      const id = `v-${r}-${c}`;
+      let el;
+      if (c === "status") el = select(id, F.statuses, "ok");
+      else if (c === "clock") el = input(id, F.sheet_clock[r] || "", {placeholder: "m:ss"});
+      else el = input(id, "", ["cuff_start", "shown"].includes(c) ? {placeholder: "m:ss"} : {inputmode: "decimal"});
+      if (!cuff && ["cuff_start", "shown", "systolic", "diastolic"].includes(c)) { el.disabled = true; el.dataset.na = "1"; }
+      el.setAttribute("aria-label", `${r} ${lab(c)}`);
+      td.append(el); tr.append(td);
     }
-    return `<li><b>data</b> <span class="mono">${esc(s.path)}</span> ${s.sha256 ? `sha256 <span class="mono">${esc(s.sha256)}…</span> (manifest.csv)` : `<i>${esc(s.note || "")}</i>`}</li>`;
-  }).join("");
-  return `<details class="card sources" open><summary>Where these numbers came from (HEAD <span class="mono">${esc(j.head || "")}</span>)</summary><ul>${items}</ul></details>`;
+    t.append(tr);
+  }
+  // ratings: one row per phase
+  const rc = H.ratings.filter(c => !["subject", "phase"].includes(c));
+  const rt = $("#ratings");
+  rt.innerHTML = `<tr><th>phase</th>${rc.map(c => `<th>${esc(lab(c))}</th>`).join("")}</tr>`;
+  for (const p of F.rating_phases) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="rd">${esc(PHASE[p] || p)}</td>`;
+    for (const c of rc) {
+      const td = document.createElement("td");
+      const el = c === "rating" ? input(`r-${p}-${c}`, "", {type: "number", min: F.rating_scale[0], max: F.rating_scale[1], step: 1})
+        : input(`r-${p}-${c}`, c === "time_asked" ? (F.rating_asked[p] || "") : "", {placeholder: "m:ss"});
+      el.setAttribute("aria-label", `${p} ${lab(c)}`);
+      td.append(el); tr.append(td);
+    }
+    rt.append(tr);
+  }
 }
-function unavailable(list) {
-  if (!list || !list.length) return "";
-  return `<div class="banner info"><b>Not available from existing code (not computed here):</b><ul class="unavail">${list.map((u) => `<li>${esc(u)}</li>`).join("")}</ul></div>`;
-}
-function provBadge(p) {
-  return p === "real" ? '<span class="badge real">REAL</span>' : '<span class="badge synthetic">SYNTHETIC</span>';
-}
-function errorCard(j) { return `<div class="banner warn"><b>Refused / error:</b> ${esc(j.error)}</div>${sourcesBlock(j)}`; }
-function kv(rows) { return `<table class="kv">${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("")}</table>`; }
 
-// Draw a canvas whenever it has a size (screens loaded while hidden have width 0).
-function whenSized(c, draw) {
-  new ResizeObserver(() => { if (c.clientWidth > 0) draw(); }).observe(c);
+function collect() {
+  const H = F.headers, val = id => { const el = document.getElementById(id); return el && !el.dataset.na ? el.value.trim() : ""; };
+  const one = csv => [Object.fromEntries(H[csv].filter(c => c !== "subject").map(c => [c, c === "task_order" ? F.task_order : val(`f-${csv}-${c}`)]))];
+  return {
+    vitals: F.readings.map(r => Object.fromEntries(H.vitals.filter(c => c !== "subject").map(c => [c, c === "reading" ? r : val(`v-${r}-${c}`)]))),
+    ratings: F.rating_phases.map(p => Object.fromEntries(H.ratings.filter(c => c !== "subject").map(c => [c, c === "phase" ? p : val(`r-${p}-${c}`)]))),
+    task_a: one("task_a"), task_b: one("task_b")};
 }
 
-// ---------- trace plot (rendering only) ----------
-function plotTrace(trace, fs, opts = {}) {
-  const c = document.createElement("canvas");
-  const H = opts.height || 150, lanes = opts.windows ? 2 : 0, laneH = 9;
-  c.style.height = (H + lanes * (laneH + 3) + 18) + "px";
-  whenSized(c, () => {
-    const W = c.clientWidth * devicePixelRatio, Ht = c.clientHeight * devicePixelRatio;
-    c.width = W; c.height = Ht;
-    const g = c.getContext("2d"); g.scale(devicePixelRatio, devicePixelRatio);
-    const w = c.clientWidth, n = trace.length, dur = n / fs;
-    let lo = Infinity, hi = -Infinity;
-    for (const v of trace) { if (v < lo) lo = v; if (v > hi) hi = v; }
-    if (hi === lo) { hi += 1; lo -= 1; }
-    const y = (v) => 4 + (H - 8) * (1 - (v - lo) / (hi - lo));
-    const xs = (t) => (t / dur) * w;
-    if (opts.holds) {
-      g.fillStyle = css("--bad") + "33";
-      for (const [a, b] of opts.holds) g.fillRect(xs(a), 0, Math.max(1, xs(b) - xs(a)), H);
-    }
-    g.strokeStyle = css("--trace"); g.lineWidth = 1; g.beginPath();
-    for (let px = 0; px < w; px++) {
-      const i0 = Math.floor((px / w) * n), i1 = Math.max(i0 + 1, Math.floor(((px + 1) / w) * n));
-      let mn = Infinity, mx = -Infinity;
-      for (let i = i0; i < i1 && i < n; i++) { const v = trace[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
-      g.moveTo(px + 0.5, y(mx)); g.lineTo(px + 0.5, y(mn));
-    }
-    g.stroke();
-    if (opts.windows) {
-      opts.windows.forEach((win, k) => {
-        const top = H + 3 + (k % 2) * (laneH + 3);
-        const col = win.calibration ? css("--calib") : (win.scored ? css("--scored") : css("--excluded"));
-        g.fillStyle = col + (win.scored || win.calibration ? "cc" : "66");
-        g.fillRect(xs(win.t0), top, Math.max(2, xs(win.t0 + opts.winS) - xs(win.t0) - 1), laneH);
-        if (!win.scored) { g.strokeStyle = css("--bad"); g.beginPath(); g.moveTo(xs(win.t0), top); g.lineTo(xs(win.t0 + opts.winS), top + laneH); g.stroke(); }
-      });
-    }
-    g.fillStyle = css("--muted"); g.font = "11px system-ui";
-    const yAxis = H + lanes * (laneH + 3) + 14;
-    for (let k = 0; k <= 4; k++) { const t = (dur * k) / 4; g.fillText(t.toFixed(0) + " s", Math.min(w - 30, xs(t)), yAxis); }
+// --------------------------------------------------------------------------- navigation
+function show(n) {
+  reached = Math.max(reached, n);
+  $$("section.step").forEach(s => s.hidden = +s.dataset.step !== n);
+  $$("#stepper li").forEach(li => { const k = +li.dataset.step; li.classList.toggle("on", k === n); li.classList.toggle("done", k < n); });
+  window.scrollTo(0, 0);
+}
+function wireNav() {
+  $$("section.step").forEach(s => {
+    const n = +s.dataset.step;
+    $$(".back", s).forEach(b => b.onclick = () => show(n - 1));
+    $$(".next", s).forEach(b => { if (b.id !== "to-confirm") b.onclick = () => show(n + 1); });
   });
-  return c;
+  $$("#stepper li").forEach(li => li.onclick = () => { const k = +li.dataset.step; if (REVIEW || k <= reached) show(k); });
+  $("#to-confirm").onclick = confirmStep;
+  $("#save").onclick = save;
 }
 
-// ---------- 1 Signal ----------
-async function loadSignal() {
-  const el = $("#signal"); el.innerHTML = "<p class='muted'>Loading…</p>";
-  const ds = $("#ds").value;
-  const q = ds === "gdf" ? `file=${encodeURIComponent($("#gdf").value)}` : `subject=${$("#subj").value}`;
-  const j = await api(`/api/signal?dataset=${ds}&${q}`);
-  if (!j.ok) { el.innerHTML = errorCard(j); return; }
-  el.innerHTML = `<h2>Signal ${provBadge("real")}</h2>
-    <p class="muted">Real recordings: raw files hashed in manifest.csv (see sources).</p>${(j.notes || []).map((n) => `<p class="muted">${esc(n)}</p>`).join("")}${unavailable(j.unavailable)}<div id="sigTraces"></div>`;
-  const box = $("#sigTraces");
-  for (const t of j.traces) {
-    const card = document.createElement("div"); card.className = "card";
-    card.innerHTML = `<div class="row"><b>${esc(t.label)}</b><span class="muted">sample rate ${fmt(t.fs, 0)} Hz · duration ${t.duration_s !== null && t.duration_s !== undefined ? fmt(t.duration_s, 1) + " s" : "—"} · ${t.n_samples.toLocaleString()} samples</span></div>`;
-    card.appendChild(plotTrace(t.trace, t.fs, { height: ds === "sam40" ? 60 : 150 }));
-    box.appendChild(card);
+// --------------------------------------------------------------------------- confirm & save
+function msgs(list, cls) { return list.map(m => `<div class="msg ${cls}">${esc(m)}</div>`).join(""); }
+
+function summaryHtml(code, session, rows) {
+  const H = F.headers;
+  const table = (cols, rs) => `<div class="tablewrap"><table class="data"><tr>${cols.map(c => `<th>${esc(lab(c))}</th>`).join("")}</tr>`
+    + rs.map(r => `<tr>${cols.map(c => `<td>${esc(r[c])}</td>`).join("")}</tr>`).join("") + `</table></div>`;
+  return `<h3>Session</h3>` + table(["code", "date", "start time", "recording"], [{code, date: session.date, "start time": session.start_time, recording: session.recording}])
+    + `<h3>Screening and Task A (task_a.csv)</h3>` + table(H.task_a.filter(c => c !== "subject"), rows.task_a)
+    + `<h3>Task B (task_b.csv)</h3>` + table(H.task_b.filter(c => c !== "subject"), rows.task_b)
+    + `<h3>Vitals (vitals.csv)</h3>` + table(H.vitals.filter(c => c !== "subject"), rows.vitals)
+    + `<h3>Ratings (ratings.csv)</h3>` + table(H.ratings.filter(c => c !== "subject"), rows.ratings)
+    + (session.notes ? `<h3>Notes</h3><p>${esc(session.notes)}</p>` : "");
+}
+
+async function confirmStep() {
+  const code = $("#f-code").value.trim(), rows = collect(), file = $("#f-gdf").files[0];
+  show(4);
+  $("#checks").innerHTML = `<div class="msg">Checking…</div>`;
+  const j = await (await fetch("/api/validate", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({code, rows})})).json();
+  const errs = [...j.errors];
+  if (!file) errs.push("Step 1: choose the session's .gdf file.");
+  $("#checks").innerHTML = (errs.length ? msgs(errs, "err") : `<div class="msg ok">All checks passed (bp/vitals.py, load_gdf readers, ratings 0–10).</div>`) + msgs(j.warnings, "warn");
+  $("#summary").innerHTML = summaryHtml(code, {date: $("#f-date").value, start_time: $("#f-start").value,
+    notes: $("#f-notes").value, recording: file ? `${(file.size / 1e6).toFixed(2)} MB .gdf (stored as ${code}.gdf)` : "none"}, rows);
+  $("#save").disabled = errs.length > 0;
+}
+
+async function save() {
+  const code = $("#f-code").value.trim();
+  $("#save").disabled = true;
+  const fd = new FormData();
+  fd.append("code", code);
+  fd.append("payload", JSON.stringify({rows: collect(), session: {date: $("#f-date").value, start_time: $("#f-start").value, notes: $("#f-notes").value}}));
+  fd.append("gdf", $("#f-gdf").files[0]);
+  const j = await (await fetch("/api/save", {method: "POST", body: fd})).json();
+  if (!j.ok) { $("#checks").innerHTML = msgs(j.errors, "err"); $("#save").disabled = false; return; }
+  $$("input, select, textarea").forEach(el => el.disabled = true);
+  show(5);
+  $("#res-code").textContent = code;
+  $("#runsteps").innerHTML = `<li class="ok"><span class="mark">✓</span>1 · Save: ${esc(code)}.gdf, SHA-256 ${esc(j.gdf_sha256)}</li>`
+    + `<li class="wait"><span class="mark">…</span>2–4 · Quality gates, windows and frozen models: running (about 1–2 minutes)</li>`;
+  $("#results").innerHTML = "";
+  const r = await (await fetch(`/api/run/${code}`, {method: "POST"})).json();
+  if (!r.ok) { $("#runsteps").innerHTML += msgs(r.errors, "err"); return; }
+  renderResults(r);
+}
+
+// --------------------------------------------------------------------------- results
+function renderSteps(res) {
+  $("#runsteps").innerHTML = res.steps.map(s => `<li class="${s.ok ? "ok" : "bad"}"><span class="mark">${s.ok ? "✓" : "✗"}</span>`
+    + `${s.n} · ${esc(s.name)}: ${s.ok ? "pass" : "FAIL"}<ul class="lines">${s.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul></li>`).join("")
+    + (res.steps.length < 4 && res.steps.some(s => !s.ok) ? `<li class="bad"><span class="mark">■</span>Stopped: no prediction was made.</li>` : "");
+}
+
+function timelineSvg(res) {
+  const models = res.models, W = 1100, L = 150, R = 16, top = 26, ph = 66, gap = 16;
+  const tEnd = Math.max(...res.windows.map(w => w.t_start_s + 25), ...res.phases.map(p => p.end_s));
+  const x = t => L + (W - L - R) * t / tEnd;
+  const H = top + models.length * (ph + gap) + 24;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stress probability per window and model">`;
+  for (const p of res.phases) {
+    const rec = p.phase.startsWith("recovery"), task = p.phase.startsWith("task");
+    if (rec || task) s += `<rect class="${rec ? "band-rec" : "band-task"}" x="${x(p.start_s)}" y="${top - 4}" width="${x(p.end_s) - x(p.start_s)}" height="${H - top - 20}"/>`;
+    s += `<text class="lab" x="${(x(p.start_s) + x(p.end_s)) / 2}" y="${top - 10}" text-anchor="middle">${esc(PHASE[p.phase] || p.phase)}${rec ? " · not scored" : ""}</text>`;
   }
-  if (ds === "gdf") box.insertAdjacentHTML("beforeend", gdfQuality(j));
-  el.insertAdjacentHTML("beforeend", sourcesBlock(j));
-  const btn = $("#runGate"); if (btn) btn.onclick = async () => {
-    btn.disabled = true; btn.textContent = "Running load_gdf.load_recording…";
-    await api(`/api/gate?file=${encodeURIComponent($("#gdf").value)}`, { method: "POST" });
-    loadSignal();
-  };
-}
-function gdfQuality(j) {
-  const r = j.quality_report;
-  if (!r) return `<div class="card"><button id="runGate">Run gate (load_gdf.load_recording)</button></div>`;
-  const gate = r.passed ? '<span class="badge pass">PASSED</span>' : '<span class="badge fail">REFUSED</span>';
-  const segs = r.segments.map((s) => `<tr><td>${fmt(s.start_s, 0)}–${fmt(s.end_s, 0)} s</td><td>${(s.held_fraction * 100).toFixed(1)}%</td><td>${s.rail_fraction !== undefined ? (s.rail_fraction * 100).toFixed(2) + "%" : "—"}</td></tr>`).join("");
-  return `<div class="card"><h3>Quality report (reports/gdf_quality) ${gate}</h3>
-    ${kv([["Held-sample fraction, overall", `<b>${(r.held_fraction_overall * 100).toFixed(1)}%</b> (${fmt(r.held_fraction_overall, 4)}) against the ${(r.held_threshold * 100).toFixed(0)}% threshold`],
-          ["Effective sample rate", `${fmt(r.effective_sample_rate_hz, 1)} Hz of ${r.header_fs}`],
-          ["Duration", `${fmt(r.duration_s, 1)} s (${r.samples.toLocaleString()} samples)`],
-          ["Rail saturation, overall (reported, not gated)", r.rail_fraction_overall !== undefined ? `${(r.rail_fraction_overall * 100).toFixed(2)}% (${r.rail_low_count} at ${r.rail_values[0]}, ${r.rail_high_count} at ${r.rail_values[1]})` : "—"],
-          ["Windows", r.window_count]])}
-    <h3>Per 10 s segment</h3><table><tr><th>Segment</th><th>Held</th><th>Rail</th></tr>${segs}</table></div>`;
-}
-
-// ---------- 2 Preprocessing ----------
-async function loadPre() {
-  const el = $("#pre"); el.innerHTML = "<p class='muted'>Loading…</p>";
-  const ds = $("#ds").value;
-  const q = ds === "gdf" ? `file=${encodeURIComponent($("#gdf").value)}` : `subject=${$("#subj").value}`;
-  const j = await api(`/api/preprocess?dataset=${ds}&${q}`);
-  if (!j.ok) { el.innerHTML = errorCard(j); return; }
-  let html = `<h2>Preprocessing ${provBadge("real")}</h2>`;
-  if (j.geometry) html += `<p class="muted">Geometry from src/preprocess.py: windows ${j.geometry.WIN_S} s, step ${j.geometry.STEP_S} s, at ${j.geometry.TARGET_FS} Hz. Calibration stretch: first ${j.geometry.CALIB_S} s of the first rest recording (baseline_bandpower.CALIB_S).</p>`;
-  html += `<p class="legend"><span><i class="sw" style="background:var(--calib)"></i>calibration window</span><span><i class="sw" style="background:var(--excluded)"></i>excluded (overlaps the calibration stretch)</span><span><i class="sw" style="background:var(--scored)"></i>scored</span></p>`;
-  html += unavailable(j.unavailable);
-  if (j.refused) html += `<div class="banner warn"><b>Gate refused:</b> held-sample fraction ${(j.refused.held_fraction_overall * 100).toFixed(1)}% (${fmt(j.refused.held_fraction_overall, 4)}) exceeds ${(j.refused.held_threshold * 100).toFixed(0)}%. No windows.</div>`;
-  (j.notes || []).forEach((n) => html += `<p class="muted">${esc(n)}</p>`);
-  el.innerHTML = html + `<div id="preTraces"></div>`;
-  const box = $("#preTraces");
-  if (j.traces && j.windows && ds === "eegmat") {
-    j.traces.forEach((t) => {
-      const wins = j.windows.t_start.map((t0, k) => ({ t0, phase: j.windows.phase[k], calibration: j.windows.calibration[k], scored: j.windows.scored[k] })).filter((w) => w.phase === t.phase);
-      const card = document.createElement("div"); card.className = "card";
-      card.innerHTML = `<b>${esc(t.label)}</b> <span class="muted">200 Hz after the 0.5 Hz high-pass · window flags from evaluation.scored_split, drawn in two lanes because windows overlap by 50%</span>`;
-      card.appendChild(plotTrace(t.trace, t.fs, { windows: wins, winS: j.geometry.WIN_S }));
-      box.appendChild(card);
-    });
-  } else if (j.traces && j.windows && ds === "sam40") {
-    j.traces.forEach((t, k) => {
-      const calib = j.windows.calibration[k], scored = j.windows.scored[k];
-      const tag = calib ? '<span class="badge" style="background:var(--calib);color:#000">calibration (excluded)</span>' : (scored ? '<span class="badge" style="background:var(--scored);color:#fff">scored</span>' : '<span class="badge fail">excluded</span>');
-      const card = document.createElement("div"); card.className = "card";
-      card.innerHTML = `<b>${esc(t.label)}</b> ${tag}`;
-      card.appendChild(plotTrace(t.trace, t.fs, { height: 50 }));
-      box.appendChild(card);
-    });
-  }
-  el.insertAdjacentHTML("beforeend", sourcesBlock(j));
-}
-
-// ---------- 3 Features ----------
-async function loadFeat(row) {
-  const el = $("#feat"); el.innerHTML = "<p class='muted'>Loading…</p>";
-  const ds = $("#ds").value;
-  const j = await api(`/api/features?dataset=${ds}&subject=${$("#subj").value}${row !== undefined ? `&row=${row}` : ""}`);
-  if (!j.ok) { el.innerHTML = `<h2>Features</h2>` + errorCard(j); return; }
-  const w = j.window;
-  const status = w.calibration ? "calibration window (not scored)" : (w.scored ? "scored" : "excluded (overlaps calibration stretch)");
-  const opts = j.rows.map((r) => `<option value="${r}" ${r === j.row ? "selected" : ""}>row ${r}</option>`).join("");
-  const bp = j.band_power;
-  const maxRel = 1;
-  const bars = bp.names.map((n, k) => n.startsWith("rel_")
-    ? `<tr><td>${n}</td><td class="mono">${fmt(bp.raw[k], 4)}</td><td><div style="background:var(--band);height:10px;width:${(bp.raw[k] / maxRel) * 240}px"></div></td><td class="mono">${fmt(bp.calibrated[k], 4)}</td></tr>`
-    : `<tr><td>${n}</td><td class="mono">${fmt(bp.raw[k], 4)}</td><td></td><td class="mono">${fmt(bp.calibrated[k], 4)}</td></tr>`).join("");
-  el.innerHTML = `<h2>Features ${provBadge("real")}</h2>
-    <div class="row"><label>Window <select id="rowSel">${opts}</select></label>
-      <span class="muted">t_start ${fmt(w.t_start, 1)} s · phase ${w.phase} · ${status}</span></div>
-    <div class="card"><h3>Band power (baseline_bandpower.band_features, Welch 2 s)</h3>
-      <table><tr><th>Feature</th><th>Value</th><th></th><th>Calibration-normalised (baseline_normalise)</th></tr>${bars}</table></div>
-    <div class="card"><h3>REVE (frozen, reve-base)</h3>
-      ${kv([["Pooled embedding dimension", `${j.reve.pooled_dim} (column count of the committed embedding file)`],
-            ["Flat embedding dimension", `${j.reve.flat_dim}`],
-            ["Patch count", j.reve.patches !== null ? `${j.reve.patches} patches × ${j.reve.patch_dim} dims <span class="badge" style="background:var(--calib);color:#000">READ FROM LOG, NOT COMPUTED</span><br><span class="muted">${esc(j.reve.patches_source)}</span>` : "not available"],
-            ["Extraction log line", `<span class="mono">${esc(j.reve.log_line || "")}</span>`]])}
-      ${j.reve.vector ? "" : `<p class="muted">${esc(j.reve.vector_note)}</p>`}
-      <div id="vec"></div></div>
-    ${(j.notes || []).map((n) => `<p class="muted">${esc(n)}</p>`).join("")}`;
-  if (j.reve.vector) {
-    const c = document.createElement("canvas"); c.style.height = "70px"; $("#vec").appendChild(c);
-    const v = j.reve.vector;
-    whenSized(c, () => {
-      c.width = c.clientWidth * devicePixelRatio; c.height = 70 * devicePixelRatio;
-      const g = c.getContext("2d"); g.scale(devicePixelRatio, devicePixelRatio);
-      const w = c.clientWidth; let lo = Math.min(...v), hi = Math.max(...v);
-      g.fillStyle = css("--reve");
-      v.forEach((x, k) => { const y0 = 35, y1 = 35 - (x / Math.max(Math.abs(lo), Math.abs(hi))) * 33; g.fillRect((k / v.length) * w, Math.min(y0, y1), Math.max(1, w / v.length), Math.abs(y1 - y0)); });
-    });
-    $("#vec").insertAdjacentHTML("afterbegin", `<p class="muted">This window's pooled embedding (calibration mode), ${v.length} values, from the committed file:</p>`);
-  }
-  el.insertAdjacentHTML("beforeend", sourcesBlock(j));
-  $("#rowSel").onchange = (e) => loadFeat(+e.target.value);
-}
-
-// ---------- 4 Results ----------
-const NAMES = { eegmat_binary: "EEGMAT binary", eegmat_three: "EEGMAT three-class", sam40_binary: "SAM 40 binary", sam40_tertiles_task: "SAM 40 tertiles (task only)" };
-async function loadResults() {
-  const el = $("#results"); el.innerHTML = "<p class='muted'>Loading…</p>";
-  const j = await api("/api/results");
-  if (!j.ok) { el.innerHTML = errorCard(j); return; }
-  const cell = (m) => m ? `<b>${fmt(m.bal)}</b> ± ${fmt(m.bal_sd)} [${fmt(m.ci_lo)}–${fmt(m.ci_hi)}] / ${fmt(m.mf1)}` : "—";
-  const rows = j.rows.map((r) => `<tr><td>${NAMES[r.condition]}</td><td class="mono">${fmt(r.chance)}</td><td>${cell(r.band_power)}</td><td>${cell(r.reve)}</td><td>${cell(r.eegnet)}</td></tr>`).join("");
-  el.innerHTML = `<h2>Results ${provBadge("real")} <span class="muted" style="font-weight:400">committed, not recomputed</span></h2>
-    ${(j.notes || []).map((n) => `<p class="muted">${esc(n)}</p>`).join("")}
-    <div class="card"><table><tr><th>Condition</th><th>Chance</th><th>Band power</th><th>REVE pooled</th><th>EEGNet</th></tr>${rows}</table>
-    <p class="muted">Balanced accuracy mean ± SD [95% CI] / macro-F1.</p></div>
-    <div class="card"><p class="legend"><span><i class="sw" style="background:var(--band)"></i>band power</span><span><i class="sw" style="background:var(--reve)"></i>REVE</span><span><i class="sw" style="background:var(--eegnet)"></i>EEGNet</span><span><i class="sw" style="background:var(--chance)"></i>chance (dashed)</span></p><div id="resChart"></div></div>`;
-  const c = document.createElement("canvas"); c.style.height = (j.rows.length * 70 + 30) + "px"; $("#resChart").appendChild(c);
-  whenSized(c, () => {
-    c.width = c.clientWidth * devicePixelRatio; c.height = c.clientHeight * devicePixelRatio;
-    const g = c.getContext("2d"); g.scale(devicePixelRatio, devicePixelRatio);
-    const L = 190, w = c.clientWidth - L - 20, x = (v) => L + v * w;
-    g.font = "12px system-ui"; g.fillStyle = css("--muted");
-    for (let t = 0; t <= 1.0001; t += 0.1) { g.fillText(t.toFixed(1), x(t) - 8, j.rows.length * 70 + 22); g.strokeStyle = css("--line"); g.beginPath(); g.moveTo(x(t), 0); g.lineTo(x(t), j.rows.length * 70); g.stroke(); }
-    j.rows.forEach((r, i) => {
-      const top = i * 70; g.fillStyle = css("--ink"); g.fillText(NAMES[r.condition], 4, top + 36);
-      g.strokeStyle = css("--chance"); g.setLineDash([5, 4]); g.lineWidth = 2; g.beginPath(); g.moveTo(x(r.chance), top + 6); g.lineTo(x(r.chance), top + 64); g.stroke(); g.setLineDash([]);
-      [["band_power", "--band"], ["reve", "--reve"], ["eegnet", "--eegnet"]].forEach(([k, col], m) => {
-        const v = r[k]; if (!v) return; const y = top + 18 + m * 17;
-        g.strokeStyle = css(col); g.fillStyle = css(col); g.lineWidth = 2;
-        g.beginPath(); g.moveTo(x(v.ci_lo), y); g.lineTo(x(v.ci_hi), y); g.stroke();
-        g.beginPath(); g.arc(x(v.bal), y, 4, 0, 7); g.fill();
-      });
-    });
+  models.forEach((m, i) => {
+    const y0 = top + i * (ph + gap), y = p => y0 + ph * (1 - p);
+    s += `<text class="mname" x="${L - 10}" y="${y0 + ph / 2 + 4}" text-anchor="end">${esc(m)}</text>`;
+    s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/><line class="grid" x1="${L}" x2="${W - R}" y1="${y(1)}" y2="${y(1)}"/>`;
+    s += `<line class="half" x1="${L}" x2="${W - R}" y1="${y(0.5)}" y2="${y(0.5)}"/>`;
+    s += `<text class="lab" x="${L - 4}" y="${y(1) + 4}" text-anchor="end" font-size="10">1</text><text class="lab" x="${L - 4}" y="${y(0) + 2}" text-anchor="end">0</text>`;
+    const pts = res.windows.filter(w => w[`p_task_${m}`] !== null && w[`p_task_${m}`] !== undefined);
+    const byPhase = {};
+    pts.forEach(w => (byPhase[w.phase] = byPhase[w.phase] || []).push(w));
+    for (const ws of Object.values(byPhase))
+      if (ws.length > 1) s += `<polyline class="line" points="${ws.map(w => `${x(w.t_start_s + 12.5)},${y(w[`p_task_${m}`])}`).join(" ")}"/>`;
+    for (const w of pts) {
+      const cx = x(w.t_start_s + 12.5), cy = y(w[`p_task_${m}`]);
+      s += `<circle class="dot" cx="${cx}" cy="${cy}" r="4"/><circle class="hit" cx="${cx}" cy="${cy}" r="9" data-tip="${esc(`${res.model_names[m]} · ${PHASE[w.phase] || w.phase} · window at ${w.t_start_s.toFixed(1)} s · P(task) ${fmt(w[`p_task_${m}`])}`)}"/>`;
+    }
   });
-  el.insertAdjacentHTML("beforeend", sourcesBlock(j));
+  const yAx = top + models.length * (ph + gap) + 4;
+  for (let t = 0; t <= tEnd; t += 120) s += `<text class="lab" x="${x(t)}" y="${yAx + 10}" text-anchor="middle">${Math.round(t / 60)} min</text>`;
+  return s + `</svg>`;
 }
 
-// ---------- 5 BP ----------
-async function loadBP(e) {
-  if (e) e.preventDefault();
-  const out = $("#bpOut"); out.innerHTML = "<p class='muted'>Running the BP pipeline (fusion refits model A in every fold; a few seconds)…</p>";
-  const q = new URLSearchParams({ csv: $("#bpCsv").value, sheet_start_s: $("#a1").value, gdf_start_s: $("#a2").value, sheet_end_s: $("#a3").value, gdf_end_s: $("#a4").value });
-  const j = await api(`/api/bp?${q}`);
-  if (!j.ok) { out.innerHTML = errorCard(j); return; }
-  const synth = j.provenance !== "real";
-  const table = (rows, cols) => `<table><tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr>${rows.map((r) => `<tr>${cols.map((c) => `<td class="mono">${typeof r[c] === "number" ? fmt(r[c], Number.isInteger(r[c]) ? 0 : 2) : esc(r[c] ?? "—")}</td>`).join("")}</tr>`).join("")}</table>`;
-  const ar = j.anchor_report;
-  let html = `<h2>BP ${provBadge(j.provenance)}</h2>`;
-  if (synth) html += `<div class="synth-hero"><div class="synth-title">SYNTHETIC DATA — NOT A RESULT</div><div class="synth-body">${esc(j.csv)} is not hashed in manifest.csv, so the provenance gate tags it synthetic. The window grid and the A/C cohort are synthetic too. Every number on this screen proves the code path only; the reporting functions refuse to produce an interval from it.</div></div>`;
-  (j.notes || []).forEach((n) => html += `<p class="muted">${esc(n)}</p>`);
-  html += `<div class="card"><h3>Two-anchor drift correction (sheet.anchor_report)</h3>${kv([["Scale (GDF s per sheet s)", fmt(ar.scale, 6)], ["Offset", `${fmt(ar.offset_s, 3)} s`], ["Drift over session", ar.drift_s === null ? "single anchor: offset only" : `${fmt(ar.drift_s, 3)} s (${fmt(ar.drift_ppm, 0)} ppm)`], ["Accepted (|drift| ≤ 2 s)", ar.accept ? '<span class="badge pass">yes</span>' : '<span class="badge fail">no</span>']])}</div>`;
-  html += `<div class="card"><h3>Parsed readings (sheet.transcribe_sheet → covariates.validate_readings)</h3>${table(j.readings, ["checkpoint", "status", "cuff_start_s", "display_s", "reading_time_s", "systolic", "diastolic", "pulse", "map", "pp", "usable", "late", "is_repeat", "rpt_conflict", "rpt_unresolved"])}
-    <h3>Status counts (covariates.reading_status_counts)</h3>${kv(Object.entries(j.status_counts).map(([k, v]) => [k, v]))}</div>`;
-  html += `<div class="card"><h3>Baseline (compute_baselines) and covariates (compute_deltas)</h3>${table(j.baselines, ["subject", "session", "n_baseline", "map_base", "pp_base", "pulse_base", "baseline_spread_sbp", "baseline_single"])}<br>${table(j.deltas, ["checkpoint", "usable", "has_baseline", "d_map", "d_pp", "d_pulse"])}
-    <p class="muted">Sessions with no usable baseline (excluded from B and C, counted): ${j.no_baseline_sessions.length}</p></div>`;
-  html += `<div class="card"><h3>Observed vs unobserved windows (build_window_covariates; window grid ${provBadge(j.window_provenance)})</h3>
-    <p>${j.n_observed} of ${j.n_windows} windows carry a BP observation (covariates.observed_only).</p>
-    <p class="legend"><span><i class="sw" style="background:var(--scored)"></i>observed</span><span><i class="sw" style="background:var(--calib)"></i>unobserved: carries BL1/BL2 (near-zero by construction)</span><span><i class="sw" style="background:var(--excluded)"></i>unobserved: no fresh reading</span></p><div id="bpWin"></div></div>`;
-  for (const [lab, cmp] of Object.entries(j.comparison)) {
-    html += `<div class="card"><h3>A vs C, ${lab === "y_three" ? "three-class (self-rated)" : "binary task vs rest"} ${provBadge(cmp.provenance)} <span class="muted" style="font-weight:400">synthetic cohort of ${j.cohort_subjects} subjects, fusion.loso_compare</span></h3>
-      <p><b>Selected α per fold</b> (${esc(cmp.alpha_convention)}): ${Object.entries(cmp.alpha_distribution).map(([a, n]) => `α=${a}: ${n}`).join(", ")}</p>
-      <p class="muted">${esc(cmp.replication_note)}</p>
-      ${table(cmp.per_subject, ["subject", "n_windows", "n_bp_observed", "b_identified", "alpha_eeg", "bal_acc_A", "bal_acc_C", "macro_f1_A", "macro_f1_C", "delta_CA"])}
-      <div class="banner ${cmp.reporting_gate ? "synthetic" : "info"}"><b>Reporting path (fusion.paired_bootstrap_ci):</b> ${cmp.reporting_gate ? esc(cmp.reporting_gate) : "accepted"}</div></div>`;
-  }
-  out.innerHTML = html + sourcesBlock(j);
-  // window timeline
-  const c = document.createElement("canvas"); c.style.height = "40px"; $("#bpWin").appendChild(c);
-  whenSized(c, () => {
-    c.width = c.clientWidth * devicePixelRatio; c.height = 40 * devicePixelRatio;
-    const g = c.getContext("2d"); g.scale(devicePixelRatio, devicePixelRatio);
-    const end = j.windows[j.windows.length - 1].win_end_s, w = c.clientWidth;
-    j.windows.forEach((r, k) => {
-      g.fillStyle = r.hr_missing === 0 ? css("--scored") : (r.bl_carried ? css("--calib") : css("--excluded"));
-      g.fillRect((r.win_start_s / end) * w, (k % 2) * 16, Math.max(2, ((r.win_end_s - r.win_start_s) / end) * w - 1), 13);
-    });
+function renderResults(res) {
+  RESULT = res;
+  renderSteps(res);
+  const foot = `<div class="footer"><p><strong>${esc(res.footer)}</strong></p>`
+    + `<p>Code commit ${esc(res.commit)} · GDF SHA-256 <code>${esc(res.gdf_sha256)}</code> · run ${esc(res.utc)} UTC</p>`
+    + (res.model_hashes ? `<details><summary>Frozen model files used (SHA-256 from manifest.csv)</summary><table class="data">`
+      + `<tr><th>model</th><th>condition</th><th>file</th><th>SHA-256</th></tr>`
+      + res.model_hashes.map(h => `<tr><td>${esc(h.model)}</td><td>${esc(h.condition)}</td><td><code>${esc(h.file)}</code></td><td><code>${esc(h.sha256)}</code></td></tr>`).join("")
+      + `</table></details>` : "") + `</div>`;
+  if (!res.windows) { $("#results").innerHTML = foot; return; }
+  const sealed = (m, c) => { const s = (res.sealed[m] || {})[c]; return s ? `${fmt(s.balanced_accuracy, 3)} <span class="${s.passed_holm ? "pass" : "fail"}">${s.passed_holm ? "passed Holm" : "did not pass Holm"}</span> <span class="muted">(Holm p ${fmt(s.p_holm, 4)}, n = ${s.subjects})</span>` : "–"; };
+  const ps = {}; res.phase_summary.forEach(r => (ps[r.model] = ps[r.model] || {})[r.phase] = r);
+  const phases = ["rest", "task_A", "task_B"];
+  const phaseTable = `<table class="data"><tr><th>Model</th>${phases.map(p => `<th>${PHASE[p] || p}: mean P(task) · label</th>`).join("")}<th>Sealed test, task vs rest (balanced accuracy)</th></tr>`
+    + res.models.map(m => `<tr><td>${esc(res.model_names[m])}</td>${phases.map(p => { const r = (ps[m] || {})[p]; return `<td class="num">${r ? `${fmt(r.mean_p_task)} · ${r.predicted}` : `<span class="muted">not scored</span>`}</td>`; }).join("")}<td>${sealed(m, "own_binary")}</td></tr>`).join("") + `</table>`;
+  const rated = {}; res.rated.forEach(r => (rated[r.model] = rated[r.model] || {})[r.task] = r);
+  const own = Object.fromEntries(res.own_ratings.map(r => [r.phase, r]));
+  const cell = r => r ? `${esc(r.predicted)} <span class="muted">(${["low", "moderate", "high"].filter(k => k in r.probabilities).map(k => `${k} ${fmt(r.probabilities[k])}`).join(", ")})</span>` : `<span class="muted">not scored</span>`;
+  const ratedTable = `<table class="data"><tr><th>Model</th><th>Task A</th><th>Task B</th><th>Sealed test, three-level (balanced accuracy)</th></tr>`
+    + res.models.map(m => `<tr><td>${esc(res.model_names[m])}</td><td>${cell((rated[m] || {}).task_A)}</td><td>${cell((rated[m] || {}).task_B)}</td><td>${sealed(m, "own_three")}</td></tr>`).join("")
+    + `<tr><td><strong>Participant's own rating</strong></td>${["task_A", "task_B"].map(t => `<td>${own[t] ? `${own[t].rating} (${esc(own[t].band)})` : "–"}</td>`).join("")}<td></td></tr></table>`;
+  $("#results").innerHTML =
+    `<h3>Stress probability per window (task vs rest)</h3>`
+    + `<div class="legend"><span><span class="sw" style="background:var(--series)"></span>P(task) per 25 s window (0–1; dashed line 0.5)</span>`
+    + `<span><span class="sw" style="background:var(--task-band)"></span>task phase</span><span><span class="sw" style="background:var(--grey-band)"></span>recovery: greyed, not scored</span></div>`
+    + `<div class="timeline">${timelineSvg(res)}</div>`
+    + `<h3>Per phase</h3><p class="hint">Mean of the phase's window probabilities and the more probable label. Sealed-test results are read from <code>${esc(res.sealed_source)}</code>, not recomputed.</p>${phaseTable}`
+    + `<h3>Self-rated stress (low / moderate / high)</h3><div class="banner">${esc(res.rated_banner)}</div>${ratedTable}`
+    + `<div class="nav"><span></span><button id="download">Download (ZIP)</button></div>` + foot;
+  $("#download").onclick = download;
+  const tip = $("#tip");
+  $$(".timeline .hit").forEach(c => {
+    c.onmouseenter = e => { tip.textContent = c.dataset.tip; tip.hidden = false; };
+    c.onmousemove = e => { tip.style.left = `${e.clientX + 12}px`; tip.style.top = `${e.clientY + 12}px`; };
+    c.onmouseleave = () => tip.hidden = true;
   });
 }
 
-// ---------- wiring ----------
-const LOADERS = { signal: loadSignal, pre: loadPre, feat: () => loadFeat(), results: loadResults, bp: () => loadBP() };
-function show(tab) {
-  history.replaceState(null, "", "#" + tab);
-  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-  document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === tab));
-  if (!state.loaded[tab]) { state.loaded[tab] = true; LOADERS[tab](); }
+async function download() {
+  const code = RESULT.code;
+  const html = $("#results").innerHTML.replace(/<button id="download">[^<]*<\/button>/, "");
+  const r = await fetch(`/api/download/${code}`, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({html: `<h2>Results ${esc(code)}</h2><ol class="runsteps">${$("#runsteps").innerHTML}</ol>${html}`})});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await r.blob()); a.download = `${code}_demo.zip`; a.click();
 }
-function fillSubjects() {
-  const ds = $("#ds").value;
-  $("#subjWrap").hidden = ds === "gdf"; $("#gdfWrap").hidden = ds !== "gdf";
-  const subs = ds === "sam40" ? state.cfg.sam40_subjects : state.cfg.eegmat_subjects;
-  const def = ds === "sam40" ? state.cfg.defaults.sam40_subject : state.cfg.defaults.subject;
-  $("#subj").innerHTML = subs.map((s) => `<option ${s === def ? "selected" : ""}>${s}</option>`).join("");
-}
-function reload() { state.loaded = { results: state.loaded.results, bp: state.loaded.bp }; const cur = $("nav button.active").dataset.tab; state.loaded[cur] = false; show(cur); }
 
-async function init() {
-  state.cfg = await api("/api/config");
-  const d = state.cfg.defaults;
-  $("#head").textContent = `HEAD ${state.cfg.head}${state.cfg.head_modified ? " (working copy modified)" : ""}`;
-  $("#gdf").innerHTML = state.cfg.gdf_files.map((f) => `<option ${f === d.gdf ? "selected" : ""}>${f}</option>`).join("");
-  $("#ds").value = d.dataset; fillSubjects();
-  $("#bpCsv").value = d.bp_csv; $("#a1").value = d.anchors.sheet_start_s; $("#a2").value = d.anchors.gdf_start_s; $("#a3").value = d.anchors.sheet_end_s; $("#a4").value = d.anchors.gdf_end_s;
-  $("#ds").onchange = () => { fillSubjects(); reload(); };
-  $("#subj").onchange = reload; $("#gdf").onchange = reload;
-  $("#bpForm").onsubmit = (e) => { state.loaded.bp = true; loadBP(e); };
-  document.querySelectorAll("nav button").forEach((b) => b.onclick = () => show(b.dataset.tab));
-  if (state.cfg.demo) {
-    $("#demoBar").hidden = false;
-    for (const tab of ["signal", "pre", "feat", "results", "bp"]) { state.loaded[tab] = true; await LOADERS[tab](); }
-  }
-  const start = location.hash.slice(1);
-  show(LOADERS[start] ? start : "signal");
+// --------------------------------------------------------------------------- review a saved session
+async function review(code, step) {
+  const j = await (await fetch(`/api/session/${encodeURIComponent(code)}`)).json();
+  if (!j.ok) { $("#review-banner").hidden = false; $("#review-banner").textContent = j.errors.join(" "); return; }
+  REVIEW = code;
+  const s = j.session;
+  $("#review-banner").hidden = false;
+  $("#review-banner").textContent = `Saved session ${code}, read-only. Recording stored as ${s.gdf} (SHA-256 ${s.gdf_sha256}).`;
+  $("#f-code").value = code; $("#f-date").value = s.date; $("#f-start").value = s.start_time; $("#f-notes").value = s.notes;
+  $("#gdf-label").innerHTML = `Recording <input value="${esc(s.gdf)} · ${(s.gdf_bytes / 1e6).toFixed(2)} MB" disabled>`;
+  const set = (id, v) => { const el = document.getElementById(id); if (el && !el.dataset.na) el.value = v ?? ""; };
+  for (const r of j.rows.vitals) for (const [c, v] of Object.entries(r)) set(`v-${r.reading}-${c}`, v);
+  for (const r of j.rows.ratings) for (const [c, v] of Object.entries(r)) set(`r-${r.phase.trim().toLowerCase()}-${c}`, v);
+  for (const n of ["task_a", "task_b"]) for (const r of j.rows[n]) for (const [c, v] of Object.entries(r)) if (c !== "subject") set(`f-${n}-${c}`, v);
+  $$("input, select, textarea").forEach(el => el.disabled = true);
+  $("#save").hidden = true; $("#to-confirm").onclick = () => show(4);
+  $("#checks").innerHTML = `<div class="msg ok">Saved ${esc(s.saved_utc)} UTC.</div>`;
+  $("#summary").innerHTML = summaryHtml(code, {...s, recording: s.gdf}, collect());
+  if (j.results) { $("#res-code").textContent = code; renderResults(j.results); }
+  show(step === "results" ? 5 : Math.min(5, Math.max(1, +step || 1)));
 }
-init();
+
+// --------------------------------------------------------------------------- start
+(async function start() {
+  F = await (await fetch("/api/form")).json();
+  $("#demo-dir").textContent = F.demo_dir + "/";
+  buildForm();
+  wireNav();
+  $("#f-code").value = F.next_code || "";
+  $("#f-date").value = new Date().toISOString().slice(0, 10);
+  const q = new URLSearchParams(location.search);
+  if (q.get("session")) await review(q.get("session"), q.get("step"));
+  else show(1);
+})();

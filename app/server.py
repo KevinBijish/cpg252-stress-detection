@@ -1,165 +1,383 @@
-"""CPG 252 demo application: a local, offline viewer over the tested pipeline.
+"""CPG 252 demo app: enter one session, run it through the frozen models, show the result.
 
-HARD RULE: this backend computes nothing itself. Every number it returns comes from a
-call to existing, tested code (src/ loaders, preprocess.py, evaluation.py,
-baseline_bandpower.py, inspect_gdf/load_gdf, bp/covariates.py, bp/sheet.py,
-bp/fusion.py, bp/labels.py, bp/synthetic.py) or is read verbatim from a committed file
-in reports/. The backend only selects rows, reads files and converts to JSON. Where a
-value is not returned by any existing function, the response says so (`unavailable`)
-instead of computing it.
-
-Every response carries `sources`: the code files called (with the commit that last
-touched each, and whether the working copy differs), the data files read (with their
-SHA-256 from manifest.csv) and the report files read (with their commit). Responses that
-involve BP frames carry `provenance` from bp.covariates.get_provenance; synthetic input
-is labelled as such and the reporting functions' provenance gate is shown firing.
+A local, offline Flask app on 127.0.0.1:8252 (2026-12-03; the earlier five-screen viewer is in git
+history). The operator uploads the session's GDF and types in the printed session sheet and the
+answer-key sheet. The backend:
+  1. saves the session to data/raw/demo/ only: DEMO-nn.gdf (a byte-for-byte copy, SHA-256 in
+     demo_hashes.csv), rows appended to vitals.csv, ratings.csv, task_a.csv and task_b.csv (the
+     same files, column names and column order as data/raw/own/, read from those headers), and
+     DEMO-nn_session.json (date, start time, notes);
+  2. runs the quality gates (load_gdf.load_recording with demo_dir), never bypassed;
+  3. markers -> phases -> 25 s windows, calibration on the first 25 s of rest (the same call);
+  4. predictions from the frozen models, primary set, B1-B2 (src/demo_session.py), after the
+     frozen-file hash check of src/score_test.py.
+It writes nothing to data/raw/own/, reports/ or manifest.csv, computes no metric on a demo session,
+and adds no analysis code: every number comes from an existing function in src/ or bp/, or is read
+from reports/test_set/family_holm.csv. Participant codes only (DEMO-nn); the form has no name field.
+Demo windows carry provenance 'demo', which every reporting path refuses, and subject numbers
+1000 + nn, which every analysis subject set drops.
 
 Run from the repo root:
-    python app/server.py            # http://127.0.0.1:8252
-    python app/server.py --demo     # fixed, known-good selections; whole flow, no picking
-No network access is used: the server binds to 127.0.0.1 and the page loads no
-external resources. The REVE model is never loaded; REVE values come from the committed
-embedding files and extraction log.
+    python app/server.py                 # http://127.0.0.1:8252
+    python app/server.py --demo-dir DIR  # another demo folder (tests, screenshots)
 """
 from __future__ import annotations
 
 import argparse
-import functools
-import glob
+import csv
+import hashlib
+import io
 import json
+import math
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import traceback
-
-import numpy as np
-import pandas as pd
-from flask import Flask, jsonify, request, send_from_directory
+import zipfile
+from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "src"))
-sys.path.insert(0, ROOT)
+os.chdir(ROOT)                                  # score_test resolves paths from the working directory
+for p in (os.path.join(ROOT, "src"), ROOT):
+    if p not in sys.path:
+        sys.path.insert(0, p)
 
-import baseline_bandpower as BB          # noqa: E402
-import evaluation as EV                  # noqa: E402
-import inspect_gdf as IG                 # noqa: E402
-import load_eegmat as LE                 # noqa: E402
+import numpy as np                       # noqa: E402
+import pandas as pd                      # noqa: E402
+from flask import Flask, jsonify, request, send_file, send_from_directory   # noqa: E402
+
+import demo_session as DS                # noqa: E402
 import load_gdf as LG                    # noqa: E402
-import load_sam40 as LS                  # noqa: E402
-import preprocess as PP                  # noqa: E402
 from bp import covariates as CV          # noqa: E402
-from bp import fusion as FU              # noqa: E402
-from bp import labels as LB              # noqa: E402
-from bp import markers as MK             # noqa: E402
-from bp import sheet as SH               # noqa: E402
-from bp import synthetic as SYN          # noqa: E402
+from bp import vitals as VT              # noqa: E402
 
 STATIC = os.path.join(ROOT, "app", "static")
+OWN_DIR = os.path.join(ROOT, "data", "raw", "own")          # read for its CSV headers only
+DEMO_DIR = os.path.join(ROOT, "data", "raw", "demo")
+FAMILY_HOLM = os.path.join(ROOT, "reports", "test_set", "family_holm.csv")
+CSV_NAMES = ("vitals", "ratings", "task_a", "task_b")
+CODE = re.compile(r"^DEMO-(\d{2})$")
+FOOTER = "Single demo session. Not a result, not a diagnosis."
+RATED_BANNER = ("Experimental: no model predicted self-rated stress better than chance on the "
+                "sealed test set.")
+MODEL_NAMES = {"C": "C (EEG + heart rate)", "B": "B (heart rate)", "L": "L (REVE + LoRA)",
+               "REVE": "REVE probe", "A": "A (EEG band power)"}
+# Planned times on the printed session sheet (PROTOCOL.md; forms/session_sheet.html), sheet clock.
+# Form defaults only: the operator overwrites them with what the sheet says.
+SHEET_CLOCK = {"B1": "0:00", "B2": "1:00", "B3": "2:00", "BP4": "10:00", "BP5": "15:30",
+               "P1": "3:25", "P2": "5:00", "P3": "6:40", "P4": "8:45", "P5": "12:10", "P6": "14:15"}
+RATING_ASKED = {"rest": "6:00", "task_a": "9:15", "recovery_a": "11:30", "task_b": "14:45",
+                "recovery_b": "17:00"}
+
 app = Flask(__name__, static_folder=None)
-DEMO = False
+app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024
+RUNS = {}                                       # code -> results of the last run, this process
 
-# Fixed, known-good selections for --demo (all files present and committed / hashed).
-DEMO_DEFAULTS = {
-    "dataset": "eegmat", "subject": 0, "sam40_subject": 1,
-    "gdf": "data/raw/own/test01.gdf",
-    "bp_csv": "bp/bp_sheet_template.csv",
-    # Example anchors for the template session (the template's values are examples,
-    # so the whole BP screen runs as SYNTHETIC under the provenance gate).
-    "anchors": {"sheet_start_s": 0.0, "gdf_start_s": 3.0, "sheet_end_s": 1800.0,
-                "gdf_end_s": 1801.2},
-    "cohort_subjects": 8,
-}
+
+def configure(demo_dir):
+    """Point the app at a demo folder (tests and screenshots use a temporary one)."""
+    global DEMO_DIR
+    DEMO_DIR = os.path.abspath(demo_dir)
+    RUNS.clear()
 
 
 # --------------------------------------------------------------------------- #
-# provenance of the numbers: commits, manifest hashes
+# files
 # --------------------------------------------------------------------------- #
 
-def _git(*args):
+def own_headers():
+    """The header row of each CSV in data/raw/own/, read (never retyped). No data row is read."""
+    out = {}
+    for n in CSV_NAMES:
+        with open(os.path.join(OWN_DIR, f"{n}.csv"), newline="", encoding="utf-8-sig") as f:
+            out[n] = next(csv.reader(f))
+    return out
+
+
+def demo_path(*parts):
+    return os.path.join(DEMO_DIR, *parts)
+
+
+def read_rows(name, code=None):
+    """Rows of a demo CSV as strings (optionally one code's)."""
+    p = demo_path(f"{name}.csv")
+    if not os.path.exists(p):
+        return []
+    with open(p, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    return [r for r in rows if code is None or r["subject"].strip() == code]
+
+
+def existing_codes():
+    codes = set()
+    if os.path.isdir(DEMO_DIR):
+        for f in os.listdir(DEMO_DIR):
+            m = re.match(r"^(DEMO-\d{2})(\.gdf|_session\.json)$", f)
+            if m:
+                codes.add(m.group(1))
+    for n in CSV_NAMES:
+        codes |= {r["subject"].strip() for r in read_rows(n)}
+    return codes
+
+
+def next_code():
+    have = existing_codes()
+    return next((f"DEMO-{n:02d}" for n in range(1, 100) if f"DEMO-{n:02d}" not in have), None)
+
+
+def check_code(code):
+    """None if code is a free DEMO-nn code, else the refusal."""
+    code = (code or "").strip()
+    if LG.SUBJECT_ID.match(code) or re.match(r"^\s*S\d+", code, re.IGNORECASE):
+        return (f"{code!r} is a participant code (S01–S31 or any S-code / number): refused. "
+                "Demo sessions use DEMO-nn.")
+    m = CODE.match(code)
+    if not m or m.group(1) == "00":
+        return f"{code!r} is not a demo code: use DEMO-01 … DEMO-99."
+    if code in existing_codes():
+        return f"{code} already exists in the demo folder: refused (sessions are never overwritten)."
+    return None
+
+
+def write_csvs(folder, code, rows, headers):
+    """Append this session's rows to folder/<name>.csv, creating each with the mirrored header."""
+    for n in CSV_NAMES:
+        p = os.path.join(folder, f"{n}.csv")
+        if os.path.exists(p):
+            with open(p, newline="", encoding="utf-8") as f:
+                have = next(csv.reader(f), None)
+            if have != headers[n]:
+                raise ValueError(f"{p}: header {have} differs from data/raw/own/{n}.csv {headers[n]}")
+            mode = "a"
+        else:
+            mode = "w"
+        with open(p, mode, newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            if mode == "w":
+                w.writerow(headers[n])
+            for r in rows[n]:
+                w.writerow([code if c == "subject" else r.get(c, "") for c in headers[n]])
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def git_commit():
     try:
-        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
-                              timeout=10).stdout.strip()
+        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
+                              text=True, timeout=10).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
+                               capture_output=True, text=True, timeout=10).stdout.strip()
+        return head + (" (tracked files modified)" if dirty else "")
     except Exception:
-        return ""
+        return "unknown"
 
 
-@functools.lru_cache(maxsize=None)
-def _commit_of(rel):
-    return _git("log", "-1", "--format=%h %cs", "--", rel) or "untracked"
-
-
-def _dirty(rel):
-    return bool(_git("status", "--porcelain", "--", rel))
-
-
-@functools.lru_cache(maxsize=1)
-def _manifest():
-    return pd.read_csv(os.path.join(ROOT, "manifest.csv"))
-
-
-def code(rel):
-    return {"kind": "code", "path": rel, "commit": _commit_of(rel), "modified": _dirty(rel)}
-
-
-def report(rel):
-    return {"kind": "report", "path": rel, "commit": _commit_of(rel), "modified": _dirty(rel)}
-
-
-def data(rel):
-    row = _manifest()[_manifest()["path"] == rel]
-    return {"kind": "data", "path": rel,
-            "sha256": row["sha256"].iloc[0][:12] if len(row) else None,
-            "in_manifest": bool(len(row)), "note": None if len(row) else
-            "derived file (gitignored, not hashed); regenerated by its loader"}
-
-
-def processed(name):
-    return {"kind": "data", "path": f"data/processed/{name}", "sha256": None,
-            "in_manifest": False,
-            "note": "derived npz (gitignored); built by the loader from manifest-hashed raw files"}
-
-
-def ok(payload, sources, **extra):
-    head = _git("rev-parse", "--short", "HEAD")
-    return jsonify({"ok": True, "head": head, "sources": sources, **extra, **payload})
-
-
-def fail(msg, sources=None, status=200):
-    return jsonify({"ok": False, "error": msg, "sources": sources or []}), status
-
-
-def arr(a):
-    return np.asarray(a, dtype=float).round(6).tolist()
+def clean(x):
+    """JSON-safe: NaN -> None, numpy scalars -> Python."""
+    if isinstance(x, dict):
+        return {str(k): clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [clean(v) for v in x]
+    if isinstance(x, (np.integer,)):
+        return int(x)
+    if isinstance(x, (np.floating, float)):
+        return None if math.isnan(float(x)) else float(x)
+    if isinstance(x, np.bool_):
+        return bool(x)
+    return x
 
 
 # --------------------------------------------------------------------------- #
-# dataset helpers (selection only)
+# validation: the pipeline's own readers on a staged copy inside the demo folder
 # --------------------------------------------------------------------------- #
 
-def eegmat_paths(sid):
-    return [os.path.join(LE.DATA_DIR, f"Subject{sid:02d}_{k}.edf") for k in (1, 2)]
+def normalise_rows(payload, headers):
+    """{name: [row dicts]} from the form. Only mirrored column names are accepted."""
+    rows, errors = {}, []
+    for n in CSV_NAMES:
+        rows[n] = []
+        for r in payload.get(n, []):
+            extra = sorted(set(r) - set(headers[n]))
+            if extra:
+                errors.append(f"{n}: fields {extra} are not columns of data/raw/own/{n}.csv")
+            rows[n].append({c: str(r.get(c, "") if r.get(c) is not None else "").strip()
+                            for c in headers[n] if c != "subject"})
+    return rows, errors
 
 
-def sam40_path(task, sid, trial):
-    return os.path.join(LS.DATA_DIR, "raw_data", f"{task}_sub_{sid}_trial{trial}.mat")
+def validate(code, payload):
+    """(errors, warnings). Errors block saving; warnings are shown in the summary."""
+    headers = own_headers()
+    errors, warnings = [], []
+    msg = check_code(code)
+    if msg:
+        return [msg], []
+    sid = LG.demo_subject_number(code)
+    rows, errs = normalise_rows(payload, headers)
+    errors += errs
+    # ratings: five phases, whole numbers 0-10
+    phases = [r.get("phase", "").strip().lower() for r in rows["ratings"]]   # as read_ratings reads them
+    if sorted(phases) != sorted(LG.RATING_FILE_PHASE):
+        errors.append(f"ratings: one rating per phase is needed ({', '.join(LG.RATING_FILE_PHASE)})")
+    lo, hi = LG.RATING_SCALE
+    for r in rows["ratings"]:
+        v = r.get("rating", "")
+        if not re.fullmatch(r"\d+", v) or not lo <= int(v) <= hi:
+            errors.append(f"ratings: {r.get('phase')} rating {v!r} must be a whole number {lo}–{hi}")
+    if len(rows["task_a"]) != 1 or len(rows["task_b"]) != 1:
+        errors.append("task_a and task_b need exactly one row each")
+    # covariates.PLAUSIBLE (the 31-minute path's value ranges), shown as warnings: values out of
+    # range there make a reading unusable, they do not refuse it
+    col_map = {"systolic": "systolic", "diastolic": "diastolic", "pulse": "hr"}
+    for r in rows["vitals"]:
+        num = {}
+        for k, c in col_map.items():
+            try:
+                num[k] = float(r.get(c, "")) if r.get(c, "") != "" else None
+            except ValueError:
+                errors.append(f"vitals {r.get('reading')}: {c} {r.get(c)!r} is not a number")
+                num[k] = None
+        for k, (a, b) in CV.PLAUSIBLE.items():
+            if num.get(k) is not None and not a <= num[k] <= b:
+                warnings.append(f"bp/covariates.PLAUSIBLE: {r.get('reading')} {col_map[k]} {num[k]:g} "
+                                f"is outside {a}–{b} (implausible)")
+        if num.get("systolic") is not None and num.get("diastolic") is not None and num["systolic"] <= num["diastolic"]:
+            warnings.append(f"bp/covariates.PLAUSIBLE: {r.get('reading')} systolic {num['systolic']:g} is not "
+                            f"above diastolic {num['diastolic']:g} (implausible)")
+        try:
+            if r.get("spo2", "") != "" and float(r["spo2"]) < VT.SPO2_MIN:
+                warnings.append(f"bp/vitals.py: {r.get('reading')} SpO2 {r['spo2']} is below "
+                                f"{VT.SPO2_MIN:g} %: its pulse is excluded (sensor unsettled or detached)")
+        except ValueError:
+            errors.append(f"vitals {r.get('reading')}: spo2 {r.get('spo2')!r} is not a number")
+    if errors:
+        return errors, warnings
+    # the pipeline's readers, on a staged copy (inside the demo folder, deleted afterwards)
+    os.makedirs(DEMO_DIR, exist_ok=True)
+    stage = tempfile.mkdtemp(prefix=".staging-", dir=DEMO_DIR)
+    try:
+        write_csvs(stage, code, rows, headers)
+        for name, call in (("bp/vitals.py", lambda: VT.read_vitals(demo_dir=stage, subjects={sid})),
+                           ("load_gdf.read_ratings", lambda: LG.read_ratings(demo_dir=stage, subjects={sid})),
+                           ("load_gdf.read_task_a", lambda: LG.read_task_a(demo_dir=stage, subjects={sid})),
+                           ("load_gdf.read_task_b", lambda: LG.read_task_b(demo_dir=stage, subjects={sid}))):
+            try:
+                call()
+            except ValueError as e:
+                errors.append(f"{name}: {str(e).replace(stage, '<staged>')}")
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    return errors, warnings
 
 
-def rel(p):
-    return os.path.relpath(p, ROOT).replace(os.sep, "/")
+# --------------------------------------------------------------------------- #
+# the run: gate -> windows -> frozen models
+# --------------------------------------------------------------------------- #
+
+def sealed_results():
+    """Each listed model's sealed-test row (primary set, B1-B2), read from family_holm.csv."""
+    f = pd.read_csv(FAMILY_HOLM)
+    f = f[f["model"].isin(DS.MODELS) & f["baseline"].fillna("").isin(["", DS.TAG])]
+    out = {}
+    for r in f.itertuples():
+        out.setdefault(r.model, {})[r.condition] = {
+            "balanced_accuracy": r.balanced_accuracy, "chance": r.chance, "p_holm": r.p_holm,
+            "passed_holm": bool(r.support), "subjects": r.subjects}
+    return out
 
 
-@functools.lru_cache(maxsize=4)
-def dataset(name):
-    """evaluation.load_dataset + evaluation.scored_split (the rows every model uses)."""
-    d = EV.load_dataset(name)
-    calib, scored, calibrated = EV.scored_split(d)
-    return d, calib, scored, calibrated
+def step(n, name, ok, lines):
+    return {"n": n, "name": name, "ok": ok, "lines": lines}
 
 
-def subject_rows(name, sid):
-    d, calib, scored, calibrated = dataset(name)
-    return np.flatnonzero(d["subject"] == sid)
+def run_session(code):
+    sid = LG.demo_subject_number(code)
+    gdf = demo_path(f"{code}.gdf")
+    qpath = demo_path(f"{code}_quality.json")
+    steps = []
+    hashes = pd.read_csv(demo_path(LG.DEMO_HASHES), dtype=str)
+    want = hashes.loc[hashes["file"] == f"{code}.gdf", "sha256"]
+    have = sha256(gdf)
+    saved_ok = len(want) == 1 and want.iloc[0] == have
+    steps.append(step(1, "Save", saved_ok, [
+        f"{os.path.relpath(gdf, ROOT)}: SHA-256 {have}" + ("" if saved_ok else " does NOT match demo_hashes.csv"),
+        "rows in " + ", ".join(f"{n}.csv" for n in CSV_NAMES) + f" and {code}_session.json"]))
+    result = {"code": code, "steps": steps, "gdf_sha256": have, "commit": git_commit(),
+              "footer": FOOTER, "utc": f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}"}
+    if not saved_ok:
+        return result
+    try:
+        W = LG.load_recording(gdf, sid, demo_dir=DEMO_DIR)
+        q = json.load(open(qpath, encoding="utf-8"))
+    except LG.GDFQualityError as e:
+        q = json.load(open(qpath, encoding="utf-8")) if os.path.exists(qpath) else {}
+        failed = [g for g, v in (q.get("gates") or {}).items() if not v]
+        steps.append(step(2, "Quality gates", False,
+                          [f"failed gate(s): {', '.join(failed) or 'see reasons'}"]
+                          + [f"reason: {r}" for r in (q.get("refusal_reasons") or [str(e)])]
+                          + ["The gate is never bypassed. The saved files are kept; no prediction is made."]))
+        return result
+    except Exception as e:
+        q = json.load(open(qpath, encoding="utf-8")) if os.path.exists(qpath) else {}
+        if q.get("passed"):
+            steps.append(step(2, "Quality gates", True, gate_lines(q)))
+            steps.append(step(3, "Markers → phases → windows", False, [f"{type(e).__name__}: {e}"]))
+        else:
+            steps.append(step(2, "Quality gates", False, [f"{type(e).__name__}: {e}"]))
+        return result
+    steps.append(step(2, "Quality gates", True, gate_lines(q)))
+    calib = int(np.sum(W["start_sample"] == W["rest_start_sample"]))
+    per = q.get("per_phase", {})
+    steps.append(step(3, "Markers → phases → windows", True, [
+        f"phases: {', '.join(per)}",
+        f"{len(W['X'])} windows of 25 s (12.5 s step), "
+        + ", ".join(f"{p} {v['windows_kept']}" for p, v in per.items()),
+        f"calibration window at the rest marker: {'yes' if calib else 'NO'}",
+        f"colour flag: {q.get('colour_flag')}"
+        + (f"; Task B unusable: {q['task_b_unusable']}" if q.get("task_b_unusable") else "")]))
+    try:
+        frames = DS.predict_session(W, DEMO_DIR)
+    except BaseException as e:                     # verify_hashes refuses with SystemExit
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        steps.append(step(4, "Frozen models", False, [f"{type(e).__name__}: {e}"]))
+        return result
+    table = DS.predictions_table(W, frames)
+    steps.append(step(4, "Frozen models", True, [
+        "frozen-file hash check passed (score_test.verify_hashes)",
+        f"models {', '.join(DS.MODELS)}; primary set, B1–B2 baseline; "
+        f"{int(table['scored'].sum())} scored windows"]))
+    fs = LG.NATIVE_FS
+    ratings = LG.read_ratings(demo_dir=DEMO_DIR)
+    mine = ratings[ratings["subject"] == sid] if ratings is not None else pd.DataFrame()
+    result.update({
+        "phases": [{"phase": p, "start_s": v["start_sample"] / fs, "end_s": v["end_sample"] / fs}
+                   for p, v in per.items()],
+        "windows": table.to_dict("records"),
+        "models": list(DS.MODELS), "model_names": MODEL_NAMES,
+        "phase_summary": DS.phase_summary(frames),
+        "rated": DS.rated_summary(frames), "rated_banner": RATED_BANNER,
+        "own_ratings": [{"phase": r.phase, "rating": int(r.rating_raw), "band": r.rating}
+                        for r in mine.itertuples()],
+        "sealed": sealed_results(), "sealed_source": os.path.relpath(FAMILY_HOLM, ROOT).replace(os.sep, "/"),
+        "model_hashes": DS.model_hashes()})
+    return result
+
+
+def gate_lines(q):
+    g = q.get("gates", {})
+    return ([", ".join(f"{k} {'pass' if v else 'FAIL'}" for k, v in g.items())]
+            + [f"held samples {q.get('held_fraction_overall', 0):.1%} (limit {q.get('held_threshold', 0):.0%}); "
+               f"duration {q.get('duration_s')} s"])
 
 
 # --------------------------------------------------------------------------- #
@@ -176,400 +394,132 @@ def static_files(p):
     return send_from_directory(STATIC, p)
 
 
-@app.route("/api/config")
-def config():
-    d_e = dataset("eegmat")[0]
-    d_s = dataset("sam40")[0]
-    gone = {f"s{s:02d}.gdf" for s in LG.excluded_participants()}
-    gdfs = sorted(rel(p) for p in glob.glob(os.path.join(ROOT, "data", "raw", "own", "*.gdf"))
-                  if os.path.basename(p).lower() not in gone)
-    return ok({"demo": DEMO, "defaults": DEMO_DEFAULTS,
-               "eegmat_subjects": np.unique(d_e["subject"]).tolist(),
-               "sam40_subjects": np.unique(d_s["subject"]).tolist(),
-               "gdf_files": gdfs,
-               "head_modified": bool(_git("status", "--porcelain"))},
-              [code("src/evaluation.py")])
+@app.route("/api/form")
+def form():
+    from bp.markers import ARITH_FIRST
+    return jsonify({"headers": own_headers(), "next_code": next_code(),
+                    "readings": list(VT.READINGS), "cuff": list(VT.CUFF_READINGS),
+                    "sheet_clock": SHEET_CLOCK, "rating_phases": list(LG.RATING_FILE_PHASE),
+                    "rating_asked": RATING_ASKED, "rating_scale": list(LG.RATING_SCALE),
+                    "yes_no": list(LG.YES_NO), "task_order": ARITH_FIRST,
+                    "statuses": ["ok", "late", "err", "move", "missing"],
+                    "plausible": CV.PLAUSIBLE, "spo2_min": VT.SPO2_MIN,
+                    "demo_dir": os.path.relpath(DEMO_DIR, ROOT).replace(os.sep, "/")})
 
 
-# ---- Signal ----------------------------------------------------------------
+@app.route("/api/validate", methods=["POST"])
+def api_validate():
+    j = request.get_json(force=True)
+    errors, warnings = validate(j.get("code"), j.get("rows", {}))
+    return jsonify({"ok": not errors, "errors": errors, "warnings": warnings})
 
-@app.route("/api/signal")
-def signal():
-    ds = request.args.get("dataset", "eegmat")
+
+@app.route("/api/save", methods=["POST"])
+def api_save():
+    code = (request.form.get("code") or "").strip()
     try:
-        if ds == "eegmat":
-            sid = int(request.args.get("subject", 0))
-            out = []
-            for p, label in zip(eegmat_paths(sid), ("rest (_1.edf)", "task (_2.edf)")):
-                r = LE.raw_trace(p)
-                out.append({"label": label, "fs": r.fs, "n_samples": len(r.signal),
-                            "duration_s": r.duration_s, "trace": arr(r.signal)})
-            return ok({"dataset": ds, "subject": sid, "traces": out,
-                       "notes": ["Raw Fp1 as stored in the EDF (load_eegmat.raw_trace): "
-                                 "native rate, before the 0.5 Hz high-pass and resampling. "
-                                 "Rate and duration are returned by raw_trace."]},
-                      [code("src/load_eegmat.py"), code("src/preprocess.py")]
-                      + [data(rel(p)) for p in eegmat_paths(sid)])
-        if ds == "sam40":
-            sid = int(request.args.get("subject", 1))
-            out, files = [], []
-            for task in LS.TASKS:
-                for t in (1, 2, 3):
-                    p = sam40_path(task, sid, t)
-                    r = LS.raw_trace(p)
-                    files.append(rel(p))
-                    out.append({"label": f"{task} trial {t}", "fs": r.fs,
-                                "n_samples": len(r.signal), "duration_s": r.duration_s,
-                                "trace": arr(r.signal)})
-            return ok({"dataset": ds, "subject": sid, "traces": out,
-                       "notes": ["Raw Fp1 as stored (raw_data row 2, load_sam40.raw_trace): "
-                                 "native rate, before the 0.5 Hz high-pass and resampling. "
-                                 "Rate and duration are returned by raw_trace."]},
-                      [code("src/load_sam40.py"), code("src/preprocess.py")]
-                      + [data(f) for f in files])
-        if ds == "gdf":
-            f = request.args.get("file", DEMO_DEFAULTS["gdf"])
-            p = os.path.join(ROOT, f)
-            LG.refuse_excluded(p)
-            x = LG.read_fp1(p)
-            rep_path = os.path.join(LG.REPORT_DIR, os.path.splitext(os.path.basename(p))[0] + ".json")
-            report_json, srcs = None, [code("src/load_gdf.py"), data(f)]
-            if os.path.exists(rep_path):
-                report_json = json.load(open(rep_path, encoding="utf-8"))
-                srcs.append(report(rel(rep_path)))
-            return ok({"dataset": ds, "file": f,
-                       "traces": [{"label": "raw Fp1 (as recorded)", "fs": LG.NATIVE_FS,
-                                   "n_samples": len(x),
-                                   "duration_s": report_json["duration_s"] if report_json else None,
-                                   "trace": arr(x)}],
-                       "notes": ["Raw Fp1 (load_gdf.read_fp1). Duration from the quality "
-                                 "report written by load_gdf.load_recording."],
-                       "quality_report": report_json,
-                       "unavailable": [] if report_json else [
-                           "No quality report yet: the gate (load_gdf.load_recording) has not "
-                           "been run on this file. Use 'Run gate' to run it; it writes "
-                           "reports/gdf_quality/<file>.json and the manifest row, exactly as "
-                           "the pipeline does."]},
-                      srcs)
-        return fail(f"unknown dataset {ds!r}")
-    except Exception as e:
-        return fail(f"{type(e).__name__}: {e}")
+        payload = json.loads(request.form.get("payload") or "{}")
+    except ValueError:
+        return jsonify({"ok": False, "errors": ["payload is not JSON"]}), 400
+    errors, warnings = validate(code, payload.get("rows", {}))
+    up = request.files.get("gdf")
+    if up is None or not up.filename:
+        errors.append("no GDF file uploaded")
+    if errors:
+        return jsonify({"ok": False, "errors": errors, "warnings": warnings}), 400
+    headers = own_headers()
+    rows, _ = normalise_rows(payload["rows"], headers)
+    os.makedirs(DEMO_DIR, exist_ok=True)
+    data = up.read()                              # the upload's bytes, written unchanged
+    gdf = demo_path(f"{code}.gdf")
+    with open(gdf, "xb") as f:                    # never overwrites
+        f.write(data)
+    digest = hashlib.sha256(data).hexdigest()
+    if sha256(gdf) != digest:
+        return jsonify({"ok": False, "errors": ["the stored GDF differs from the upload"]}), 500
+    hp = demo_path(LG.DEMO_HASHES)
+    new = not os.path.exists(hp)
+    with open(hp, "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["file", "sha256"])
+        w.writerow([f"{code}.gdf", digest])
+    write_csvs(DEMO_DIR, code, rows, headers)
+    meta = payload.get("session", {})
+    with open(demo_path(f"{code}_session.json"), "x", encoding="utf-8") as f:
+        json.dump({"code": code, "date": meta.get("date", ""), "start_time": meta.get("start_time", ""),
+                   "notes": meta.get("notes", ""), "gdf": f"{code}.gdf", "gdf_sha256": digest,
+                   "gdf_bytes": len(data),
+                   "saved_utc": f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}"}, f, indent=1)
+    return jsonify({"ok": True, "code": code, "gdf_sha256": digest, "warnings": warnings})
 
 
-@app.route("/api/gate", methods=["POST"])
-def gate():
-    """Runs load_gdf.load_recording, the pipeline's own gate, on a GDF that has no report."""
-    f = request.args.get("file", "")
-    p = os.path.join(ROOT, f)
-    srcs = [code("src/load_gdf.py"), code("src/inspect_gdf.py"), data(f)]
+@app.route("/api/run/<code>", methods=["POST"])
+def api_run(code):
+    if not CODE.match(code) or not os.path.exists(demo_path(f"{code}.gdf")):
+        return jsonify({"ok": False, "errors": [f"{code}: no saved session"]}), 404
     try:
-        LG.load_recording(p, subject=0, phase=1)
-        return ok({"passed": True}, srcs)
-    except LG.GDFQualityError as e:
-        return ok({"passed": False, "refusal": str(e)}, srcs)
-
-
-# ---- Preprocessing ---------------------------------------------------------
-
-def _window_table(name, rows):
-    d, calib, scored, calibrated = dataset(name)
-    cols = {"row": rows.tolist(), "t_start": arr(d["t_start"][rows]),
-            "phase": d["phase"][rows].tolist(),
-            "calibration": calib[rows].tolist(), "scored": scored[rows].tolist()}
-    if "trial" in d:
-        cols["trial"] = d["trial"][rows].tolist()
-        cols["task"] = d["task"][rows].tolist()
-    return cols
-
-
-@app.route("/api/preprocess")
-def preprocess():
-    ds = request.args.get("dataset", "eegmat")
-    geometry = {"WIN_S": PP.WIN_S, "STEP_S": PP.STEP_S, "CALIB_S": BB.CALIB_S,
-                "TARGET_FS": LE.TARGET_FS}
-    try:
-        if ds == "eegmat":
-            sid = int(request.args.get("subject", 0))
-            traces = [{"label": lab, "phase": ph, "fs": LE.TARGET_FS, "trace": arr(LE.load_fp1(p))}
-                      for p, lab, ph in zip(eegmat_paths(sid), ("rest", "task"), (1, 2))]
-            return ok({"dataset": ds, "subject": sid, "geometry": geometry, "traces": traces,
-                       "windows": _window_table("eegmat", subject_rows("eegmat", sid)),
-                       "notes": ["Windows, calibration and exclusion flags are the rows of "
-                                 "data/processed/eegmat_fp1_windows.npz as selected by "
-                                 "evaluation.load_dataset and evaluation.scored_split "
-                                 "(calibration_split underneath)."]},
-                      [code("src/load_eegmat.py"), code("src/preprocess.py"),
-                       code("src/evaluation.py"), code("src/baseline_bandpower.py"),
-                       processed("eegmat_fp1_windows.npz")]
-                      + [data(rel(p)) for p in eegmat_paths(sid)])
-        if ds == "sam40":
-            sid = int(request.args.get("subject", 1))
-            rows = subject_rows("sam40", sid)
-            d = dataset("sam40")[0]
-            code_to_task = {v: k for k, v in LS.TASKS.items()}
-            traces = [{"label": f"{code_to_task[int(d['task'][r])]} trial {int(d['trial'][r])}",
-                       "fs": LS.TARGET_FS, "trace": arr(d["X"][r])} for r in rows]
-            return ok({"dataset": ds, "subject": sid, "geometry": geometry, "traces": traces,
-                       "windows": _window_table("sam40", rows),
-                       "notes": ["SAM 40 trials are 25 s: each trial is exactly one window "
-                                 "(load_sam40.fp1_window). Traces are the npz rows."]},
-                      [code("src/load_sam40.py"), code("src/preprocess.py"),
-                       code("src/evaluation.py"), code("src/baseline_bandpower.py"),
-                       processed("sam40_windows.npz")])
-        if ds == "gdf":
-            f = request.args.get("file", DEMO_DEFAULTS["gdf"])
-            rep_path = os.path.join(LG.REPORT_DIR, os.path.splitext(os.path.basename(f))[0] + ".json")
-            srcs = [code("src/load_gdf.py"), data(f)]
-            if not os.path.exists(rep_path):
-                return ok({"dataset": ds, "file": f, "refused": None,
-                           "unavailable": ["Not gated yet: run the gate on the Signal screen."]}, srcs)
-            rep = json.load(open(rep_path, encoding="utf-8"))
-            srcs.append(report(rel(rep_path)))
-            if not rep["passed"]:
-                return ok({"dataset": ds, "file": f, "geometry": geometry,
-                           "refused": rep, "unavailable": [
-                               "The held-sample gate refused this recording, so load_gdf "
-                               "returns no windows. The gate is never bypassed (CLAUDE.md)."]},
-                          srcs)
-            W = LG.load_recording(os.path.join(ROOT, f), subject=0, phase=1)
-            return ok({"dataset": ds, "file": f, "geometry": geometry,
-                       "traces": [{"label": f"window at {t:g} s", "fs": LG.TARGET_FS,
-                                   "trace": arr(x)} for x, t in zip(W["X"], W["t_start"])],
-                       "windows": {"t_start": arr(W["t_start"])}}, srcs)
-        return fail(f"unknown dataset {ds!r}")
-    except Exception as e:
-        return fail(f"{type(e).__name__}: {e}")
-
-
-# ---- Features --------------------------------------------------------------
-
-@functools.lru_cache(maxsize=1)
-def reve_log():
-    p = "reports/nirabi_reve_extract_output.txt"
-    line = next((l for l in open(os.path.join(ROOT, p), encoding="utf-8")
-                 if l.startswith("REVE:")), None)
-    return p, line.strip() if line else None
-
-
-@app.route("/api/features")
-def features():
-    ds = request.args.get("dataset", "eegmat")
-    if ds not in ("eegmat", "sam40"):
-        return fail("Features are available for EEGMAT and SAM 40 only: no GDF recording has "
-                    "passed the gate, so no own-data windows exist.")
-    sid = int(request.args.get("subject", 0 if ds == "eegmat" else 1))
-    d, calib, scored, calibrated = dataset(ds)
-    rows = subject_rows(ds, sid)
-    # default: the subject's first scored window (row 0 is usually the calibration window,
-    # which has no embedding and is zero after calibration subtraction by construction)
-    pick = int(request.args.get("row", rows[scored[rows]][0]))
-    if pick not in rows:
-        return fail(f"row {pick} is not subject {sid}'s")
-    fs = int(d["fs"])
-    # band power for every window of this subject (needed for the calibration subtraction)
-    F = BB.band_features(d["X"][rows], fs)
-    Fc = BB.baseline_normalise(F, d["subject"][rows], calib[rows])
-    i = int(np.flatnonzero(rows == pick)[0])
-    out = {"dataset": ds, "subject": sid, "row": pick,
-           "window": {"t_start": float(d["t_start"][pick]), "phase": int(d["phase"][pick]),
-                      "calibration": bool(calib[pick]), "scored": bool(scored[pick])},
-           "rows": rows.tolist(),
-           "band_power": {"names": BB.FEATURE_NAMES, "raw": arr(F[i]), "calibrated": arr(Fc[i])}}
-    srcs = [code("src/baseline_bandpower.py"), code("src/evaluation.py"),
-            processed(EV.DATASET_NPZ[ds])]
-    # REVE: dimensions from the committed embedding files; the vector for this window
-    emb = {}
-    for pooling in ("pooled", "flat"):
-        relp = f"data/embeddings/{ds}_{pooling}_calibration.npz"
-        e = np.load(os.path.join(ROOT, relp))
-        emb[pooling] = int(e["features"].shape[1])
-        srcs.append(data(relp))
-        if pooling == "pooled":
-            match = np.flatnonzero((e["subject"] == sid) & (e["t_start"] == d["t_start"][pick])
-                                   & (e["phase"] == d["phase"][pick])
-                                   & ((e["trial"] == d["trial"][pick]) if "trial" in e.files
-                                      else True))
-            emb["vector"] = arr(e["features"][match[0]]) if len(match) else None
-    log_path, log_line = reve_log()
-    srcs += [code("src/reve_features.py"), report(log_path)]
-    m = re.search(r"(\d+) channel x (\d+) patches x (\d+) dims", log_line or "")
-    out["reve"] = {"pooled_dim": emb["pooled"], "flat_dim": emb["flat"],
-                   "patches_source": f"read from the committed extraction log {log_path} "
-                                     "(the line reve_features.extract prints); not computed "
-                                     "and not re-derived by loading the model",
-                   "patches": int(m.group(2)) if m else None,
-                   "patch_dim": int(m.group(3)) if m else None,
-                   "log_line": log_line, "vector": emb.get("vector"),
-                   "vector_note": None if emb.get("vector") is not None else
-                   "No embedding: this window overlaps the calibration stretch and is not in "
-                   "the scored embedding files."}
-    out["notes"] = [
-        "Embedding dimensions are the column counts of the committed embedding files.",
-        "Patch count is not returned by any function: reve_features.extract prints it once. "
-        f"It is read from that printed line in {log_path}. The REVE model is not loaded here."]
-    return ok(out, srcs)
-
-
-# ---- Results ---------------------------------------------------------------
-
-PRIMARY = ["eegmat_binary", "eegmat_three", "sam40_binary", "sam40_tertiles_task"]
-
-
-def _parse_bandpower(path):
-    txt = open(os.path.join(ROOT, path), encoding="utf-8").read()
-    out = {}
-    for block in txt.split("\nBAND POWER  ")[1:]:
-        head = block.splitlines()[0]
-        m = re.match(r"(\S+)\s+\[(\w+)\]\s+\(chance balanced acc = ([\d.]+)\)", head)
-        if not m or m.group(2) != "calibration":
-            continue
-        b = re.search(r"Balanced accuracy\s+:\s+([\d.]+) ± ([\d.]+).*CI ([\d.]+)–([\d.]+)", block)
-        f = re.search(r"Macro-F1\s+:\s+([\d.]+)", block)
-        out[m.group(1)] = {"bal": float(b.group(1)), "bal_sd": float(b.group(2)),
-                           "ci_lo": float(b.group(3)), "ci_hi": float(b.group(4)),
-                           "mf1": float(f.group(1)), "chance": float(m.group(3))}
-    return out
-
-
-@app.route("/api/results")
-def results():
-    bp_path = "reports/bandpower_scored_output.txt"
-    reve_path = "reports/reve_probe_summary.csv"
-    eeg_path = "reports/eegnet_summary.csv"
-    bandp = _parse_bandpower(bp_path)
-    reve = pd.read_csv(os.path.join(ROOT, reve_path))
-    reve = reve[(reve["features"] == "reve_pooled") & (reve["normalisation"] == "calibration")]
-    eegn = pd.read_csv(os.path.join(ROOT, eeg_path))
-    cols = ["bal", "bal_sd", "ci_lo", "ci_hi", "mf1", "chance"]
-    rows = []
-    for c in PRIMARY:
-        r = {"condition": c, "classes": EV.CONDITIONS[c][3]}
-        r["band_power"] = bandp.get(c)
-        rr = reve[reve["condition"] == c]
-        r["reve"] = rr[cols].iloc[0].to_dict() if len(rr) else None
-        ee = eegn[eegn["condition"] == c]
-        r["eegnet"] = ee[cols].iloc[0].to_dict() if len(ee) else None
-        r["chance"] = (r["reve"] or r["eegnet"] or r["band_power"])["chance"]
-        rows.append(r)
-    return ok({"rows": rows, "notes": [
-        "Read verbatim from committed reports; nothing is recomputed.",
-        "Primary protocol: calibration-mode normalisation; REVE pooled. Balanced accuracy "
-        "mean ± SD across seeds 13/29/47, 95% subject-bootstrap CI (seed 13, 2000 "
-        "resamples), macro-F1. Chance is the value each run recorded.",
-        "Nirabi is secondary and is not part of this table (README, Nirabi section)."]},
-        [report(bp_path), report(reve_path), report(eeg_path), code("src/evaluation.py")])
-
-
-# ---- BP --------------------------------------------------------------------
-
-def _frame(df, cols):
-    keep = [c for c in cols if c in df.columns]
-    return json.loads(df[keep].to_json(orient="records"))
-
-
-@app.route("/api/bp")
-def bp():
-    f = request.args.get("csv", DEMO_DEFAULTS["bp_csv"])
-    a = {k: float(request.args.get(k, v)) for k, v in DEMO_DEFAULTS["anchors"].items()}
-    n_cohort = int(request.args.get("cohort", DEMO_DEFAULTS["cohort_subjects"]))
-    p = os.path.join(ROOT, f)
-    srcs = [code("bp/sheet.py"), code("bp/covariates.py"), code("bp/fusion.py"),
-            code("bp/labels.py"), code("bp/markers.py"), code("bp/synthetic.py")]
-    try:
-        raw = pd.read_csv(p)
-        anchors = SH.Anchors(**a)
-        anchor_rep = SH.anchor_report(anchors)
-        tr = SH.transcribe_sheet(raw, anchors)
-        # REAL only if the sheet is hashed in manifest.csv with a matching SHA-256
-        prov = CV.REAL if MK._hashed_in_manifest(p) else CV.SYNTHETIC
-        readings = CV.validate_readings(CV.set_provenance(tr, prov))
-        counts = CV.reading_status_counts(readings)
-        baselines = CV.compute_baselines(readings)
-        deltas = CV.compute_deltas(readings, baselines)
-        no_bl = CV.no_baseline_sessions(deltas)
-        # No EEG windows exist for this session (no own recording has passed the gate),
-        # so the window grid is the synthetic generator's, at the repo geometry.
-        win = SYN.make_synthetic_windows(readings)
-        wc = CV.build_window_covariates(win, deltas)
-        observed = CV.observed_only(wc)
-        srcs.append(data(f) if prov == CV.REAL else
-                    {"kind": "data", "path": f, "sha256": None, "in_manifest": False,
-                     "note": "not in manifest.csv -> tagged SYNTHETIC by the provenance rule"})
-
-        # A/C comparison: needs several subjects; only a synthetic cohort exists.
-        cohort = SYN.make_synthetic_readings(n_subjects=n_cohort, seed=7)
-        cd = CV.compute_deltas(cohort, CV.compute_baselines(cohort))
-        cw = LB.label_windows(SYN.make_synthetic_windows(cohort), SYN.make_synthetic_phases(cohort),
-                              SYN.make_synthetic_ratings(cohort))
-        cw = cw[cw["scored"]].reset_index(drop=True)
-        cw.attrs["provenance"] = CV.SYNTHETIC
-        cwc = CV.build_window_covariates(cw, cd)
-        comps = {}
-        for label in ("y_three", "y_binary"):
-            F = SYN.make_synthetic_eeg_features(cwc, label_col=label)
-            res = FU.loso_compare(cwc, CV.feature_columns(cwc), label,
-                                  SYN.synthetic_eeg_fit_predict(F, cwc[label].to_numpy()))
-            try:
-                FU.paired_bootstrap_ci(res)
-                gate_msg = None
-            except CV.ProvenanceError as e:
-                gate_msg = f"ProvenanceError: {e}"
-            comps[label] = {
-                "provenance": CV.get_provenance(res),
-                "per_subject": _frame(res, ["subject", "n_windows", "n_bp_observed",
-                                            "n_distinct_bp_vectors", "b_identified", "alpha_eeg",
-                                            "bal_acc_A", "bal_acc_C", "macro_f1_A",
-                                            "macro_f1_C", "delta_CA"]),
-                "alpha_distribution": {str(k): int(v) for k, v in
-                                       FU.alpha_distribution(res).items()},
-                "alpha_convention": FU.alpha_distribution(res).index.name,
-                "replication_note": FU.replication_note(res),
-                "reporting_gate": gate_msg}
-        return ok({
-            "provenance": CV.get_provenance(readings),
-            "csv": f, "anchors": a, "anchor_report": anchor_rep,
-            "readings": _frame(readings, ["subject", "session", "checkpoint", "status",
-                                          "cuff_start_s", "display_s", "reading_time_s",
-                                          "systolic", "diastolic", "pulse", "map", "pp",
-                                          "usable", "late", "is_repeat", "superseded",
-                                          "rpt_conflict", "rpt_unresolved", "implausible",
-                                          "time_order_bad"]),
-            "status_counts": {k: int(v) for k, v in counts.items()},
-            "baselines": _frame(baselines, ["subject", "session", "n_baseline", "systolic_base",
-                                            "diastolic_base", "map_base", "pp_base",
-                                            "pulse_base", "baseline_spread_sbp",
-                                            "baseline_unsettled", "baseline_single"]),
-            "deltas": _frame(deltas, ["checkpoint", "usable", "has_baseline", "d_map", "d_pp",
-                                      "d_pulse"]),
-            "no_baseline_sessions": _frame(no_bl, ["subject", "session"]),
-            "windows": _frame(wc, ["win_start_s", "win_end_s", "phase", "hr_missing",
-                                   "bl_carried", "reading_age_s", "d_map", "d_pp", "d_pulse"]),
-            "window_provenance": CV.get_provenance(wc),
-            "n_windows": len(wc), "n_observed": len(observed),
-            "comparison": comps, "cohort_subjects": n_cohort,
-            "notes": [
-                "Window grid: synthetic.make_synthetic_windows (no own EEG recording has "
-                "passed the gate, so no real windows exist for this session).",
-                "A/C comparison: a synthetic cohort (synthetic.make_synthetic_readings, "
-                "phases from synthetic markers, synthetic EEG features) because fusion "
-                "needs several subjects. Every number on this screen is SYNTHETIC; the "
-                "reporting functions' provenance gate refuses to produce an interval.",
-                "B is a component of C, not a reported model. On binary task-versus-rest it "
-                "is unidentified (rest windows are unobserved), so C == A."]}, srcs)
+        res = clean(run_session(code))
     except Exception as e:
         traceback.print_exc()
-        return fail(f"{type(e).__name__}: {e}", srcs)
+        return jsonify({"ok": False, "errors": [f"{type(e).__name__}: {e}"]}), 500
+    RUNS[code] = res
+    with open(demo_path(f"{code}_results.json"), "w", encoding="utf-8") as f:
+        json.dump(res, f, indent=1)
+    return jsonify({"ok": True, **res})
+
+
+@app.route("/api/session/<code>")
+def api_session(code):
+    """A saved session's entered values and its last results (review mode)."""
+    if not CODE.match(code) or not os.path.exists(demo_path(f"{code}_session.json")):
+        return jsonify({"ok": False, "errors": [f"{code}: no saved session"]}), 404
+    res = RUNS.get(code)
+    rp = demo_path(f"{code}_results.json")
+    if res is None and os.path.exists(rp):
+        res = json.load(open(rp, encoding="utf-8"))
+    return jsonify({"ok": True, "session": json.load(open(demo_path(f"{code}_session.json"), encoding="utf-8")),
+                    "rows": {n: read_rows(n, code) for n in CSV_NAMES}, "results": res})
+
+
+@app.route("/api/download/<code>", methods=["POST"])
+def api_download(code):
+    if not CODE.match(code):
+        return jsonify({"ok": False, "errors": ["bad code"]}), 400
+    rp = demo_path(f"{code}_results.json")
+    res = RUNS.get(code) or (json.load(open(rp, encoding="utf-8")) if os.path.exists(rp) else None)
+    if res is None or "windows" not in res:
+        return jsonify({"ok": False, "errors": [f"{code}: no results to download"]}), 404
+    headers = own_headers()
+    body = (request.get_json(silent=True) or {}).get("html", "")
+    css = open(os.path.join(STATIC, "style.css"), encoding="utf-8").read()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for n in CSV_NAMES:
+            s = io.StringIO()
+            w = csv.writer(s, lineterminator="\n")
+            w.writerow(headers[n])
+            for r in read_rows(n, code):
+                w.writerow([r.get(c, "") for c in headers[n]])
+            z.writestr(f"{code}/{n}.csv", s.getvalue())
+        z.writestr(f"{code}/predictions.csv", pd.DataFrame(res["windows"]).to_csv(index=False))
+        z.writestr(f"{code}/results.html",
+                   f"<!doctype html><html><head><meta charset='utf-8'><title>{code} demo result</title>"
+                   f"<style>{css}</style></head><body><main class='results'>{body}</main></body></html>")
+    buf.seek(0)
+    return send_file(buf, mimetype="application/zip", as_attachment=True,
+                     download_name=f"{code}_demo.zip")
 
 
 def main():
-    global DEMO
     ap = argparse.ArgumentParser()
-    ap.add_argument("--demo", action="store_true",
-                    help="fixed known-good selections; the page runs every screen in order")
     ap.add_argument("--port", type=int, default=8252)
+    ap.add_argument("--demo-dir", default=None, help="demo folder (default data/raw/demo)")
     args = ap.parse_args()
-    DEMO = args.demo
-    print(f"CPG 252 demo on http://127.0.0.1:{args.port}  (offline; demo={DEMO})")
+    if args.demo_dir:
+        configure(args.demo_dir)
+    print(f"CPG 252 demo on http://127.0.0.1:{args.port}  (offline; sessions saved to "
+          f"{os.path.relpath(DEMO_DIR, ROOT)})")
     app.run(host="127.0.0.1", port=args.port, debug=False)
 
 

@@ -7,3 +7,6 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 export/
+
+# Demo app sessions (app/server.py): never committed, like data/raw/own/
+data/raw/demo/

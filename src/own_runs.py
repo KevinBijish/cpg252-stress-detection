@@ -93,15 +93,20 @@ def rows_for(run, part="development"):
     return dd, F[keep]
 
 
-def hr_windows(dd, r, ycol, v_all, baseline):
-    """Scored windows of condition rows r with d_hr under `baseline` (any subject set)."""
+def hr_windows(dd, r, ycol, v_all, baseline, *, demo_dir=None):
+    """Scored windows of condition rows r with d_hr under `baseline` (any subject set).
+    demo_dir (demo app sessions only): the session start comes from demo_dir/DEMO-nn.gdf and the
+    windows are tagged DEMO."""
+    import load_gdf as LG
     w = cv.set_provenance(pd.DataFrame({
         "pos": np.arange(int(r.sum())), "subject": dd["subject"][r], "session": 1,
         "win_start_s": dd["t_start"][r], "win_end_s": dd["t_start"][r] + 25.0,
-        "phase_name": dd["phase_name"][r], "label": dd[ycol][r]}), cv.REAL)
+        "phase_name": dd["phase_name"][r], "label": dd[ycol][r]}), cv.DEMO if demo_dir is not None else cv.REAL)
     parts = []
     for s in sorted(w["subject"].unique()):
-        m, _ = mk._gdf_events(os.path.join(ROOT, "data", "raw", "own", f"S{s:02d}.gdf"))
+        gdf = (os.path.join(demo_dir, f"{LG.demo_code(s)}.gdf") if demo_dir is not None
+               else os.path.join(ROOT, "data", "raw", "own", f"S{s:02d}.gdf"))
+        m, _ = mk._gdf_events(gdf)
         vs = v_all[v_all["subject"] == s].copy(); vs.attrs.update(v_all.attrs)
         ws = w[w["subject"] == s].copy(); ws.attrs.update(w.attrs)
         parts.append(vt.build_window_hr(ws, vs, mk.session_start(m), baseline=baseline))

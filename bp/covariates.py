@@ -34,6 +34,9 @@ import pandas as pd
 
 REAL = "real"
 SYNTHETIC = "synthetic"
+# A session entered in the demo app (app/server.py, data/raw/demo/, 2026-12-03). Never real:
+# assert_real and assert_npz_real refuse it like synthetic, so it can reach no reported result.
+DEMO = "demo"
 
 READING_COLUMNS = [
     "subject",
@@ -93,8 +96,8 @@ class BPConfig:
 
 
 def set_provenance(df: pd.DataFrame, provenance: str) -> pd.DataFrame:
-    if provenance not in (REAL, SYNTHETIC):
-        raise ValueError(f"provenance must be {REAL!r} or {SYNTHETIC!r}")
+    if provenance not in (REAL, SYNTHETIC, DEMO):
+        raise ValueError(f"provenance must be {REAL!r}, {SYNTHETIC!r} or {DEMO!r}")
     df = df.copy()
     df.attrs["provenance"] = provenance
     return df

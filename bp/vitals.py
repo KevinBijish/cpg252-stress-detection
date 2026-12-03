@@ -80,7 +80,7 @@ import pandas as pd
 
 from dataclasses import replace
 
-from .covariates import (REAL, SYNTHETIC, BPConfig, _carry_forward, assert_real, build_window_covariates,
+from .covariates import (DEMO, REAL, SYNTHETIC, BPConfig, _carry_forward, assert_real, build_window_covariates,
                          get_provenance, set_provenance)
 from .geometry import ROOT
 
@@ -135,7 +135,7 @@ def _src_import(name):
 
 
 def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
-                    subjects=None) -> pd.DataFrame:
+                    subjects=None, *, demo: bool = False) -> pd.DataFrame:
     """Adds clock_s, cuff_start_s, shown_s (seconds on the session clock: the parsed time
     minus clock_origin_s), the sheet-clock originals (*_sheet_s), time_source, usable,
     and keeps the provenance tag. subject becomes a number (S<nn> or integer), the
@@ -143,7 +143,8 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
     Refuses unknown readings or status words, a cuff row without pressures, BP4/BP5
     without cuff_start and shown, a B row with only one of them, and two rows for one
     subject and reading. The one exception is a cuff row with status MISSING and every
-    value and time blank: it is a reading recorded as missing, and is not usable."""
+    value and time blank: it is a reading recorded as missing, and is not usable.
+    demo=True (demo app sessions only): subject IDs are DEMO-nn (load_gdf.demo_subject_number)."""
     missing = [c for c in COLUMNS if c not in v.columns]
     if missing:
         raise ValueError(f"vitals: missing columns {missing}; expected {COLUMNS}")
@@ -151,7 +152,8 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
     out = v.copy()
     out.attrs.update(v.attrs)
     out["subject_id"] = out["subject"]
-    out["subject"] = [load_gdf.subject_number(s, "vitals") for s in out["subject"]]
+    parse = load_gdf.demo_subject_number if demo else load_gdf.subject_number
+    out["subject"] = [parse(s, "vitals") for s in out["subject"]]
     if subjects is not None:
         load_gdf.check_subjects(out["subject"], subjects, "vitals")
     out["reading"] = out["reading"].astype(str).str.strip().str.upper()
@@ -212,12 +214,26 @@ def validate_vitals(v: pd.DataFrame, clock_origin_s: float = 0.0,
     return out
 
 
-def read_vitals(path: str = VITALS_PATH, subjects=None) -> pd.DataFrame | None:
+def read_vitals(path: str = VITALS_PATH, subjects=None, *,
+                demo_dir: str | None = None) -> pd.DataFrame | None:
     """The vitals file, validated, or None if it does not exist. Tagged REAL only if it
     is data/raw/own/vitals.csv (hashed into manifest.csv when read); any other file is a
     test fixture, tagged SYNTHETIC. Clock columns are on the session sheet's clock and
     are converted with SHEET_CLOCK_ORIGIN_S. For the real file every subject must match
-    a recording (S<nn>.gdf in data/raw/own) unless `subjects` is given."""
+    a recording (S<nn>.gdf in data/raw/own) unless `subjects` is given.
+    demo_dir (demo app sessions only): reads demo_dir/vitals.csv, subjects DEMO-nn, tagged DEMO;
+    manifest.csv is not touched."""
+    if demo_dir is not None:
+        load_gdf = _src_import("load_gdf")
+        path = os.path.join(demo_dir, "vitals.csv")
+        if not os.path.exists(path):
+            return None
+        v = pd.read_csv(path, dtype={"subject": str, "reading": str, "clock": str,
+                                     "cuff_start": str, "shown": str, "status": str})
+        if subjects is None:
+            subjects = load_gdf.recorded_demo_subjects(demo_dir)
+        return validate_vitals(set_provenance(v, DEMO), clock_origin_s=SHEET_CLOCK_ORIGIN_S,
+                               subjects=subjects, demo=True)
     if not os.path.exists(path):
         return None
     v = pd.read_csv(path, dtype={"subject": str, "reading": str, "clock": str,
@@ -402,7 +418,9 @@ def build_window_hr(windows: pd.DataFrame, v: pd.DataFrame, session_start_s: flo
                    & (out["hr_reading"] == e.reading))
             out.loc[hit, ["d_hr", "hr_missing", "reading_age_s"]] = [0.0, 1.0, HR_CONFIG.max_staleness_s]
             out.loc[hit, "hr_excluded"] = e.reason
-    if get_provenance(v) != REAL or get_provenance(windows) != REAL:
+    if DEMO in (get_provenance(v), get_provenance(windows)):
+        out.attrs["provenance"] = DEMO
+    elif get_provenance(v) != REAL or get_provenance(windows) != REAL:
         out.attrs["provenance"] = SYNTHETIC
     return out
 

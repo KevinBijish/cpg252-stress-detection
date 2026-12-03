@@ -318,6 +318,38 @@ def subject_number(value, source="file"):
     return int(m.group(1) or m.group(2))
 
 
+# Demo app sessions (app/server.py, 2026-12-03): saved to data/raw/demo/ only, never data/raw/own/.
+# DEMO-nn is subject DEMO_OFFSET + nn, accepted only on demo paths (demo_dir set), never by
+# subject_number. Every subject above evaluation.CONFIRMATION_LAST is dropped from every analysis set.
+DEMO_OFFSET = 1000
+DEMO_ID = re.compile(r"^\s*DEMO-(\d{2})\s*$")
+DEMO_NAME = re.compile(r"^DEMO-(\d{2})\.gdf$")
+DEMO_HASHES = "demo_hashes.csv"        # file, sha256: written when the app saves a GDF copy
+
+
+def demo_subject_number(value, source="file"):
+    """Demo paths only: 'DEMO-07' -> 1007. Anything else, S-codes included, is refused."""
+    m = DEMO_ID.match(str(value))
+    if not m or int(m.group(1)) < 1:
+        raise ValueError(f"{source}: subject {value!r} is not a DEMO-nn code")
+    return DEMO_OFFSET + int(m.group(1))
+
+
+def demo_code(subject):
+    """1007 -> 'DEMO-07'."""
+    n = int(subject) - DEMO_OFFSET
+    if not 1 <= n <= 99:
+        raise ValueError(f"subject {subject} is not a demo subject")
+    return f"DEMO-{n:02d}"
+
+
+def recorded_demo_subjects(demo_dir):
+    """Subject numbers of the DEMO-nn.gdf files in demo_dir."""
+    if not os.path.isdir(demo_dir):
+        return set()
+    return {DEMO_OFFSET + int(m.group(1)) for f in os.listdir(demo_dir) if (m := DEMO_NAME.match(f))}
+
+
 def recorded_subjects(own_dir=None):
     """Subject numbers that have a recording: the S<nn>.gdf files in data/raw/own."""
     own_dir = own_dir or os.path.dirname(RATINGS_PATH)
@@ -374,7 +406,7 @@ def rating_class_from_number(n):
     return list(RATING_CLASS)[tertile_class(n)]
 
 
-def read_ratings(path=RATINGS_PATH, subjects=None):
+def read_ratings(path=RATINGS_PATH, subjects=None, *, demo_dir=None):
     """The ratings file as a DataFrame (subject as a number, subject_id as written, phase
     in loader names, rating as a class name, rating_raw, time_asked), or None if it does
     not exist. Hashed into manifest.csv when read (real file only).
@@ -385,7 +417,13 @@ def read_ratings(path=RATINGS_PATH, subjects=None):
     by rating_class_from_number with the raw number kept in rating_raw. phase names the task,
     not the slot: task_a is the arithmetic rating even when arithmetic ran second. A file must not
     mix the two. Refuses unknown phases or ratings, and two rows for one subject and
-    phase."""
+    phase.
+    demo_dir (demo app sessions only): reads demo_dir/ratings.csv with DEMO-nn subjects; never
+    hashed into manifest.csv."""
+    if demo_dir is not None:
+        path = os.path.join(demo_dir, "ratings.csv")
+        if subjects is None:
+            subjects = recorded_demo_subjects(demo_dir)
     if not os.path.exists(path):
         return None
     r = pd.read_csv(path, dtype={"subject": str, "phase": str, "rating": str, "time_asked": str})
@@ -394,7 +432,8 @@ def read_ratings(path=RATINGS_PATH, subjects=None):
     if missing:
         raise ValueError(f"{path}: missing columns {missing}; expected {need}")
     r["subject_id"] = r["subject"]
-    r["subject"] = [subject_number(s, path) for s in r["subject"]]
+    parse = demo_subject_number if demo_dir is not None else subject_number
+    r["subject"] = [parse(s, path) for s in r["subject"]]
     if subjects is None and os.path.abspath(path) == os.path.abspath(RATINGS_PATH):
         subjects = recorded_subjects()
     if subjects is not None:
@@ -470,7 +509,7 @@ COLOUR_FLAG = {"N": "pass", "Y": "fail", MISSING: "missing"}   # colour difficul
 EXERCISE_COLUMN = "exercise_2h"     # heavy exercise in the 2 h before the session (Y / N / missing)
 
 
-def read_task_a(path=TASK_A_PATH, subjects=None):
+def read_task_a(path=TASK_A_PATH, subjects=None, *, demo_dir=None):
     """The Task A record (one row per session), validated, or None if absent. subject is
     S<nn> or an integer and must match a recording (as for ratings). Refuses: a blank
     cell (a screening answer not collected is written `missing`, never blank, so it can
@@ -479,7 +518,13 @@ def read_task_a(path=TASK_A_PATH, subjects=None):
     other than arith_first or stroop_first; stroop_first for S01-S15. The order is fixed
     (PROTOCOL.md section 1a), so a later stroop_first is kept as what ran, with a warning.
     Optional column restart_times: m:ss per restart, ';'-separated and in order, empty if there
-    were none, `missing` if not entered. Absent: all missing."""
+    were none, `missing` if not entered. Absent: all missing.
+    demo_dir (demo app sessions only): reads demo_dir/task_a.csv with DEMO-nn subjects; never
+    hashed into manifest.csv."""
+    if demo_dir is not None:
+        path = os.path.join(demo_dir, "task_a.csv")
+        if subjects is None:
+            subjects = recorded_demo_subjects(demo_dir)
     if not os.path.exists(path):
         return None
     t = pd.read_csv(path, dtype=str, keep_default_na=False)
@@ -487,7 +532,8 @@ def read_task_a(path=TASK_A_PATH, subjects=None):
     if missing:
         raise ValueError(f"{path}: missing columns {missing}")
     t["subject_id"] = t["subject"]
-    t["subject"] = [subject_number(s, path) for s in t["subject"]]
+    parse = demo_subject_number if demo_dir is not None else subject_number
+    t["subject"] = [parse(s, path) for s in t["subject"]]
     if subjects is None and os.path.abspath(path) == os.path.abspath(TASK_A_PATH):
         subjects = recorded_subjects()
     if subjects is not None:
@@ -598,16 +644,22 @@ def colour_flag(task_a, subject):
     return COLOUR_FLAG[row["colour_difficulty"].iloc[0].strip()] if len(row) else "missing"
 
 
-def read_task_b(path=TASK_B_PATH, subjects=None):
+def read_task_b(path=TASK_B_PATH, subjects=None, *, demo_dir=None):
     """Task B record: subject, stroop_errors (the operator's tally of wrong answers). For
-    reporting only, never a model feature. A blank tally means none was recorded (NaN)."""
+    reporting only, never a model feature. A blank tally means none was recorded (NaN).
+    demo_dir (demo app sessions only): reads demo_dir/task_b.csv with DEMO-nn subjects."""
+    if demo_dir is not None:
+        path = os.path.join(demo_dir, "task_b.csv")
+        if subjects is None:
+            subjects = recorded_demo_subjects(demo_dir)
     if not os.path.exists(path):
         return None
     t = pd.read_csv(path, dtype={"subject": str})
     if list(t.columns[:2]) != ["subject", "stroop_errors"]:
         raise ValueError(f"{path}: expected columns subject, stroop_errors")
     t["subject_id"] = t["subject"]
-    t["subject"] = [subject_number(s, path) for s in t["subject"]]
+    parse = demo_subject_number if demo_dir is not None else subject_number
+    t["subject"] = [parse(s, path) for s in t["subject"]]
     if subjects is None and os.path.abspath(path) == os.path.abspath(TASK_B_PATH):
         subjects = recorded_subjects()
     if subjects is not None:
@@ -643,7 +695,7 @@ def subject_from_name(path, override=None):
     return int(m.group(1))
 
 
-def phase_table(path, subject, task_order):
+def phase_table(path, subject, task_order, *, demo_dir=None):
     """The recording's phase table from our scheme markers (bp/markers.py), or None if it
     carries no phase marker at all. The GDF must already be hashed in manifest.csv.
     task_order maps the marked slots to tasks, so task_A is always arithmetic."""
@@ -651,7 +703,7 @@ def phase_table(path, subject, task_order):
     codes = {c for pair in BPM.PHASE_CODES.values() for c in pair}
     if not BPM.read_gdf_markers(path)["code"].isin(codes).any():
         return None
-    return BPM.phase_table_from_gdf(path, subject, 1, task_order)
+    return BPM.phase_table_from_gdf(path, subject, 1, task_order, demo_dir=demo_dir)
 
 
 def _read_mne(path):
@@ -700,6 +752,14 @@ def reader_alignment(parsed, mne_raw):
                      "fs_mne": float(mne_raw.info["sfreq"]), "events_ours": ev["n"],
                      "events_mne": len(mne_idx), "events_disagreeing": n_bad,
                      "agree": not reasons}
+
+
+def _demo_report(path, report, demo_dir):
+    """Demo session: the quality report beside it in demo_dir; reports/ and manifest.csv untouched."""
+    out = os.path.join(demo_dir, os.path.splitext(os.path.basename(path))[0] + "_quality.json")
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+    return out
 
 
 def _report(path, report):
@@ -774,17 +834,36 @@ def window_at_sample(x, start, fs=NATIVE_FS):
     return None
 
 
-def load_recording(path, subject, phase=None, ratings_path=None):
+def load_recording(path, subject, phase=None, ratings_path=None, *, demo_dir=None):
     """Gate one GDF and return its windows; raises GDFQualityError on refusal. Phases come
     from the file's markers; `phase` is only the fallback for a marker-less file.
 
     ratings_path: None reads the real data/raw/own/ratings.csv. Any other file is a test
     fixture: every window is then tagged provenance 'synthetic', which bp.covariates /
-    baseline_bandpower.assert_npz_real refuse on every reporting path."""
+    baseline_bandpower.assert_npz_real refuse on every reporting path.
+
+    demo_dir (demo app sessions only, 2026-12-03): the file must be demo_dir/DEMO-nn.gdf and
+    subject DEMO_OFFSET + nn. The same gates, phases, windows and calibration run unchanged;
+    ratings, task_a and the GDF hash are read from demo_dir; the quality report is written to
+    demo_dir; manifest.csv and reports/ are not touched; every window is tagged 'demo', which
+    assert_npz_real refuses like 'synthetic'. Without demo_dir a demo subject is refused."""
+    if demo_dir is not None:
+        m = DEMO_NAME.match(os.path.basename(path))
+        if ratings_path is not None:
+            raise ValueError("demo_dir and ratings_path cannot be combined")
+        if (not m or DEMO_OFFSET + int(m.group(1)) != subject
+                or os.path.dirname(os.path.abspath(path)) != os.path.abspath(demo_dir)):
+            raise ValueError(f"{path}: a demo session must be demo_dir/DEMO-nn.gdf with subject "
+                             f"{DEMO_OFFSET} + nn (got subject {subject})")
+    elif int(subject) >= DEMO_OFFSET:
+        raise ValueError(f"subject {subject} is a demo subject; pass demo_dir")
     refuse_excluded(path, subject)                      # before any gate, report or manifest row
+    save_report = (_report if demo_dir is None
+                   else lambda p, r: _demo_report(p, r, demo_dir))
     fs = NATIVE_FS
     ratings_path = RATINGS_PATH if ratings_path is None else ratings_path
-    provenance = ("real" if os.path.abspath(ratings_path) == os.path.abspath(RATINGS_PATH)
+    provenance = ("demo" if demo_dir is not None else
+                  "real" if os.path.abspath(ratings_path) == os.path.abspath(RATINGS_PATH)
                   else "synthetic")
     raw = read_gdf_raw(path)                            # no MNE before the marker gate
     reasons = []
@@ -875,7 +954,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
                        f"~{report['effective_sample_rate_hz']:.0f} Hz of {fs}")
     if not passed:
         report["refusal_reasons"] = reasons
-        out = _report(path, report)
+        out = save_report(path, report)
         raise GDFQualityError(
             f"{report['file']} refused: " + "; ".join(reasons)
             + f". Report: {os.path.relpath(out, ROOT)}")
@@ -884,13 +963,18 @@ def load_recording(path, subject, phase=None, ratings_path=None):
     report.update({"holds": [{"start_s": a, "end_s": b, "level": round(float(l), 2)}
                              for a, b, l in holds],
                    "window_count": len(W), "windows_dropped_for_holds": dropped})
-    _report(path, report)                       # hashes the file: the marker read needs it
+    save_report(path, report)             # hashes the file: the marker read needs it
     n = len(W)
     w, _ = win_samples(fs)                      # native-rate window, as grid_windows
-    known = ({subject} | recorded_subjects()) if provenance == "real" else {subject}
-    task_a = read_task_a(subjects=known) if provenance == "real" else None
+    if demo_dir is not None:
+        known = {subject} | recorded_demo_subjects(demo_dir)
+        task_a = read_task_a(subjects=known, demo_dir=demo_dir)
+    else:
+        known = ({subject} | recorded_subjects()) if provenance == "real" else {subject}
+        task_a = read_task_a(subjects=known) if provenance == "real" else None
     task_order = session_task_order(task_a, subject, real=provenance == "real")
-    phases = phase_table(path, subject, task_order)
+    phases = (phase_table(path, subject, task_order) if demo_dir is None
+              else phase_table(path, subject, task_order, demo_dir=demo_dir))
     if phases is not None and phases.attrs.get("marker_resolutions"):
         from bp.markers import describe_resolution
         report["marker_resolutions"] = phases.attrs["marker_resolutions"]
@@ -933,13 +1017,14 @@ def load_recording(path, subject, phase=None, ratings_path=None):
                                                        - (grid_names == p.phase).sum()),
                       "windows_kept": int((grid_names == p.phase).sum())}
             for p in phases.itertuples()}
-        _report(path, report)
+        save_report(path, report)
         for ph_name, v in report["per_phase"].items():
             print(f"    {ph_name:11s} {v['duration_s']:8.2f} s  grid slots {v['grid_slots']:2d}  "
                   f"dropped for holds {v['windows_dropped_for_holds']:2d}  kept {v['windows_kept']:2d}")
         phase_int = np.array([PHASE_INT.get(p, 0) for p in names], dtype=int)
         scored = np.isin(names, SCORED_PHASES)
-        ratings = read_ratings(ratings_path, subjects=known)
+        ratings = (read_ratings(subjects=known, demo_dir=demo_dir) if demo_dir is not None
+                   else read_ratings(ratings_path, subjects=known))
         y_binary, y_three, labelled = session_labels(names, subject, ratings)
         rating_raw = session_rating_raw(names, subject, ratings)
         # colour-vision screen (task_a.csv): fail makes Task B unusable; missing drops nothing
@@ -956,7 +1041,7 @@ def load_recording(path, subject, phase=None, ratings_path=None):
             print(f"  colour flag: {flag}")
         if tb_reason:
             print(f"  task_b_unusable (bp/task_b_exclusions.csv): {int((names == 'task_B').sum())} task_B windows unscored - {tb_reason}")
-        _report(path, report)
+        save_report(path, report)
         source = "markers"
         print(f"  phases from markers: {', '.join(phases['phase'])}; windows tagged "
               + ", ".join(f"{p} {int((names == p).sum())}" for p in dict.fromkeys(names))

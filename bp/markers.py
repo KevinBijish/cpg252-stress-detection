@@ -71,7 +71,7 @@ import os
 
 import pandas as pd
 
-from .covariates import REAL, set_provenance
+from .covariates import DEMO, REAL, set_provenance
 from .geometry import ROOT
 
 PHASE_CODES = {
@@ -468,17 +468,39 @@ def apply_resolutions(markers: pd.DataFrame, subject, fs: int,
     return m, applied
 
 
-def phase_table_from_gdf(path: str, subject, session, task_order: str) -> pd.DataFrame:
+def _hashed_in_demo(path: str, demo_dir: str) -> bool:
+    """Demo sessions only: the GDF's SHA-256 matches the one written when the app saved it
+    (load_gdf.DEMO_HASHES in demo_dir). manifest.csv is never read or written for them."""
+    import hashlib
+    from load_gdf import DEMO_HASHES             # src/ is on sys.path via bp.geometry
+    f = os.path.join(demo_dir, DEMO_HASHES)
+    if not os.path.exists(f):
+        return False
+    man = pd.read_csv(f, dtype=str)
+    row = man[man["file"] == os.path.basename(path)]
+    if len(row) != 1:
+        return False
+    return hashlib.sha256(open(path, "rb").read()).hexdigest() == row["sha256"].iloc[0]
+
+
+def phase_table_from_gdf(path: str, subject, session, task_order: str, *,
+                         demo_dir: str | None = None) -> pd.DataFrame:
     """Phase table for one real recording, whose task_order is always stated by the caller.
     The GDF must be hashed in manifest.csv. Repeated
     presses listed in bp/marker_resolutions.csv for this subject are resolved first;
-    the resolutions applied are in .attrs["marker_resolutions"]."""
-    if not _hashed_in_manifest(path):
+    the resolutions applied are in .attrs["marker_resolutions"].
+    demo_dir (demo app sessions only): the hash is checked against the demo hash file in
+    demo_dir instead of manifest.csv, and the table is tagged DEMO, never REAL."""
+    if demo_dir is not None:
+        if not _hashed_in_demo(path, demo_dir):
+            raise MarkerError(f"{path} is not in the demo hash file with a matching SHA-256")
+    elif not _hashed_in_manifest(path):
         raise MarkerError(f"{path} is not in manifest.csv with a matching SHA-256; hash it "
                           "(python src/manifest.py own <file>) before building labels from it")
     markers, fs = _gdf_events(path)
     markers, applied = apply_resolutions(markers, subject, fs)
-    ph = phases_from_markers(markers, subject, session, REAL, fs=fs, task_order=task_order)
+    ph = phases_from_markers(markers, subject, session, DEMO if demo_dir is not None else REAL,
+                             fs=fs, task_order=task_order)
     ph.attrs["marker_resolutions"] = applied
     return ph
 

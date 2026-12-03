@@ -457,8 +457,8 @@ python src/eegnet_probe.py [--conditions ...]  # EEGNet; summary rows for other 
 python src/degenerate_subjects.py --predictions reports/predictions/<tag>.csv --names ...
 python src/freeze_phase2.py        # Phase 2 frozen models (Q, L, classical); run once, done 2026-11-09
 python src/score_test.py --verify-only | --dry-run | --confirm-collection-closed   # test-set scorer (S16+), once
-python app/server.py [--demo]      # offline demo app, 127.0.0.1:8252 (pip install -r requirements-app.txt)
-python tests/test_app.py           # app acceptance test
+python app/server.py [--demo-dir DIR]   # demo entry form, 127.0.0.1:8252 (pip install -r requirements-app.txt)
+python tests/test_app.py           # app acceptance test (under a minute)
 ```
 When redirecting script output to a file (e.g. `reports/*.txt`), set
 `PYTHONIOENCODING=utf-8`; the Windows console encoding mangles `±`. The canonical
@@ -573,12 +573,17 @@ commands for every dataset, including the Nirabi subject list, are in the README
 - **`raw_trace()` in `load_eegmat.py` and `load_sam40.py` is a read-only accessor**
   (native-rate Fp1, rate, duration) for display. The pipeline never calls it; their
   outputs come from `load_fp1` / `fp1_window`, which share the private `_read_fp1`.
-- **`app/` (demo application) computes nothing.** `app/server.py` only calls existing
-  functions in `src/` and `bp/`, selects rows, and reads committed reports. The frontend
-  (`app/static/`) only draws. Never add analysis logic there. If a value isn't returned
-  by existing code, show it as unavailable rather than computing it. Every response
-  lists its sources (code commit, manifest hash, report commit). Synthetic BP input
-  stays behind the provenance gate. No external URLs (`tests/test_app.py` checks this).
+- **`app/` (demo entry form, 2026-12-03) computes nothing.** The operator enters one session
+  (GDF upload + session sheet + answer-key sheet, code `DEMO-nn`, no name field); `app/server.py`
+  saves it to `data/raw/demo/` only (byte-identical GDF, SHA-256 in `demo_hashes.csv`, CSVs with
+  the headers of `data/raw/own/`), runs `load_gdf.load_recording(..., demo_dir=...)` and
+  `src/demo_session.py` (the score_test calls for A, B, C, REVE, L; primary set, B1-B2; hash gate
+  first), and reads sealed-test results from `reports/test_set/family_holm.csv`. The frontend
+  (`app/static/`) only draws. Never add analysis logic there, and never compute a metric on a
+  demo session. **Demo mode** (`demo_dir`, keyword-only, default None = unchanged) is the only
+  path for demo data: subject 1000 + nn, provenance `demo` (refused by `assert_real` and
+  `assert_npz_real`), nothing written to `manifest.csv`, `reports/` or `data/raw/own/`
+  (`tests/test_app.py` checks by hash). No external URLs.
 - `notebooks/eegmat_fp1_pipeline.py` is the original single-file reference script the
   `src/` modules were ported from; nothing imports it.
 

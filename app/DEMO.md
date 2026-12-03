@@ -1,223 +1,144 @@
-# Recording the demo: run guide
+# Demo app: entering a session and running the frozen models
 
-Follow the steps in order. Everything runs on this laptop, with no internet. The
-commands are for **PowerShell**, opened in `C:\Users\kevin\cpg252`.
+A local, offline web page for one session at a time. You upload the session's EEG
+recording, type in the printed session sheet and the answer-key sheet, and the app runs the
+session through the same pipeline and frozen models that scored the sealed test set.
+
+Everything runs on this laptop, with no internet. The commands are for **PowerShell**,
+opened in `C:\Users\kevin\cpg252`.
 
 ---
 
-## A. Before you press record (about 5 minutes)
+## 1. Start it
 
-**1. Open PowerShell in the project folder.**
-```
-cd C:\Users\kevin\cpg252
-```
-
-**2. Use the project's own Python. There is only one environment: `.venv`.**
-The app's packages go into the same `.venv` as the rest of the project.
-`requirements-app.txt` is just a separate list: the main project packages plus Flask.
-You don't need to activate anything if you type the full path, as every command below
-does. To activate it anyway:
-```
-.venv\Scripts\Activate.ps1
-```
-(If PowerShell refuses with "running scripts is disabled", skip activation and keep
-using the full `.venv\Scripts\python.exe` path.)
-
-**3. Install, once. It's quick if already done.**
+**Install once** (the only step that may use the internet):
 ```
 .venv\Scripts\python.exe -m pip install -r requirements-app.txt
 ```
-This is the only step that may use the internet. If everything is already installed,
-it just prints nothing new.
 
-**4. Make sure nothing is uncommitted.**
-```
-git status --short
-```
-It should print **nothing**. If it lists files, the app header will say "working copy
-modified" and the sources boxes will flag them. Commit or put those changes aside
-first.
-
-**5. Run the acceptance test.** It takes about 2 minutes. The last lines must be
-exactly:
-```
-PASS every screen answers and lists its sources
-PASS Signal shows native-rate raw traces with duration (raw_trace)
-PASS GDF quality = committed report; refused file yields no windows
-PASS band power = band_features(); REVE dims from committed files
-PASS results are read verbatim; chance line present on every condition
-PASS BP: synthetic labelled, gate refuses, binary C == A
-PASS no external URL in the page
-ALL PASS
-```
-Command:
+**Check it** (under a minute). The last line must be `ALL PASS`:
 ```
 .venv\Scripts\python.exe tests\test_app.py
 ```
-If you see `Traceback` or anything other than `ALL PASS` at the end, stop and don't
-record.
 
-**6. Start the app in demo mode.**
+**Start the app:**
 ```
-.venv\Scripts\python.exe app\server.py --demo
+.venv\Scripts\python.exe app\server.py
 ```
-It prints:
-```
-CPG 252 demo on http://127.0.0.1:8252  (offline; demo=True)
-```
-Leave this window open. Closing it stops the app.
-
-**7. Open the browser at** `http://127.0.0.1:8252`
-
-Wait about **20 seconds**. Demo mode loads all five screens before it shows the first
-one, and the BP screen is the slow part. A blue bar under the tabs says
-*"Demo mode: fixed known-good selections; every screen loads in order."*
-
-**8. Click through all five tabs once.** Check each against section C below before you
-start recording.
+It prints `CPG 252 demo on http://127.0.0.1:8252 (offline; sessions saved to data\raw\demo)`.
+Leave this window open; closing it stops the app. Open **http://127.0.0.1:8252** in the browser.
 
 ---
 
-## B. Getting around
+## 2. The three steps
 
-- **Tabs:** `1 Signal`, `2 Preprocessing`, `3 Features`, `4 Results`, `5 BP`, under
-  the title. Click a tab to switch screens.
-- **Direct links:** add one of these to the address to open that screen straight away.
-  Clicking a tab also changes the address to match.
+The page walks through three steps, then a confirmation screen, then the results. Use
+**Back** to correct anything before saving.
 
-  | Address | Screen |
-  |---|---|
-  | `http://127.0.0.1:8252/#signal` | 1 Signal |
-  | `http://127.0.0.1:8252/#pre` | 2 Preprocessing |
-  | `http://127.0.0.1:8252/#feat` | 3 Features |
-  | `http://127.0.0.1:8252/#results` | 4 Results |
-  | `http://127.0.0.1:8252/#bp` | 5 BP |
+**Step 1 · Upload EEG**
+- **Participant code:** the next free `DEMO-nn` is filled in. Codes S01–S31, any other
+  S-code or number, and any code already saved are refused. **There is no name field
+  anywhere;** never type a name into the notes.
+- **Date** and **session start time** (wall clock).
+- **Recording:** the `.gdf` file OpenViBE wrote. It is stored unchanged as `DEMO-nn.gdf`;
+  its original file name is not kept.
 
-- **Dataset picker** (top left): `EEGMAT`, `SAM 40` or `GDF file (own)`. Next to it is
-  `Subject` (EEGMAT, SAM 40) or `File` (GDF). Changing either reloads the screen you're
-  on. The other screens reload when you next open them. Results and BP don't depend on
-  the picker.
-- **What `--demo` changes:**
+**Step 2 · Session sheet.** Every field is built from the column headers of the files in
+`data/raw/own/`, so the form always matches what the pipeline reads.
+- **Screening:** caffeine in the last 2 h (and when), heavy exercise in the last 2 h,
+  smoker (and last smoked), sleep hours, colour difficulty. Write `missing` for an answer
+  that was not collected.
+- **Blood pressure and oximeter,** one row per reading: B1, B2, B3, BP4, BP5 (cuff:
+  systolic, diastolic, pulse, SpO₂; cuff start and shown for BP4 and BP5) and P1–P6 (pulse,
+  SpO₂). The planned sheet time is filled in under *clock*; overwrite it with what the sheet
+  says. Times are on the sheet clock (B1 = 0:00), as m:ss. Status: ok, late, err, move or
+  missing.
+- **Stress ratings:** the five 0–10 ratings (rest, Task A, recovery A, Task B, recovery B)
+  and the time each was asked.
+- **Notes.**
 
-  | | Normal startup | `--demo` |
-  |---|---|---|
-  | Starting selections | the same | EEGMAT subject 0; SAM 40 subject 1; `test01.gdf`; BP template with anchors 0 / 3 / 1800 / 1801.2 |
-  | When screens load | the first time you open each | all five up front, then the first one is shown |
-  | Blue demo bar | no | yes |
+**Step 3 · Answer-key sheet**
+- **Task A:** total subtractions, restarts, the steps before each restart (separated by
+  `;`), the steps after the last restart, and the restart times (m:ss, separated by `;`).
+  Task order is fixed (arithmetic first).
+- **Task B:** the Stroop error tally.
 
-  For a recording, demo mode is better: no waiting when you switch tabs.
-
----
-
-## C. Each screen: what you should see
-
-### 1 Signal
-- **Badge:** green **REAL**.
-- **EEGMAT:** two traces, `rest (_1.edf)` and `task (_2.edf)`. Subject 0 shows
-  *sample rate 500 Hz · duration 182.0 s · 91,000 samples* for rest, and *62.0 s* for
-  task.
-- **SAM 40:** twelve short traces (Relax, Arithmetic, Mirror_image, Stroop, three
-  trials each), each *128 Hz · 25.0 s*.
-- **GDF file:** one raw trace, then the **Quality report** card:
-  - a red **REFUSED** badge;
-  - held-sample fraction overall: **41.4%** for `test01.gdf`, **34.3%** for
-    `test02.gdf`, against the 6% threshold;
-  - effective rate, duration and rail saturation;
-  - a table per 10 s segment.
-- **Controls:** the picker only.
-- **The "Run gate" button** appears only for a GDF file that has never been gated. Both
-  current files have been gated, so you won't see it. **If it ever appears, don't click
-  it while recording:** it runs the real gate, which **writes
-  `reports/gdf_quality/<file>.json` and a row in `manifest.csv`.**
-
-### 2 Preprocessing
-- **EEGMAT:** the same two recordings at 200 Hz, with coloured bars underneath in two
-  lanes (windows overlap by half):
-  - **amber:** the calibration window (the first 25 s of rest);
-  - **grey with a red slash:** excluded, because it overlaps the calibration stretch;
-  - **blue:** scored.
-- **SAM 40:** twelve trials, each with a tag: *calibration (excluded)* on Relax trial 1,
-  and *scored* on the rest.
-- **GDF:** a red banner, *"Gate refused: held-sample fraction … exceeds 6%. No
-  windows."*, and no traces. This is correct.
-- **Controls:** the picker only.
-
-### 3 Features
-- **Starts on the subject's first scored window.** For EEGMAT subject 0 that's row 2,
-  *t_start 25.0 s, phase 1, scored*.
-- **Window dropdown:** pick any window of that subject.
-  - Picking the calibration window (row 0 for EEGMAT) shows calibration-normalised
-    values of all 0.0000 and *"No embedding: this window overlaps the calibration
-    stretch…"*. That is correct, not a fault.
-- **Band power table:** six values, with bars and the calibration-normalised column.
-- **REVE card:**
-  - 512 pooled, 13824 flat;
-  - *27 patches × 512 dims* with an amber **READ FROM LOG, NOT COMPUTED** badge;
-  - an orange bar strip, which is the window's embedding.
-- **GDF:** a red *"Refused / error: Features are available for EEGMAT and SAM 40
-  only…"*. This is correct.
-
-### 4 Results
-Green **REAL** badge, *committed, not recomputed*. The table should read:
-
-| Condition | Chance | Band power | REVE pooled | EEGNet |
-|---|---|---|---|---|
-| EEGMAT binary | 0.500 | **0.762** | 0.644 | 0.546 |
-| EEGMAT three-class | 0.333 | **0.561** | 0.455 | 0.337 |
-| SAM 40 binary | 0.500 | **0.753** | 0.619 | 0.591 |
-| SAM 40 tertiles | 0.333 | 0.353 | 0.288 | 0.346 |
-
-Below the table is a chart: dots with interval lines in blue (band power), orange
-(REVE) and green (EEGNet), with a **red dashed chance line** on every row. Nirabi is
-deliberately not here. There are no controls on this screen.
-
-### 5 BP
-- **At the top:** a large purple striped banner, **SYNTHETIC DATA — NOT A RESULT**. It
-  stays pinned while you scroll. This is correct and intended: there is no real BP data
-  yet.
-- **Form:** Session CSV (`bp/bp_sheet_template.csv`), four anchor boxes, and **Load
-  session**. Load session only *reads*; it changes nothing. It takes about 7 seconds.
-- **Cards, from top to bottom:**
-  1. drift correction: *−1.800 s*, Accepted **yes**;
-  2. parsed readings: FAM … B2, statuses DISCARD / OK;
-  3. status counts;
-  4. baseline and deltas;
-  5. observed vs unobserved windows: *54 of 147*, with a blue, amber and grey strip;
-  6. two A vs C cards (binary and three-class). Each ends with a purple box,
-     *"Reporting path … ProvenanceError: synthetic data reached a reporting path –
-     refusing."* That refusal is the safety check working. Say so if you narrate.
-- **Binary card:** every row shows `b_identified false`, `delta_CA 0`, α = 1.0. This
-  is expected; it's the protocol limitation in the README.
-
-Every screen ends with **"Where these numbers came from"**: the files and commits. You
-can open or close it.
+**Confirm & save.** The app checks everything with the pipeline's own readers
+(`bp/vitals.py`, `load_gdf.read_ratings`, `read_task_a`, `read_task_b`) and shows their
+messages. It also shows warnings from the plausibility ranges in `bp/covariates.PLAUSIBLE`
+and for SpO₂ below 90 %. Ratings must be whole numbers 0–10. Errors block saving; warnings
+do not. Read the summary, then press **Confirm and save**.
 
 ---
 
-## D. If something goes wrong
+## 3. What happens after Save
 
-| What you see | What to do |
+Four lines appear, each marked pass or fail:
+
+1. **Save.** The files are written to `data/raw/demo/` (below).
+2. **Quality gates:** scaling, signal, markers and held samples (≤ 6 %), exactly as for
+   S17–S31. If a gate fails, the line names the gate and the reason, the saved files are
+   kept, and **no prediction is made**. The gate is never bypassed.
+3. **Markers → phases → windows:** 25 s windows with a 12.5 s step, cut from the
+   recording's own phase markers; calibration on the first 25 s of rest.
+4. **Frozen models:** the frozen-file hash check runs first (the same check as the
+   test-set scorer), then the primary-set models under the B1–B2 baseline make their
+   predictions.
+
+This takes about 1–2 minutes.
+
+## 4. Where the files go
+
+Only to **`data/raw/demo/`**, which git ignores:
+
+| File | What it holds |
 |---|---|
-| **A chart is blank** | Press **F5** (or drag the window edge slightly). In demo mode, wait the full 20 s after opening before switching tabs. |
-| **`OSError` / "address already in use" / port 8252 taken** | An old copy is still running. In PowerShell: `Get-NetTCPConnection -LocalPort 8252 -State Listen \| % { Stop-Process -Id $_.OwningProcess -Force }`, then start again. Or start on another port: `.venv\Scripts\python.exe app\server.py --demo --port 8253` and open `http://127.0.0.1:8253`. |
-| **`ModuleNotFoundError: No module named 'flask'`** | You used a different Python. Use `.venv\Scripts\python.exe` exactly as written. If it still fails, repeat step 3. |
-| **A "Not available from existing code" box** | Usually expected: the app shows that instead of inventing a number. Expected places: GDF on Preprocessing (refused) and on Features. Anywhere else, note which screen and stop. |
-| **A red "Refused / error" box on an EEGMAT or SAM 40 screen** | Not expected. Restart (next row). If it repeats, stop recording. |
-| **The page hangs on "Loading…"** | Look at the PowerShell window for an error. Restart. |
-| **Restarting cleanly mid-recording** | 1. Click the PowerShell window and press **Ctrl+C**. 2. Run `.venv\Scripts\python.exe app\server.py --demo` again. 3. Return to the browser and press **F5**. 4. Wait about 20 s. To land straight back on a screen, use its address from section B. |
+| `DEMO-nn.gdf` | the uploaded recording, byte for byte |
+| `demo_hashes.csv` | the recording's SHA-256, checked before its markers are read |
+| `vitals.csv`, `ratings.csv`, `task_a.csv`, `task_b.csv` | this session's rows; the same files, columns and column order as `data/raw/own/` |
+| `DEMO-nn_session.json` | date, start time, notes |
+| `DEMO-nn_quality.json` | the quality-gate report |
+| `DEMO-nn_results.json` | the results shown on screen |
+
+Nothing is written to `data/raw/own/`, `reports/` or `manifest.csv`.
+
+**Demo sessions never enter an analysis.** A demo session is subject 1000 + nn, which
+every analysis subject set drops, and its windows are tagged `demo`, which every function
+that produces a reported result refuses.
+
+To show a saved session again, read-only: `http://127.0.0.1:8252/?session=DEMO-nn`
+(add `&step=2`, `&step=3` or `&step=results` to open a step).
 
 ---
 
-## E. Do not do these while recording
+## 5. Reading the results
 
-1. **Don't click "Run gate"** if it ever appears. It writes
-   `reports/gdf_quality/<file>.json` and a row in `manifest.csv`.
-2. **Don't put a new `.gdf` file in `data\raw\own\`** for the demo. It would show up in
-   the File list without a quality report, and offer "Run gate".
-3. **Don't run `git` commands** or the pipeline scripts (`src\…`) in another window
-   during the recording. The header shows the current commit, and the sources boxes
-   flag modified files.
-4. **Editing the BP form is safe.** The CSV path and anchors are only read, never saved.
-   Wrong anchors just show *Accepted: no*, or an error you can clear with F5.
-5. **Everything else** (tabs, picker, window dropdown, Load session, opening the sources
-   boxes) only reads and is safe to click.
+- **Timeline:** one row per model: C (EEG + heart rate), B (heart rate), L (REVE + LoRA),
+  the REVE probe and A (EEG band power). Each dot is one 25 s window's probability that the
+  window is a task window, from 0 to 1; the dashed line is 0.5. The shaded bands are the
+  task phases. Recovery is greyed and not scored, as in the pipeline. Hover over a dot for
+  its value.
+- **Per phase:** each model's mean probability over the phase's windows and the more
+  probable label (task or rest). Beside it is that model's **sealed-test result** on task
+  vs rest: balanced accuracy and whether it passed Holm correction. This is read from
+  `reports/test_set/family_holm.csv`, not recomputed.
+- **Self-rated stress (low / moderate / high)** for Task A and Task B from the frozen
+  three-level models, beside the participant's own rating. It sits under a fixed banner:
+  *"Experimental: no model predicted self-rated stress better than chance on the sealed
+  test set."*
+- **Footer:** *"Single demo session. Not a result, not a diagnosis."* It also shows the
+  code commit, the recording's SHA-256 and the SHA-256 of every model file used.
+- **Download (ZIP):** this session's CSV rows, a predictions CSV (window start, phase,
+  probability per model) and the results page as HTML.
+
+No accuracy or any other metric is computed on a demo session: one session has no
+ground truth that could make it a result.
+
+## 6. What it does NOT do
+
+- **No live headset stream.** The recording is made in OpenViBE, saved as a GDF file and
+  uploaded afterwards. There is no LSL or other streaming code.
+- **No diagnosis,** and no result: one session is a demonstration of the pipeline, not
+  evidence about the person.
+- **No editing.** A saved session is never overwritten. Use a new code to enter it again.
+- **No synthetic data,** and no use of the public datasets.

@@ -62,75 +62,87 @@ python -m venv .venv
 
 ---
 
-## Demo application (`app/`)
+## Demo app (entry form)
 
-A local, offline viewer over the tested pipeline, for the capstone demonstration.
+A local, offline web page (`app/server.py`, 127.0.0.1:8252) for entering one session and running it
+through the frozen models (2026-12-03). It replaces the earlier five-screen viewer, which is in git
+history. Run guide: `app/DEMO.md`.
 
 ```
 .venv\Scripts\python.exe -m pip install -r requirements-app.txt   # Flask; one-time
-python app/server.py --demo        # http://127.0.0.1:8252, fixed known-good selections
-python app/server.py               # pick dataset / subject / GDF file yourself
-python tests/test_app.py           # acceptance test
+python app/server.py               # http://127.0.0.1:8252; sessions saved to data/raw/demo/
+python tests/test_app.py           # acceptance test (under a minute)
 ```
 
-**The app computes nothing.** Every number it shows comes from a call to existing,
-tested code, or is read verbatim from a committed report:
-- `src/` loaders, `preprocess.py`, `evaluation.py`, `baseline_bandpower.py`,
-  `load_gdf` and `inspect_gdf`;
-- `bp/` covariates, sheet, fusion, labels and synthetic.
+**Three steps, then confirm.**
+1. *Upload EEG:* the session's GDF, a participant code (`DEMO-nn`, the next free one is
+   suggested), the date and the start time. S01–S31, any other S-code and any saved code are
+   refused. The form has no name field.
+2. *Session sheet:* screening, B1–B3, BP4, BP5 and P1–P6 (pulse, SpO₂, cuff times and pressures),
+   the five 0–10 ratings, notes. The fields are built from the headers of the CSV files in
+   `data/raw/own/`.
+3. *Answer-key sheet:* Task A (`total_subtractions`, `restarts`, `restart_steps`, `final_step`,
+   `restart_times`) and the Stroop error tally.
 
-The frontend only draws. Each screen lists its sources:
-- the code files called, with the commit that last changed each, and a flag if the
-  working copy differs;
-- the raw data files, with their SHA-256 from `manifest.csv`;
-- the report files, with their commit.
+Before saving, the entries go through the pipeline's own readers (`bp/vitals.py`,
+`load_gdf.read_ratings`, `read_task_a`, `read_task_b`). Their messages are errors. The
+`bp/covariates.PLAUSIBLE` ranges and SpO₂ below 90 % give warnings.
 
-**Raw traces** come from read-only accessors: `load_eegmat.raw_trace` and
-`load_sam40.raw_trace` (added 2026-10-09) and `load_gdf.read_fp1`. The two loader
-accessors return Fp1 at the native rate (500 Hz and 128 Hz) with its sample rate and
-duration in seconds.
-- The pipeline does not use them. After adding them, both loaders were rerun and their
-  npz outputs are identical, array for array (NaN ratings compared as equal).
-  `manifest.csv` did not change.
+**Saved to `data/raw/demo/` only** (gitignored, explicitly listed in `.gitignore`):
+- `DEMO-nn.gdf`, a byte-for-byte copy, with its SHA-256 in `demo_hashes.csv`;
+- the session's rows appended to `vitals.csv`, `ratings.csv`, `task_a.csv` and `task_b.csv`
+  (same files, column names and column order as `data/raw/own/`);
+- `DEMO-nn_session.json` (date, start time, notes), `DEMO-nn_quality.json` (gate report),
+  `DEMO-nn_results.json`.
 
-**The REVE patch count** is not returned by any function. `reve_features.extract` only
-prints it.
-- **The screen labels it "read from log, not computed".** It is read from that printed
-  line in `reports/nirabi_reve_extract_output.txt`.
-- **The REVE model is not loaded,** which keeps the app fast and offline.
+Nothing is written to `data/raw/own/`, `reports/` or `manifest.csv`; the test checks this by hash.
 
-**Screens**
+**After Save, four steps, each shown as pass or fail:**
+1. Save.
+2. Quality gates.
+3. Markers → phases → 25 s windows, with calibration on the first 25 s of rest.
+4. Frozen models.
 
-| Screen | What it shows | Source |
-|---|---|---|
-| 1 Signal | Raw Fp1 at the native rate, sample rate and duration (`raw_trace`). For GDF: the quality report (held fraction overall and per 10 s segment, rail fraction, gate result with the measured figure) | loaders; `reports/gdf_quality/*.json` written by `load_gdf.load_recording` |
-| 2 Preprocessing | 200 Hz trace with the 25 s / 12.5 s windows; calibration window and excluded windows marked. A GDF that fails the gate shows the refusal and no windows | `evaluation.load_dataset` and `scored_split` |
-| 3 Features | Band power for a selected window, raw and calibration-normalised; REVE embedding dimensions and that window's pooled embedding | `band_features`, `baseline_normalise`; committed embedding files |
-| 4 Results | The primary comparison table with intervals, and the chance line on every condition. Nirabi is not included | `reports/bandpower_scored_output.txt`, `reve_probe_summary.csv`, `eegnet_summary.csv` |
-| 5 BP | Session CSV through `sheet.py`, readings and status codes, two-anchor drift correction, covariates, observed vs unobserved windows, and the A vs C comparison with the α selected per fold | `bp/` |
+Steps 2–3 are `load_gdf.load_recording(..., demo_dir=...)`. It is the same gates, phases,
+windows and calibration as for S17–S31. A failed gate stops the run with the gate and the
+reason; the saved files are kept and no prediction is made.
 
-**Synthetic input is labelled.**
-- **The BP sheet:** a sheet that is not hashed in `manifest.csv` is tagged synthetic by
-  the provenance rule. The shipped template (`bp/bp_sheet_template.csv`) is one.
-- **Window grid and A vs C cohort:** no own EEG recording has passed the gate yet, so
-  both are synthetic.
-- **The BP screen** therefore carries a large banner, "SYNTHETIC DATA — NOT A RESULT",
-  that stays pinned while the screen scrolls, so it is legible in a screen recording. The
-  screen also shows the reporting functions' provenance gate refusing to produce an
-  interval.
+Step 4 is `src/demo_session.py`. It calls the functions `src/score_test.py` calls for A, B, C,
+the REVE probe and L (primary set, B1–B2 baseline), after the same frozen-file hash check
+(`score_test.verify_hashes`).
 
-**`--demo` selections:** EEGMAT subject 0, SAM 40 subject 1, `test01.gdf` (refused by
-the gate), and the BP template with example anchors. Every screen loads in order.
-Add `#pre`, `#feat`, `#results` or `#bp` to the URL to open a screen directly.
+**Demo mode in the pipeline (2026-12-03).**
+- `load_recording`, `phase_table_from_gdf`, `read_vitals`, `read_ratings`, `read_task_a`,
+  `read_task_b` and `own_runs.hr_windows` take a keyword-only `demo_dir`. Without it, their
+  behaviour is unchanged.
+- With `demo_dir`, the GDF hash is checked against `demo_hashes.csv` instead of `manifest.csv`,
+  and the CSVs are read from the demo folder. `task_a.csv` is among them, so colour difficulty Y
+  unscores Task B as for a real participant.
+- `DEMO-nn` is subject 1000 + nn, accepted on demo paths only.
+- Windows and frames carry provenance `demo`. `assert_real` and `assert_npz_real` refuse it, so
+  a demo session can reach no reported result.
+- Subjects above S31 are already dropped from every analysis subject set
+  (`evaluation.CONFIRMATION_LAST`).
 
-**Offline:**
-- The server binds to 127.0.0.1.
-- The page loads no external resource; the test checks this.
-- Nothing downloads at run time.
+**Results screen.**
+- A session timeline with each scored window's P(task) for C, B, L, REVE and A. Recovery is
+  greyed and not scored.
+- Per phase: mean P(task) and the predicted label.
+- Beside each model, its sealed-test balanced accuracy and Holm outcome, read from
+  `reports/test_set/family_holm.csv`.
+- Three-level self-rated stress for Task A and Task B beside the participant's own rating, under
+  the banner "Experimental: no model predicted self-rated stress better than chance on the sealed
+  test set."
+- A footer: "Single demo session. Not a result, not a diagnosis.", the code commit, the GDF
+  SHA-256 and the model file hashes.
+- A ZIP download of the session's CSV rows, a predictions CSV and the page.
 
-**Side effect:** "Run gate" on an ungated GDF calls `load_gdf.load_recording`. That
-writes the quality report and manifest row exactly as the pipeline does. Nothing else
-writes to the repo.
+**Not done.**
+- No metric is computed on a demo session.
+- There is no live headset stream: the GDF is recorded in OpenViBE and uploaded afterwards.
+- There is no diagnosis.
+
+---
 
 ## Known issues and limitations
 

@@ -17,3 +17,5 @@ rename is kept, now empty, so the commit count is unchanged.
 
 Because rewriting changes commit hashes, the old-to-new hashes are listed in
 `docs/commit-map.csv`.
+
+On 2026-12-05 trailer lines naming an AI co-author were also removed from commit messages; nothing else changed.
